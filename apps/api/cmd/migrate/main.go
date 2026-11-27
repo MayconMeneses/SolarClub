@@ -1,7 +1,8 @@
-// Comando controlado de migrations do schema de negócio (Goose).
-// Roda uma vez por release, com o papel dono do schema (DATABASE_OWNER_URL); a API não migra ao iniciar.
+// Comando controlado de migrations. Roda uma vez por release, com o papel dono do schema (DATABASE_OWNER_URL);
+// API e worker não migram ao iniciar.
 //
-//	go run ./cmd/migrate up|down|status
+//	go run ./cmd/migrate up|down|status   schema de negócio (Goose)
+//	go run ./cmd/migrate river-up         tabelas internas do River, no schema "river" (depois do up)
 package main
 
 import (
@@ -10,7 +11,11 @@ import (
 	"os"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river/rivermigrate"
+
 	"integradoras/api/internal/platform/database"
+	"integradoras/api/internal/platform/jobs"
 )
 
 func main() {
@@ -22,7 +27,7 @@ func main() {
 
 func run() error {
 	if len(os.Args) != 2 {
-		return fmt.Errorf("uso: migrate up|down|status")
+		return fmt.Errorf("uso: migrate up|down|status|river-up")
 	}
 	url := os.Getenv("DATABASE_OWNER_URL")
 	if url == "" {
@@ -30,6 +35,22 @@ func run() error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
+
+	if os.Args[1] == "river-up" {
+		pool, err := pgxpool.New(ctx, url)
+		if err != nil {
+			return err
+		}
+		defer pool.Close()
+		res, err := jobs.Migrate(ctx, pool, rivermigrate.DirectionUp, nil)
+		if err != nil {
+			return err
+		}
+		for _, v := range res.Versions {
+			fmt.Printf("river: versão %d aplicada\n", v.Version)
+		}
+		return nil
+	}
 
 	p, db, err := database.NewMigrator(url)
 	if err != nil {

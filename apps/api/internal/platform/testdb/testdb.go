@@ -15,7 +15,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/riverqueue/river/rivermigrate"
+
 	"integradoras/api/internal/platform/database"
+	"integradoras/api/internal/platform/jobs"
 )
 
 const lockKey = 7_316_001 // arbitrário, fixo
@@ -72,7 +75,7 @@ func resetAndMigrate(ctx context.Context, ownerURL string) error {
 		return err
 	}
 	defer db.Close()
-	if _, err := db.ExecContext(ctx, "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;"); err != nil {
+	if _, err := db.ExecContext(ctx, "DROP SCHEMA IF EXISTS river CASCADE; DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;"); err != nil {
 		return fmt.Errorf("recriar schema: %w", err)
 	}
 	p, mdb, err := database.NewMigrator(ownerURL)
@@ -88,6 +91,15 @@ func resetAndMigrate(ctx context.Context, ownerURL string) error {
 	}
 	if _, err := p.Up(ctx); err != nil {
 		return fmt.Errorf("up após down: %w", err)
+	}
+	// River por último, com o migrator dele, no schema criado pela 00009.
+	pool, err := pgxpool.New(ctx, ownerURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	if _, err := jobs.Migrate(ctx, pool, rivermigrate.DirectionUp, nil); err != nil {
+		return fmt.Errorf("migrations do River: %w", err)
 	}
 	return nil
 }
