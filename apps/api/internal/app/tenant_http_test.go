@@ -130,8 +130,8 @@ func TestMembersRequirePermissionAndAuditDenial(t *testing.T) {
 		}
 		cursor = p.NextCursor.String()
 	}
-	if len(seen) != 3 {
-		t.Fatalf("paginação deveria trazer os 3 membros, trouxe %d", len(seen))
+	if len(seen) != 5 { // owner, admin, dois vendedores e engenharia (fixture)
+		t.Fatalf("paginação deveria trazer os 5 membros, trouxe %d", len(seen))
 	}
 	if res, _ := owner.do(http.MethodGet, "/api/v1/members?limit=1000", nil); res.StatusCode != http.StatusBadRequest {
 		t.Fatalf("limit acima do máximo: esperava 400, veio %d", res.StatusCode)

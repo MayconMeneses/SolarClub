@@ -102,6 +102,9 @@ func (g Grants) Allows(code string, min Scope) bool {
 	return min > ScopeNone && g.byCode[code] >= min
 }
 
+// ScopeOf devolve o escopo efetivo concedido para o código (ScopeNone se não houver).
+func (g Grants) ScopeOf(code string) Scope { return g.byCode[code] }
+
 // List devolve as permissões efetivas (para SessionInfo).
 func (g Grants) List() []Grant { return g.list }
 

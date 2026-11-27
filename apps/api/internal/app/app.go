@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"integradoras/api/internal/httpapi/apitypes"
+	"integradoras/api/internal/modules/commercial"
 	"integradoras/api/internal/modules/identity"
 	"integradoras/api/internal/platform/authn"
 	"integradoras/api/internal/platform/config"
@@ -85,6 +86,7 @@ func NewRouter(d Deps, extra ...func(chi.Router)) http.Handler {
 		r.Group(func(r chi.Router) {
 			r.Use(httpserver.Deadline(d.Limits.RequestDeadline), httpserver.LimitBody(d.Limits.RequestBodyMax))
 			ids.Mount(r, requireSession)
+			(&commercial.Handlers{Pool: d.Pool, Log: d.Log}).Mount(r, requireSession)
 			for _, f := range extra {
 				f(r)
 			}

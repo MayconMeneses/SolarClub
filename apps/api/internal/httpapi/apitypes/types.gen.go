@@ -9,6 +9,51 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for ActivityKind.
+const (
+	Call    ActivityKind = "call"
+	Meeting ActivityKind = "meeting"
+	Message ActivityKind = "message"
+	Note    ActivityKind = "note"
+	Visit   ActivityKind = "visit"
+)
+
+// Valid indicates whether the value is a known member of the ActivityKind enum.
+func (e ActivityKind) Valid() bool {
+	switch e {
+	case Call:
+		return true
+	case Meeting:
+		return true
+	case Message:
+		return true
+	case Note:
+		return true
+	case Visit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CustomerKind.
+const (
+	Company CustomerKind = "company"
+	Person  CustomerKind = "person"
+)
+
+// Valid indicates whether the value is a known member of the CustomerKind enum.
+func (e CustomerKind) Valid() bool {
+	switch e {
+	case Company:
+		return true
+	case Person:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthStatusStatus.
 const (
 	Ok          HealthStatusStatus = "ok"
@@ -45,6 +90,36 @@ func (e MemberStatus) Valid() bool {
 	case MemberStatusRevoked:
 		return true
 	case MemberStatusSuspended:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OpportunityStage.
+const (
+	Lead        OpportunityStage = "lead"
+	Lost        OpportunityStage = "lost"
+	Negotiation OpportunityStage = "negotiation"
+	Proposal    OpportunityStage = "proposal"
+	Qualified   OpportunityStage = "qualified"
+	Won         OpportunityStage = "won"
+)
+
+// Valid indicates whether the value is a known member of the OpportunityStage enum.
+func (e OpportunityStage) Valid() bool {
+	switch e {
+	case Lead:
+		return true
+	case Lost:
+		return true
+	case Negotiation:
+		return true
+	case Proposal:
+		return true
+	case Qualified:
+		return true
+	case Won:
 		return true
 	default:
 		return false
@@ -99,6 +174,88 @@ func (e TenantStatus) Valid() bool {
 	}
 }
 
+// Activity defines model for Activity.
+type Activity struct {
+	AuthorMembershipId openapi_types.UUID `json:"author_membership_id"`
+	AuthorName         string             `json:"author_name"`
+	Body               string             `json:"body"`
+	CreatedAt          time.Time          `json:"created_at"`
+	Id                 openapi_types.UUID `json:"id"`
+	Kind               ActivityKind       `json:"kind"`
+	OccurredAt         time.Time          `json:"occurred_at"`
+}
+
+// ActivityCreate defines model for ActivityCreate.
+type ActivityCreate struct {
+	Body       string       `json:"body"`
+	Kind       ActivityKind `json:"kind"`
+	OccurredAt *time.Time   `json:"occurred_at,omitempty"`
+}
+
+// ActivityKind defines model for ActivityKind.
+type ActivityKind string
+
+// ActivityList defines model for ActivityList.
+type ActivityList struct {
+	Items []Activity `json:"items"`
+}
+
+// Contact defines model for Contact.
+type Contact struct {
+	CreatedAt  time.Time          `json:"created_at"`
+	CustomerId openapi_types.UUID `json:"customer_id"`
+	Email      *string            `json:"email"`
+	Id         openapi_types.UUID `json:"id"`
+	Name       string             `json:"name"`
+	Phone      *string            `json:"phone"`
+}
+
+// ContactCreate defines model for ContactCreate.
+type ContactCreate struct {
+	Email *string `json:"email,omitempty"`
+	Name  string  `json:"name"`
+	Phone *string `json:"phone,omitempty"`
+}
+
+// ContactList defines model for ContactList.
+type ContactList struct {
+	Items []Contact `json:"items"`
+}
+
+// Customer defines model for Customer.
+type Customer struct {
+	CreatedAt         time.Time           `json:"created_at"`
+	DisplayName       string              `json:"display_name"`
+	Id                openapi_types.UUID  `json:"id"`
+	Kind              CustomerKind        `json:"kind"`
+	OwnerMembershipId *openapi_types.UUID `json:"owner_membership_id"`
+	Version           int                 `json:"version"`
+}
+
+// CustomerCreate defines model for CustomerCreate.
+type CustomerCreate struct {
+	DisplayName       string              `json:"display_name"`
+	Kind              CustomerKind        `json:"kind"`
+	OwnerMembershipId *openapi_types.UUID `json:"owner_membership_id,omitempty"`
+}
+
+// CustomerKind defines model for CustomerKind.
+type CustomerKind string
+
+// CustomerPage defines model for CustomerPage.
+type CustomerPage struct {
+	Items      []Customer          `json:"items"`
+	NextCursor *openapi_types.UUID `json:"next_cursor"`
+}
+
+// CustomerUpdate defines model for CustomerUpdate.
+type CustomerUpdate struct {
+	DisplayName       string              `json:"display_name"`
+	Kind              CustomerKind        `json:"kind"`
+	OwnerMembershipId *openapi_types.UUID `json:"owner_membership_id"`
+	Version           int                 `json:"version"`
+}
+
 // HealthStatus defines model for HealthStatus.
 type HealthStatus struct {
 	Status HealthStatusStatus `json:"status"`
@@ -129,6 +286,56 @@ type MemberStatus string
 type MemberPage struct {
 	Items      []Member            `json:"items"`
 	NextCursor *openapi_types.UUID `json:"next_cursor"`
+}
+
+// Opportunity defines model for Opportunity.
+type Opportunity struct {
+	ClosedAt            *time.Time          `json:"closed_at"`
+	CreatedAt           time.Time           `json:"created_at"`
+	CustomerId          openapi_types.UUID  `json:"customer_id"`
+	CustomerName        string              `json:"customer_name"`
+	EstimatedValueCents *int64              `json:"estimated_value_cents"`
+	Id                  openapi_types.UUID  `json:"id"`
+	LostReason          *string             `json:"lost_reason"`
+	NextAction          *string             `json:"next_action"`
+	NextActionDue       *openapi_types.Date `json:"next_action_due"`
+	OwnerMembershipId   openapi_types.UUID  `json:"owner_membership_id"`
+	OwnerName           string              `json:"owner_name"`
+	Stage               OpportunityStage    `json:"stage"`
+	Title               string              `json:"title"`
+	UpdatedAt           time.Time           `json:"updated_at"`
+	Version             int                 `json:"version"`
+}
+
+// OpportunityCreate defines model for OpportunityCreate.
+type OpportunityCreate struct {
+	CustomerId          openapi_types.UUID  `json:"customer_id"`
+	EstimatedValueCents *int64              `json:"estimated_value_cents,omitempty"`
+	NextAction          *string             `json:"next_action,omitempty"`
+	NextActionDue       *openapi_types.Date `json:"next_action_due,omitempty"`
+	OwnerMembershipId   *openapi_types.UUID `json:"owner_membership_id,omitempty"`
+	Title               string              `json:"title"`
+}
+
+// OpportunityPage defines model for OpportunityPage.
+type OpportunityPage struct {
+	Items      []Opportunity       `json:"items"`
+	NextCursor *openapi_types.UUID `json:"next_cursor"`
+}
+
+// OpportunityStage defines model for OpportunityStage.
+type OpportunityStage string
+
+// OpportunityUpdate defines model for OpportunityUpdate.
+type OpportunityUpdate struct {
+	EstimatedValueCents *int64              `json:"estimated_value_cents"`
+	LostReason          *string             `json:"lost_reason"`
+	NextAction          *string             `json:"next_action"`
+	NextActionDue       *openapi_types.Date `json:"next_action_due"`
+	OwnerMembershipId   openapi_types.UUID  `json:"owner_membership_id"`
+	Stage               OpportunityStage    `json:"stage"`
+	Title               string              `json:"title"`
+	Version             int                 `json:"version"`
 }
 
 // PermissionGrant defines model for PermissionGrant.
@@ -192,8 +399,44 @@ type TenantSummary struct {
 // CsrfToken defines model for CsrfToken.
 type CsrfToken = string
 
+// Cursor defines model for Cursor.
+type Cursor = openapi_types.UUID
+
+// CustomerId defines model for CustomerId.
+type CustomerId = openapi_types.UUID
+
+// Limit defines model for Limit.
+type Limit = int
+
+// OpportunityId defines model for OpportunityId.
+type OpportunityId = openapi_types.UUID
+
 // LogoutParams defines parameters for Logout.
 type LogoutParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// ListCustomersParams defines parameters for ListCustomers.
+type ListCustomersParams struct {
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// CreateCustomerParams defines parameters for CreateCustomer.
+type CreateCustomerParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// UpdateCustomerParams defines parameters for UpdateCustomer.
+type UpdateCustomerParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// CreateContactParams defines parameters for CreateContact.
+type CreateContactParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
@@ -215,6 +458,32 @@ type RevokeMemberParams struct {
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
 
+// ListOpportunitiesParams defines parameters for ListOpportunities.
+type ListOpportunitiesParams struct {
+	Limit      *Limit              `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor     *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Stage      *OpportunityStage   `form:"stage,omitempty" json:"stage,omitempty"`
+	CustomerId *openapi_types.UUID `form:"customer_id,omitempty" json:"customer_id,omitempty"`
+}
+
+// CreateOpportunityParams defines parameters for CreateOpportunity.
+type CreateOpportunityParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// UpdateOpportunityParams defines parameters for UpdateOpportunity.
+type UpdateOpportunityParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// CreateActivityParams defines parameters for CreateActivity.
+type CreateActivityParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
 // SelectTenantParams defines parameters for SelectTenant.
 type SelectTenantParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
@@ -223,3 +492,21 @@ type SelectTenantParams struct {
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
+
+// CreateCustomerJSONRequestBody defines body for CreateCustomer for application/json ContentType.
+type CreateCustomerJSONRequestBody = CustomerCreate
+
+// UpdateCustomerJSONRequestBody defines body for UpdateCustomer for application/json ContentType.
+type UpdateCustomerJSONRequestBody = CustomerUpdate
+
+// CreateContactJSONRequestBody defines body for CreateContact for application/json ContentType.
+type CreateContactJSONRequestBody = ContactCreate
+
+// CreateOpportunityJSONRequestBody defines body for CreateOpportunity for application/json ContentType.
+type CreateOpportunityJSONRequestBody = OpportunityCreate
+
+// UpdateOpportunityJSONRequestBody defines body for UpdateOpportunity for application/json ContentType.
+type UpdateOpportunityJSONRequestBody = OpportunityUpdate
+
+// CreateActivityJSONRequestBody defines body for CreateActivity for application/json ContentType.
+type CreateActivityJSONRequestBody = ActivityCreate

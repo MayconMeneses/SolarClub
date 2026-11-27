@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type AuditEvent struct {
@@ -58,6 +59,34 @@ type Customer struct {
 	Version           int32
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+}
+
+type Opportunity struct {
+	ID                  uuid.UUID
+	TenantID            uuid.UUID
+	CustomerID          uuid.UUID
+	OwnerMembershipID   uuid.UUID
+	Title               string
+	Stage               string
+	EstimatedValueCents *int64
+	NextAction          *string
+	NextActionDue       pgtype.Date
+	LostReason          *string
+	ClosedAt            *time.Time
+	Version             int32
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+}
+
+type OpportunityActivity struct {
+	ID                 uuid.UUID
+	TenantID           uuid.UUID
+	OpportunityID      uuid.UUID
+	AuthorMembershipID uuid.UUID
+	Kind               string
+	Body               string
+	OccurredAt         time.Time
+	CreatedAt          time.Time
 }
 
 type OutboxEvent struct {

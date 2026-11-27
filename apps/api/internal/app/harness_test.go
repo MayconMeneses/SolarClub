@@ -220,17 +220,23 @@ type tenantFixture struct {
 	OwnerEmail, AdminEmail, SellerEmail    string
 	OwnerUser, AdminUser, SellerUser       uuid.UUID
 	OwnerMember, AdminMember, SellerMember uuid.UUID
+	// Segundo vendedor e engenharia: escopo "self" entre colegas e papel sem acesso comercial (ADR 0011 H6).
+	Seller2Email, EngineerEmail   string
+	Seller2Member, EngineerMember uuid.UUID
 }
 
 func newTenant(t *testing.T, name string) tenantFixture {
 	t.Helper()
 	tag := uuid.NewString()[:8]
 	f := tenantFixture{OwnerEmail: "owner-" + tag + "@exemplo.test", AdminEmail: "admin-" + tag + "@exemplo.test",
-		SellerEmail: "vendedor-" + tag + "@exemplo.test"}
+		SellerEmail: "vendedor-" + tag + "@exemplo.test", Seller2Email: "vendedor2-" + tag + "@exemplo.test",
+		EngineerEmail: "engenharia-" + tag + "@exemplo.test"}
 	res, err := identity.BootstrapTenant(context.Background(), env.AppPool, hasher, name, []identity.NewMember{
 		{Email: f.OwnerEmail, DisplayName: "Owner " + name, Password: ownerPassword, RoleKey: "owner"},
 		{Email: f.AdminEmail, DisplayName: "Admin " + name, Password: adminPassword, RoleKey: "administrator"},
 		{Email: f.SellerEmail, DisplayName: "Vendedor " + name, Password: sellerPassword, RoleKey: "seller"},
+		{Email: f.Seller2Email, DisplayName: "Vendedora 2 " + name, Password: sellerPassword, RoleKey: "seller"},
+		{Email: f.EngineerEmail, DisplayName: "Engenharia " + name, Password: sellerPassword, RoleKey: "engineering"},
 	})
 	if err != nil {
 		t.Fatalf("bootstrap: %v", err)
@@ -238,6 +244,7 @@ func newTenant(t *testing.T, name string) tenantFixture {
 	f.ID = res.TenantID
 	f.OwnerUser, f.AdminUser, f.SellerUser = res.UserIDs[0], res.UserIDs[1], res.UserIDs[2]
 	f.OwnerMember, f.AdminMember, f.SellerMember = res.MembershipIDs[0], res.MembershipIDs[1], res.MembershipIDs[2]
+	f.Seller2Member, f.EngineerMember = res.MembershipIDs[3], res.MembershipIDs[4]
 	return f
 }
 

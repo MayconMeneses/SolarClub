@@ -1,8 +1,8 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.3.1
-  summary: Contrato inicial (Fase 2) — identidade, sessão, tenant e membros.
+  version: 0.4.0
+  summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
     contra este arquivo nos testes (`apps/api/internal/httpapi`).
@@ -24,6 +24,10 @@ tags:
   - name: tenants
   - name: members
   - name: events
+  - name: customers
+  - name: opportunities
+  - name: proposals
+  - name: projects
 
 paths:
   /health/live:
@@ -256,6 +260,297 @@ paths:
         "409": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /api/v1/customers:
+    get:
+      tags: [customers]
+      operationId: listCustomers
+      summary: Clientes da empresa ativa
+      description: |
+        Exige `customer.record.read`. Com escopo `self` (Vendedor) só os clientes de que a pessoa é responsável.
+        Paginação por cursor, ordem estável por ID.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Página de clientes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerPage" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [customers]
+      operationId: createCustomer
+      summary: Cadastrar cliente (progressivo)
+      description: |
+        Exige `customer.record.write`. Obrigatórios só tipo e nome (ADR 0011 H5). Vendedor cria sempre em seu nome
+        (H7); `owner_membership_id` só vale para quem tem escopo de empresa.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CustomerCreate" }
+      responses:
+        "201":
+          description: Cliente criado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/customers/{customerId}:
+    parameters:
+      - $ref: "#/components/parameters/CustomerId"
+    get:
+      tags: [customers]
+      operationId: getCustomer
+      summary: Cliente
+      description: Exige `customer.record.read`. Fora do alcance de quem pede → 404.
+      responses:
+        "200":
+          description: Cliente.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    patch:
+      tags: [customers]
+      operationId: updateCustomer
+      summary: Alterar cliente
+      description: |
+        Exige `customer.record.write`. Envia o estado completo dos campos editáveis e a `version` lida; se o
+        registro mudou nesse meio-tempo → 409 `version_conflict` (H13).
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CustomerUpdate" }
+      responses:
+        "200":
+          description: Cliente alterado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/customers/{customerId}/contacts:
+    parameters:
+      - $ref: "#/components/parameters/CustomerId"
+    get:
+      tags: [customers]
+      operationId: listContacts
+      summary: Contatos do cliente
+      description: Exige `customer.record.read` e alcance sobre o cliente.
+      responses:
+        "200":
+          description: Contatos.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContactList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [customers]
+      operationId: createContact
+      summary: Adicionar contato
+      description: Exige `customer.record.write` e alcance sobre o cliente.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ContactCreate" }
+      responses:
+        "201":
+          description: Contato criado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Contact" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/opportunities:
+    get:
+      tags: [opportunities]
+      operationId: listOpportunities
+      summary: Leads e oportunidades
+      description: |
+        Exige `opportunity.record.read`. Vendedor vê só as próprias (H6). Filtros opcionais por etapa e cliente.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+        - name: stage
+          in: query
+          schema: { $ref: "#/components/schemas/OpportunityStage" }
+        - name: customer_id
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Página de oportunidades.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OpportunityPage" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [opportunities]
+      operationId: createOpportunity
+      summary: Cadastrar lead
+      description: |
+        Exige `opportunity.record.write` e alcance sobre o cliente. Começa na etapa `lead` (H4). Vendedor cria
+        sempre em seu nome (H7).
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OpportunityCreate" }
+      responses:
+        "201":
+          description: Oportunidade criada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Opportunity" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/opportunities/{opportunityId}:
+    parameters:
+      - $ref: "#/components/parameters/OpportunityId"
+    get:
+      tags: [opportunities]
+      operationId: getOpportunity
+      summary: Oportunidade
+      description: Exige `opportunity.record.read`. Fora do alcance → 404.
+      responses:
+        "200":
+          description: Oportunidade.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Opportunity" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    patch:
+      tags: [opportunities]
+      operationId: updateOpportunity
+      summary: Alterar oportunidade (etapa, responsável, próxima ação)
+      description: |
+        Exige `opportunity.record.write`. Estado completo dos campos editáveis + `version` (H13). `won` só pelo
+        aceite de proposta; `lost` exige `lost_reason`; oportunidade fechada não muda mais (409 `opportunity_closed`).
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OpportunityUpdate" }
+      responses:
+        "200":
+          description: Oportunidade alterada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Opportunity" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/opportunities/{opportunityId}/activities:
+    parameters:
+      - $ref: "#/components/parameters/OpportunityId"
+    get:
+      tags: [opportunities]
+      operationId: listActivities
+      summary: Atividades da oportunidade (mais recentes primeiro, até 200)
+      description: Exige `opportunity.record.read` e alcance sobre a oportunidade.
+      responses:
+        "200":
+          description: Atividades.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActivityList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [opportunities]
+      operationId: createActivity
+      summary: Registrar atividade (só inclusão, H14)
+      description: Exige `opportunity.record.write` e alcance sobre a oportunidade.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActivityCreate" }
+      responses:
+        "201":
+          description: Atividade registrada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Activity" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
 components:
   securitySchemes:
     sessionCookie:
@@ -264,6 +559,24 @@ components:
       name: __Host-session
 
   parameters:
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string, format: uuid }
+    CustomerId:
+      name: customerId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    OpportunityId:
+      name: opportunityId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     CsrfToken:
       name: X-CSRF-Token
       in: header
@@ -388,3 +701,146 @@ components:
             properties:
               field: { type: string }
               code: { type: string }
+
+    CustomerKind: { type: string, enum: [person, company] }
+    Customer:
+      type: object
+      required: [id, kind, display_name, owner_membership_id, version, created_at]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/CustomerKind" }
+        display_name: { type: string }
+        owner_membership_id: { type: [string, "null"], format: uuid }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+    CustomerPage:
+      type: object
+      required: [items, next_cursor]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Customer" } }
+        next_cursor: { type: [string, "null"], format: uuid }
+    CustomerCreate:
+      type: object
+      required: [kind, display_name]
+      additionalProperties: false
+      properties:
+        kind: { $ref: "#/components/schemas/CustomerKind" }
+        display_name: { type: string, minLength: 1, maxLength: 200 }
+        owner_membership_id: { type: string, format: uuid }
+    CustomerUpdate:
+      type: object
+      required: [version, kind, display_name, owner_membership_id]
+      additionalProperties: false
+      properties:
+        version: { type: integer, minimum: 1 }
+        kind: { $ref: "#/components/schemas/CustomerKind" }
+        display_name: { type: string, minLength: 1, maxLength: 200 }
+        owner_membership_id: { type: [string, "null"], format: uuid }
+    Contact:
+      type: object
+      required: [id, customer_id, name, email, phone, created_at]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        customer_id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: [string, "null"] }
+        phone: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+    ContactList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Contact" } }
+    ContactCreate:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        email: { type: string, maxLength: 320 }
+        phone: { type: string, maxLength: 30 }
+    OpportunityStage: { type: string, enum: [lead, qualified, proposal, negotiation, won, lost] }
+    Opportunity:
+      type: object
+      required: [id, customer_id, customer_name, owner_membership_id, owner_name, title, stage,
+        estimated_value_cents, next_action, next_action_due, lost_reason, closed_at, version, created_at, updated_at]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        customer_id: { type: string, format: uuid }
+        customer_name: { type: string }
+        owner_membership_id: { type: string, format: uuid }
+        owner_name: { type: string }
+        title: { type: string }
+        stage: { $ref: "#/components/schemas/OpportunityStage" }
+        estimated_value_cents: { type: [integer, "null"], format: int64 }
+        next_action: { type: [string, "null"] }
+        next_action_due: { type: [string, "null"], format: date }
+        lost_reason: { type: [string, "null"] }
+        closed_at: { type: [string, "null"], format: date-time }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    OpportunityPage:
+      type: object
+      required: [items, next_cursor]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Opportunity" } }
+        next_cursor: { type: [string, "null"], format: uuid }
+    OpportunityCreate:
+      type: object
+      required: [customer_id, title]
+      additionalProperties: false
+      properties:
+        customer_id: { type: string, format: uuid }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        owner_membership_id: { type: string, format: uuid }
+        estimated_value_cents: { type: integer, format: int64, minimum: 0 }
+        next_action: { type: string, minLength: 1, maxLength: 300 }
+        next_action_due: { type: string, format: date }
+    OpportunityUpdate:
+      type: object
+      required: [version, title, stage, owner_membership_id, estimated_value_cents, next_action, next_action_due,
+        lost_reason]
+      additionalProperties: false
+      properties:
+        version: { type: integer, minimum: 1 }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        stage: { $ref: "#/components/schemas/OpportunityStage" }
+        owner_membership_id: { type: string, format: uuid }
+        estimated_value_cents: { type: [integer, "null"], format: int64, minimum: 0 }
+        next_action: { type: [string, "null"], maxLength: 300 }
+        next_action_due: { type: [string, "null"], format: date }
+        lost_reason: { type: [string, "null"], maxLength: 500 }
+    ActivityKind: { type: string, enum: [note, call, meeting, visit, message] }
+    Activity:
+      type: object
+      required: [id, kind, body, occurred_at, created_at, author_membership_id, author_name]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/ActivityKind" }
+        body: { type: string }
+        occurred_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        author_membership_id: { type: string, format: uuid }
+        author_name: { type: string }
+    ActivityList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Activity" } }
+    ActivityCreate:
+      type: object
+      required: [kind, body]
+      additionalProperties: false
+      properties:
+        kind: { $ref: "#/components/schemas/ActivityKind" }
+        body: { type: string, minLength: 1, maxLength: 4000 }
+        occurred_at: { type: string, format: date-time }
