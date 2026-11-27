@@ -374,6 +374,17 @@ type OpportunityUpdate struct {
 	Version             int                 `json:"version"`
 }
 
+// Owner defines model for Owner.
+type Owner struct {
+	DisplayName  string             `json:"display_name"`
+	MembershipId openapi_types.UUID `json:"membership_id"`
+}
+
+// OwnerList defines model for OwnerList.
+type OwnerList struct {
+	Items []Owner `json:"items"`
+}
+
 // PermissionGrant defines model for PermissionGrant.
 type PermissionGrant struct {
 	Code  string               `json:"code"`

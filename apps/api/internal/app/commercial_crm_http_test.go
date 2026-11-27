@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"integradoras/api/internal/app"
@@ -147,4 +148,45 @@ func TestOpportunityStagesAndVersion(t *testing.T) {
 	if n := ownerQueryInt(t, f.ID, "SELECT count(*) FROM audit_events WHERE action = 'opportunity.record.update' AND outcome = 'success'"); n != 2 {
 		t.Fatalf("alterações auditadas: %d", n)
 	}
+}
+
+// Escolha de responsável (H7): lista só para escopo de empresa, sem e-mail; transferir muda quem vê.
+func TestAssignableOwnersAndTransfer(t *testing.T) {
+	s := newServer(t, app.DefaultLimits())
+	f := newTenant(t, "Solar Responsável")
+	owner := s.newClient()
+	owner.login(f.OwnerEmail, ownerPassword)
+	res, body := owner.do(http.MethodGet, "/api/v1/commercial/owners", nil)
+	expectStatus(t, "lista de responsáveis", res, body, http.StatusOK)
+	var list apitypes.OwnerList
+	mustJSON(t, body, &list)
+	if len(list.Items) != 5 || strings.Contains(string(body), "@") {
+		t.Fatalf("lista: %d itens; sem e-mail? %s", len(list.Items), body)
+	}
+	seller := s.newClient()
+	seller.login(f.SellerEmail, sellerPassword)
+	res, body = seller.do(http.MethodGet, "/api/v1/commercial/owners", nil)
+	expectStatus(t, "vendedor pedindo a lista", res, body, http.StatusForbidden)
+
+	_, body = owner.do(http.MethodPost, "/api/v1/customers", map[string]any{"kind": "person", "display_name": "Cliente Transferido",
+		"owner_membership_id": f.SellerMember})
+	var cust apitypes.Customer
+	mustJSON(t, body, &cust)
+	res, body = owner.do(http.MethodPost, "/api/v1/opportunities", map[string]any{"customer_id": cust.Id, "title": "Transferir",
+		"owner_membership_id": f.SellerMember})
+	expectStatus(t, "oportunidade para o vendedor", res, body, http.StatusCreated)
+	var opp apitypes.Opportunity
+	mustJSON(t, body, &opp)
+	path := "/api/v1/opportunities/" + opp.Id.String()
+	res, body = seller.do(http.MethodGet, path, nil)
+	expectStatus(t, "vendedor vê a dele", res, body, http.StatusOK)
+	res, body = owner.do(http.MethodPatch, path, map[string]any{"version": opp.Version, "title": opp.Title, "stage": "lead",
+		"owner_membership_id": f.Seller2Member, "estimated_value_cents": nil, "next_action": nil, "next_action_due": nil, "lost_reason": nil})
+	expectStatus(t, "transferir", res, body, http.StatusOK)
+	res, body = seller.do(http.MethodGet, path, nil)
+	expectStatus(t, "antigo responsável", res, body, http.StatusNotFound)
+	other := s.newClient()
+	other.login(f.Seller2Email, sellerPassword)
+	res, body = other.do(http.MethodGet, path, nil)
+	expectStatus(t, "novo responsável", res, body, http.StatusOK)
 }

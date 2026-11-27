@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { api, call } from '@/shared/api/client'
+import { api, call, type Contact } from '@/shared/api/client'
 import { useSession } from '@/shared/session/session'
 import { useSessionStore } from '@/shared/session/store'
 import UiAlert from '@/shared/ui/UiAlert.vue'
@@ -36,8 +36,10 @@ const addContact = useMutation({
         body: { name: contact.value.name.trim(), ...(contact.value.email.trim() ? { email: contact.value.email.trim() } : {}), ...(contact.value.phone.trim() ? { phone: contact.value.phone.trim() } : {}) },
       }),
     ),
-  onSuccess: async () => {
+  // O contato confirmado entra na lista na hora; a nova busca só confirma em segundo plano.
+  onSuccess: async (created) => {
     contact.value = { name: '', email: '', phone: '' }
+    queryClient.setQueryData<{ items: Contact[] }>(['contacts', props.id], (old) => ({ items: [...(old?.items ?? []), created] }))
     await queryClient.invalidateQueries({ queryKey: ['contacts'] })
   },
 })

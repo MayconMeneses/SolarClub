@@ -14,7 +14,7 @@ import { commercialError } from './errors'
 import { centsToInput, formatCents, formatDateTime, parseMoney, stageLabel } from './format'
 
 const props = defineProps<{ id: string }>()
-const { canWork } = useSession()
+const { can, canWork } = useSession()
 const store = useSessionStore()
 const queryClient = useQueryClient()
 const params = computed(() => ({ path: { opportunityId: props.id } }))
@@ -24,11 +24,19 @@ const editable = computed(() => canWork('opportunity.record.write') && !closed.v
 
 // "Ganha" não aparece: só o aceite de uma proposta fecha como ganha (ADR 0011 H4).
 const stageOptions = (Object.keys(stageLabel) as OpportunityStage[]).filter((s) => s !== 'won').map((value) => ({ value, label: stageLabel[value] }))
-type Form = { title: string; stage: OpportunityStage; value: string; nextAction: string; due: string; lostReason: string }
-const form = ref<Form>({ title: '', stage: 'lead', value: '', nextAction: '', due: '', lostReason: '' })
+type Form = { title: string; stage: OpportunityStage; owner: string; value: string; nextAction: string; due: string; lostReason: string }
+const form = ref<Form>({ title: '', stage: 'lead', owner: '', value: '', nextAction: '', due: '', lostReason: '' })
+// Escolher responsável é só para quem tem escopo de empresa (ADR 0011 H7); o vendedor não vê o seletor.
+const canAssign = computed(() => can('opportunity.record.write', 'tenant'))
+const owners = useQuery({
+  queryKey: ['commercial-owners'],
+  enabled: canAssign,
+  queryFn: () => call(() => api.GET('/api/v1/commercial/owners')),
+})
+const ownerOptions = computed(() => (owners.data.value?.items ?? []).map((o) => ({ value: o.membership_id, label: o.display_name })))
 const errors = ref<{ title?: string; value?: string; lostReason?: string }>({})
 function load(o: Opportunity) {
-  form.value = { title: o.title, stage: o.stage, value: centsToInput(o.estimated_value_cents), nextAction: o.next_action ?? '', due: o.next_action_due ?? '', lostReason: o.lost_reason ?? '' }
+  form.value = { title: o.title, stage: o.stage, owner: o.owner_membership_id, value: centsToInput(o.estimated_value_cents), nextAction: o.next_action ?? '', due: o.next_action_due ?? '', lostReason: o.lost_reason ?? '' }
 }
 watch(() => opp.data.value, (o) => o && load(o), { immediate: true })
 
@@ -41,7 +49,7 @@ const save = useMutation({
           version: o.version,
           title: form.value.title.trim(),
           stage: form.value.stage,
-          owner_membership_id: o.owner_membership_id,
+          owner_membership_id: canAssign.value && form.value.owner ? form.value.owner : o.owner_membership_id,
           estimated_value_cents: value,
           next_action: form.value.nextAction.trim() || null,
           next_action_due: form.value.due || null,
@@ -89,6 +97,7 @@ function submit() {
           <UiTextField v-model="form.title" label="Título" maxlength="200" autocomplete="off" :error="errors.title" />
           <UiSelect v-model="form.stage" label="Etapa" :options="stageOptions" />
         </div>
+        <UiSelect v-if="canAssign && ownerOptions.length" v-model="form.owner" label="Responsável" :options="ownerOptions" />
         <UiTextField v-if="form.stage === 'lost'" v-model="form.lostReason" label="Motivo da perda" maxlength="500" autocomplete="off" :error="errors.lostReason" />
         <div class="grid gap-3 sm:grid-cols-3">
           <UiTextField v-model="form.value" label="Valor estimado (R$)" inputmode="decimal" autocomplete="off" :error="errors.value" />

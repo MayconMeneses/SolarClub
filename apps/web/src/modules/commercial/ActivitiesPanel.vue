@@ -33,8 +33,10 @@ const add = useMutation({
         body: { kind: kind.value, body: body.value.trim() },
       }),
     ),
-  onSuccess: async () => {
+  // A atividade confirmada pelo servidor entra na lista na hora; a nova busca só confirma em segundo plano.
+  onSuccess: async (created) => {
     body.value = ''
+    queryClient.setQueryData<{ items: Activity[] }>(['activities', props.opportunityId], (old) => ({ items: [created, ...(old?.items ?? [])] }))
     await queryClient.invalidateQueries({ queryKey: ['activities'] })
   },
 })

@@ -16,14 +16,16 @@ async function expectNoViolations(page: Page, where: string) {
   expect(summary, `violações de acessibilidade em ${where}`).toEqual([])
 }
 
-// Padrão: motor Chromium (desktop e celular 360 px). No Firefox o axe injetado derruba a página ("Page crashed";
-// o mesmo teste sem axe passa) e no WebKit para Windows cada análise leva dezenas de segundos. E2E_AXE_ALL=1
-// roda nos quatro projetos, com prazo maior.
+// Padrão: Chromium (desktop e celular 360 px) e Firefox. No WebKit para Windows cada análise leva dezenas de
+// segundos: E2E_AXE_ALL=1 inclui o WebKit, com prazo maior.
+// Firefox: o navegador de teste cai ("Page crashed") se o axe analisar com o menu da conta aberto e depois a
+// navegação seguir dentro do app; isolado em experimento (sem axe não cai; com recarga da página não cai). Por
+// isso, só no Firefox, a página é recarregada depois dessa análise. É defeito do navegador de teste, não do app.
 const axeAll = !!process.env.E2E_AXE_ALL
 for (const scheme of ['light', 'dark'] as const) {
   test(`axe: todas as telas sem violações (${scheme})`, async ({ page }, testInfo) => {
-    test.skip(!axeAll && !['chromium', 'mobile'].includes(testInfo.project.name), 'axe roda no motor Chromium (ver comentário)')
-    test.setTimeout(axeAll ? 240_000 : 60_000)
+    test.skip(!axeAll && testInfo.project.name === 'webkit', 'axe no WebKit só com E2E_AXE_ALL=1 (ver comentário)')
+    test.setTimeout(axeAll ? 240_000 : testInfo.project.name === 'firefox' ? 120_000 : 60_000)
     await page.emulateMedia({ colorScheme: scheme })
 
     await page.goto('/entrar')
@@ -49,6 +51,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByRole('menuitem', { name: 'Sair' })).toBeVisible()
     await expectNoViolations(page, 'menu da conta aberto')
     await page.keyboard.press('Escape')
+    if (testInfo.project.name === 'firefox') await page.reload()
 
     await page.getByRole('link', { name: 'Membros' }).click()
     await expect(page.getByTestId('members-list')).toBeVisible()

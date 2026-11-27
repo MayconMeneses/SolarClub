@@ -238,6 +238,39 @@ func (q *Queries) CrmListActivities(ctx context.Context, opportunityID uuid.UUID
 	return items, nil
 }
 
+const crmListAssignableOwners = `-- name: CrmListAssignableOwners :many
+SELECT m.id AS membership_id, u.display_name
+FROM tenant_memberships m JOIN users u ON u.id = m.user_id
+WHERE m.tenant_id = app_current_tenant() AND m.status = 'active'
+ORDER BY u.display_name, m.id
+LIMIT 500
+`
+
+type CrmListAssignableOwnersRow struct {
+	MembershipID uuid.UUID
+	DisplayName  string
+}
+
+func (q *Queries) CrmListAssignableOwners(ctx context.Context) ([]CrmListAssignableOwnersRow, error) {
+	rows, err := q.db.Query(ctx, crmListAssignableOwners)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CrmListAssignableOwnersRow{}
+	for rows.Next() {
+		var i CrmListAssignableOwnersRow
+		if err := rows.Scan(&i.MembershipID, &i.DisplayName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const crmListContacts = `-- name: CrmListContacts :many
 SELECT id, customer_id, name, email, phone, created_at
 FROM contacts

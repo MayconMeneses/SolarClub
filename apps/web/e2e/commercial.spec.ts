@@ -19,9 +19,9 @@ async function login(page: Page, email: string) {
   await page.getByRole('button', { name: 'Entrar' }).click()
 }
 
-// axe nas telas novas, claro e escuro; só no motor Chromium por padrão (mesmo motivo do a11y.spec.ts).
+// axe nas telas novas, claro e escuro; WebKit só com E2E_AXE_ALL=1 (mesmo motivo do a11y.spec.ts).
 async function axe(page: Page, where: string, projectName: string) {
-  if (!process.env.E2E_AXE_ALL && !['chromium', 'mobile'].includes(projectName)) return
+  if (!process.env.E2E_AXE_ALL && projectName === 'webkit') return
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme })
     const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
@@ -62,7 +62,8 @@ function isoInDays(days: number): string {
 }
 
 test('venda aceita vira projeto com a mesma versão, itens e valores', async ({ page, browser }, testInfo) => {
-  test.setTimeout(testInfo.project.name === 'webkit' ? 180_000 : 90_000)
+  // Firefox e WebKit para Windows são bem mais lentos sob carga (medido: 88 s no Firefox com 4 em paralelo).
+  test.setTimeout(['webkit', 'firefox'].includes(testInfo.project.name) ? 180_000 : 90_000)
   const tag = `${testInfo.project.name}-${Date.now().toString(36)}`
   await login(page, seed.sellerA)
   await expect(page.getByRole('heading', { level: 1, name: seed.tenantAName })).toBeVisible()
@@ -86,6 +87,7 @@ test('venda aceita vira projeto com a mesma versão, itens e valores', async ({ 
   await page.getByRole('button', { name: 'Cadastrar lead' }).click()
   await expect(page.getByRole('heading', { level: 1, name: `Usina E2E ${tag}` })).toBeVisible()
   await expect(page.getByTestId('opportunity-stage')).toHaveText('Lead')
+  await expect(page.getByLabel('Responsável')).toHaveCount(0) // vendedor não escolhe responsável (H7)
 
   await page.getByLabel('O que aconteceu').fill('Primeira visita técnica combinada')
   await page.getByRole('button', { name: 'Registrar atividade' }).click()
@@ -166,5 +168,25 @@ test('venda aceita vira projeto com a mesma versão, itens e valores', async ({ 
   await owner.getByRole('button', { name: seed.tenantAName }).click()
   await owner.getByRole('link', { name: 'Projetos' }).click()
   await expect(owner.getByTestId('projects-list')).toContainText(`Usina E2E ${tag}`)
+  // A proprietária (escopo de empresa) vê o seletor de responsável; o vendedor não (conferido no início).
+  await owner.getByRole('link', { name: 'Oportunidades' }).click()
+  await owner.getByRole('link', { name: new RegExp(`Usina E2E ${tag}`) }).click()
+  await expect(owner.getByTestId('opportunity-stage')).toHaveText('Ganha')
   await ctx.close()
+})
+
+test('proprietária transfere o lead para o vendedor pelo seletor de responsável', async ({ page }, testInfo) => {
+  test.setTimeout(['webkit', 'firefox'].includes(testInfo.project.name) ? 120_000 : 60_000)
+  const tag = `${testInfo.project.name}-${Date.now().toString(36)}`
+  await login(page, seed.ownerA)
+  await page.getByRole('button', { name: seed.tenantAName }).click()
+  await page.getByRole('link', { name: 'Clientes' }).click()
+  await page.getByLabel('Nome do cliente').fill(`Cliente Transferência ${tag}`)
+  await page.getByRole('button', { name: 'Cadastrar cliente' }).click()
+  await page.getByLabel('Título do lead').fill(`Lead Transferência ${tag}`)
+  await page.getByRole('button', { name: 'Cadastrar lead' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: `Lead Transferência ${tag}` })).toBeVisible()
+  await page.getByLabel('Responsável').selectOption({ label: 'Vitor Vendedor' })
+  await page.getByRole('button', { name: 'Salvar alterações' }).click()
+  await expect(page.getByText('Responsável: Vitor Vendedor')).toBeVisible()
 })

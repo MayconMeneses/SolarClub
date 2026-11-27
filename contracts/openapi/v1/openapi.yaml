@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.4.0
+  version: 0.4.1
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -800,6 +800,25 @@ paths:
         "409": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /api/v1/commercial/owners:
+    get:
+      tags: [opportunities]
+      operationId: listAssignableOwners
+      summary: Pessoas que podem ser responsáveis (só ID e nome)
+      description: |
+        Exige `opportunity.record.write` com escopo de empresa (quem pode escolher o responsável, ADR 0011 H7).
+        Membros ativos, no máximo 500, sem e-mail.
+      responses:
+        "200":
+          description: Lista de pessoas.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OwnerList" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
 components:
   securitySchemes:
     sessionCookie:
@@ -1241,3 +1260,16 @@ components:
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/Project" } }
         next_cursor: { type: [string, "null"], format: uuid }
+    OwnerList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Owner" } }
+    Owner:
+      type: object
+      required: [membership_id, display_name]
+      additionalProperties: false
+      properties:
+        membership_id: { type: string, format: uuid }
+        display_name: { type: string }

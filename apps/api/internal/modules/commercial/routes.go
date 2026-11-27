@@ -30,6 +30,7 @@ func (h *Handlers) Mount(r chi.Router, requireSession func(http.Handler) http.Ha
 		r.Put("/proposals/{proposalId}/versions/{number}", h.saveProposalDraft)
 		r.Post("/proposals/{proposalId}/versions/{number}/send", h.sendProposalVersion)
 		r.Post("/proposals/{proposalId}/versions/{number}/accept", h.acceptProposalVersion)
+		r.Get("/commercial/owners", h.listAssignableOwners)
 		r.Get("/projects", h.listProjects)
 		r.Get("/projects/{projectId}", h.getProject)
 	})

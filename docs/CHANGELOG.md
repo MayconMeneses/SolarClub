@@ -1,5 +1,13 @@
 # Histórico de mudanças
 
+## 2026-11-27 — Correções da Fase 4
+- Firefox: instabilidade do E2E comercial explicada pelo trace (lista dependia de nova busca lenta sob carga);
+  atividades e contatos confirmados entram na lista na hora.
+- axe no Firefox por padrão (todas as telas, claro e escuro); contorno documentado para a queda do navegador de
+  teste com menu aberto.
+- Seletor de responsável na oportunidade para quem tem escopo de empresa; rota `GET /api/v1/commercial/owners`
+  (só ID e nome, sem e-mail). Contrato 0.4.1.
+
 ## 2026-11-27 — Fase 4 provisória: comercial para projeto (ADR 0011)
 - Sem o Pacote MVP, por decisão do proprietário: hipóteses H4–H14 registradas no ADR 0011.
 - Migrations 00011 (oportunidades, atividades só de inclusão, permissões comerciais), 00012 (contador por empresa,

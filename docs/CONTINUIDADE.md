@@ -219,17 +219,19 @@ Oportunidades, Proposta e Projetos; permissões novas (matriz em `docs/architect
 | Isolamento entre empresas e imutabilidade no banco (app_runtime) | PASS | `TestCommercialOpportunityIsolation`, `TestProposalVersionImmutableInDatabase`, `TestEveryTableHasRowLevelSecurity`. |
 | Aceite simultâneo cria um projeto só | PASS | Duas requisições em paralelo → um 201 e um 200 com o mesmo projeto; mutação (idempotência desligada) detectada. |
 | Arredondamento (H9) | PASS | `TestLineTotalRoundsHalfUp` (Go), `format.test.ts` (Vitest), CHECK no banco. |
-| Acessibilidade das telas novas | PASS (Chromium desktop e celular) / NOT_RUN (Firefox) | axe claro e escuro no E2E comercial. |
+| Acessibilidade das telas novas | PASS (Chromium desktop e celular, Firefox) / WebKit só com `E2E_AXE_ALL=1` | axe claro e escuro no E2E comercial e no a11y.spec. Firefox: o navegador de teste caía com axe + menu aberto + navegação no app (isolado em experimento); o teste recarrega a página nesse ponto. |
 | Sem rolagem horizontal (320–1920 px) | PASS | E2E comercial (Chromium varre 320/768/1366/1920; celular 360). |
 | CI | NOT_RUN | Repositório remoto ainda não existe. |
 
 **Defeitos achados e corrigidos:** tabela do rascunho alargava a página no celular (`sr-only` absoluto escapando da
 área rolável); tabelas só de leitura sem acesso por teclado; erro de envio sumia (editor remontava ao mudar a
 revisão); menu principal estourava em tela estreita.
-**Instabilidade não explicada:** uma execução no Firefox (1 de 7) não mostrou a atividade recém-registrada; o
-trace se perdeu na reexecução. `trace: retain-on-failure` segue ligado; se repetir, analisar o trace antes de
-qualquer outra coisa.
-**Limitações conhecidas:** responsável só se troca pela API (tela não tem seletor); título da página é por tipo de
+**Instabilidade do Firefox — explicada e corrigida:** reproduzida com 8 execuções em 4 processos (4 falhas) e
+analisada pelo trace: sob CPU saturada, a lista só mostrava a atividade depois de uma nova busca que passava de
+10 s. A tela agora insere na hora o item confirmado pela API (atividades e contatos); depois, 6 de 6 no Firefox.
+As demais falhas da reprodução eram login lento (Argon2id) com 4 Firefox em paralelo, acima do normal de 3 processos;
+o teste comercial tem prazo de 180 s no Firefox e no WebKit.
+**Limitações conhecidas:** título da página é por tipo de
 tela; nenhum evento comercial vai para o SSE; atividades e observações são texto livre imutável (ver inventário
 de dados).
 **E2E:** 3 rodadas completas antes da correção do editor e 2 depois, cada uma com 53 passaram e 0 falharam nos 4 navegadores (o WebKit em passada separada); o teste comercial isolado no Firefox teve 1 falha em 7 execuções (acima).
@@ -238,7 +240,6 @@ de dados).
 1. Quando o Pacote MVP chegar: comparar com o ADR 0011 (H4–H14) e migrar o comercial provisório.
 2. Completar o Release 1: documentos (exige armazenamento de arquivos), tarefas, timeline e painel de exceções; só
    então o gate "venda aprovada vira projeto mantendo documentos" pode passar por inteiro.
-3. Escolha de responsável na tela (hoje só pela API, para quem tem escopo de empresa) e eventos comerciais no
-   tempo real com filtro por posse.
+3. Eventos comerciais no tempo real com filtro por posse.
 4. Despacho externo do outbox (`published_at`) quando houver integração (e-mail/WhatsApp adiados).
 

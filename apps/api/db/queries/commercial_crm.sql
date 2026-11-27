@@ -104,3 +104,10 @@ LIMIT 200;
 SELECT u.display_name
 FROM tenant_memberships m JOIN users u ON u.id = m.user_id
 WHERE m.tenant_id = app_current_tenant() AND m.id = @membership_id;
+
+-- name: CrmListAssignableOwners :many
+SELECT m.id AS membership_id, u.display_name
+FROM tenant_memberships m JOIN users u ON u.id = m.user_id
+WHERE m.tenant_id = app_current_tenant() AND m.status = 'active'
+ORDER BY u.display_name, m.id
+LIMIT 500;
