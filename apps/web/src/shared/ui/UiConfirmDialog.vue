@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import {
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -30,9 +29,9 @@ const emit = defineEmits<{ confirm: [] }>()
           <AlertDialogCancel as-child>
             <UiButton variant="secondary" :disabled="pending">Cancelar</UiButton>
           </AlertDialogCancel>
-          <AlertDialogAction as-child @click.prevent="emit('confirm')">
-            <UiButton variant="danger" :loading="pending">{{ confirmLabel }}</UiButton>
-          </AlertDialogAction>
+          <!-- Botão próprio (não AlertDialogAction): o Action fecha o diálogo no clique, antes da confirmação do
+               servidor. Aqui o diálogo fica aberto como "pendente" e quem chama fecha só no sucesso. -->
+          <UiButton variant="danger" :loading="pending" @click="emit('confirm')">{{ confirmLabel }}</UiButton>
         </div>
       </AlertDialogContent>
     </AlertDialogPortal>

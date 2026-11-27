@@ -1,5 +1,13 @@
 # Histórico de mudanças
 
+## 2026-11-27 — River, outbox e tempo real (SSE)
+- Migrations 00008 (`seq` + NOTIFY sem conteúdo no outbox; `auth_purge_sessions`) e 00009 (schema `river`).
+- `cmd/migrate river-up`, `cmd/worker` (River como `solar_app`) e job periódico de limpeza de sessões.
+- `GET /api/v1/events` (SSE) com hub LISTEN, revalidação da sessão, filtro por permissão e encerramento no shutdown.
+- Revogar membro emite `tenant.member.revoked`; frontend atualiza a lista e tira a empresa de quem foi revogado.
+- Correções achadas pelo E2E: diálogo de confirmação fechava antes de confirmar (revogação pela tela não ocorria);
+  lista de empresas vinha do cache depois da revogação. ADR 0009.
+
 ## 2026-11-27 — Fase 3: fundação do frontend
 - `apps/web`: Vue 3, Vite, TS 5.9.3, Pinia, TanStack Query, Tailwind v4, Reka UI, cliente tipado do contrato.
 - Telas: entrada, escolha de empresa, layout, início, membros, 404. Tokens com contraste AA testado.

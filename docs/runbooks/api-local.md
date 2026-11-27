@@ -26,6 +26,18 @@ cd apps/api
 go run ./cmd/migrate up
 ```
 
+Depois do `up`, as tabelas internas do River (schema `river`), com o migrator do próprio River:
+
+```powershell
+go run ./cmd/migrate river-up
+```
+
+Worker (jobs em segundo plano: limpeza periódica de sessões), num terminal separado:
+
+```powershell
+go run ./cmd/worker
+```
+
 Criar empresa sintética (a senha vem só da variável, nunca de argumento):
 
 ```powershell

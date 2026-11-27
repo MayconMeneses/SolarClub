@@ -1,0 +1,84 @@
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, ref } from 'vue'
+import { useRealtime } from './realtime'
+
+// EventSource falso: o jsdom não tem SSE. Registra instâncias para o teste disparar eventos.
+class FakeEventSource {
+  static CLOSED = 2
+  static instances: FakeEventSource[] = []
+  readyState = 0
+  onerror: (() => void) | null = null
+  listeners = new Map<string, Array<() => void>>()
+  closed = false
+  constructor(readonly url: string) {
+    FakeEventSource.instances.push(this)
+  }
+  addEventListener(type: string, fn: () => void) {
+    this.listeners.set(type, [...(this.listeners.get(type) ?? []), fn])
+  }
+  emit(type: string) {
+    for (const fn of this.listeners.get(type) ?? []) fn()
+  }
+  close() {
+    this.closed = true
+    this.readyState = 2
+  }
+}
+
+function setup(initial: boolean) {
+  const enabled = ref(initial)
+  const qc = new QueryClient()
+  const spy = vi.spyOn(qc, 'invalidateQueries')
+  const Comp = defineComponent({ setup: () => (useRealtime(enabled), () => h('div')) })
+  const wrapper = mount(Comp, { global: { plugins: [[VueQueryPlugin, { queryClient: qc }]] } })
+  return { enabled, spy, wrapper }
+}
+
+describe('tempo real', () => {
+  beforeEach(() => {
+    FakeEventSource.instances = []
+    vi.stubGlobal('EventSource', FakeEventSource)
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('só abre com empresa ativa e fecha quando ela sai', async () => {
+    const { enabled, wrapper } = setup(false)
+    expect(FakeEventSource.instances).toHaveLength(0)
+    enabled.value = true
+    await wrapper.vm.$nextTick()
+    expect(FakeEventSource.instances).toHaveLength(1)
+    expect(FakeEventSource.instances[0]!.url).toBe('/api/v1/events')
+    enabled.value = false
+    await wrapper.vm.$nextTick()
+    expect(FakeEventSource.instances[0]!.closed).toBe(true)
+  })
+
+  it('evento conhecido invalida só as consultas mapeadas; desconhecido é ignorado', () => {
+    const { spy } = setup(true)
+    const es = FakeEventSource.instances[0]!
+    es.emit('tenant.member.revoked')
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['members'] })
+    spy.mockClear()
+    es.emit('qualquer.outro.evento')
+    expect(spy).not.toHaveBeenCalled()
+  })
+
+  it('stream fechado de vez recarrega a sessão; erro transitório não', () => {
+    const { spy } = setup(true)
+    const es = FakeEventSource.instances[0]!
+    es.readyState = 0
+    es.onerror?.()
+    expect(spy).not.toHaveBeenCalled()
+    es.readyState = FakeEventSource.CLOSED
+    es.onerror?.()
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['session'] })
+  })
+
+  it('fecha ao desmontar (logout, troca de empresa)', () => {
+    const { wrapper } = setup(true)
+    wrapper.unmount()
+    expect(FakeEventSource.instances[0]!.closed).toBe(true)
+  })
+})

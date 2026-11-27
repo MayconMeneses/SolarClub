@@ -17,7 +17,7 @@ const logout = useLogout()
     <div class="w-full max-w-md">
       <AppMark class="mb-8" />
       <h1 class="text-2xl font-semibold tracking-tight text-ink">Escolha a empresa</h1>
-      <p class="mt-1 text-[15px] text-ink-muted">
+      <p v-if="(tenants.data.value?.length ?? 0) > 1" class="mt-1 text-[15px] text-ink-muted">
         {{ session?.user.display_name }}, você tem acesso a mais de uma empresa. Escolha onde vai trabalhar agora.
       </p>
 

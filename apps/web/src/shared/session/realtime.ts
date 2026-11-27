@@ -1,0 +1,43 @@
+import { useQueryClient, type QueryKey } from '@tanstack/vue-query'
+import { onScopeDispose, watch, type Ref } from 'vue'
+import { sessionKey } from './session'
+
+/**
+ * Avisos em tempo real (SSE, GET /api/v1/events). O evento é só um sinal: invalida as consultas afetadas e os
+ * dados voltam pela API, com autorização. Tipos fora do mapa são ignorados.
+ */
+export const invalidations: Record<string, QueryKey[]> = {
+  'tenant.member.revoked': [['members']],
+}
+
+export function useRealtime(enabled: Ref<boolean>): void {
+  const queryClient = useQueryClient()
+  let source: EventSource | null = null
+
+  function close(): void {
+    source?.close()
+    source = null
+  }
+
+  function open(): void {
+    close()
+    // Mesma origem: o cookie de sessão vai junto; o EventSource reconecta sozinho com Last-Event-ID.
+    source = new EventSource('/api/v1/events')
+    for (const [type, keys] of Object.entries(invalidations)) {
+      source.addEventListener(type, () => {
+        for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey })
+      })
+    }
+    source.onerror = () => {
+      // Resposta diferente de 200 (sessão encerrada, sem empresa) fecha o EventSource de vez.
+      // Recarregar a sessão aciona o fluxo normal: 401 → entrada; sem empresa → escolha de empresa.
+      if (source?.readyState === EventSource.CLOSED) {
+        close()
+        void queryClient.invalidateQueries({ queryKey: sessionKey })
+      }
+    }
+  }
+
+  watch(enabled, (on) => (on ? open() : close()), { immediate: true })
+  onScopeDispose(close)
+}

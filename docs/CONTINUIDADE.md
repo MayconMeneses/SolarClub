@@ -87,7 +87,7 @@ Defeitos encontrados e corrigidos neste ciclo:
 - RLS não protege contra aplicação comprometida (ADR 0003).
 - TDM-GCC 10.3 não linka o sqlc com cgo; usar `CGO_ENABLED=0 go tool sqlc` (o `-race` funciona).
 
-## 6. Próximas etapas sugeridas
+## 6. Próximas etapas sugeridas (histórico da Fase 2 — a lista atual está na seção 10)
 1. **Fase 3 — frontend**: Vite + Vue 3 + TS, Router, Pinia, TanStack Query (sem persistência), Tailwind + shadcn-vue,
    cliente tipado do contrato (`openapi-typescript`), tela de login, seleção de empresa, layout responsivo, Playwright.
 2. River + outbox dispatcher + `GET /api/v1/events` (SSE) com autorização por evento.
@@ -100,10 +100,11 @@ Use o PROMPT MASTER anterior como instrução principal. Antes de tudo:
 1) leia README.md, docs/CONTINUIDADE.md e docs/adr/0001..0007;
 2) rode `git log --oneline` e `git status`, `.\scripts\dev-db.ps1 start` e `.\scripts\test-db.ps1`
    e confirme que tudo passa (REQUIRE_DB=1);
-3) verifique se chegaram o Pacote de Especificação do MVP e o OpenAPI oficial (pasta do projeto e Downloads);
+3) para jobs: `go run ./cmd/migrate river-up` e `go run ./cmd/worker` (ADR 0009);
+4) verifique se chegaram o Pacote de Especificação do MVP e o OpenAPI oficial (pasta do projeto e Downloads);
    se chegaram, compare com migrations 00001–00007 e com contracts/openapi/v1/openapi.yaml e registre
    divergências em ADR antes de modelar CRM/propostas/projetos.
-Próxima entrega: River/SSE ou PWA, conforme a seção 9. Para o frontend: `cd apps/web; npm ci; npm test; npm run e2e`.
+Próxima entrega: PWA + ESLint, ou a Fase 4 se o Pacote MVP tiver chegado (seção 10). Para o frontend: `cd apps/web; npm ci; npm test; npm run e2e`.
 Não edite migrations já aplicadas; mudança de rota exige mudança no contrato. Não faça push sem autorização.
 ```
 
@@ -138,7 +139,32 @@ workers o login passou de 5 s por disputa de CPU (API sozinha: 70 ms em série) 
 **Pendente:** PWA (só assets públicos), ESLint, política de privacidade e termos (texto jurídico), status 404 real
 no servidor de produção, ícones de app, CSP da SPA em produção.
 
-## 9. Próximas etapas sugeridas
-1. River + outbox dispatcher + `GET /api/v1/events` (SSE) com autorização por evento.
-2. PWA online-first (Service Worker só para assets públicos) e ESLint.
-3. Quando o Pacote MVP chegar: Fase 4 (comercial).
+## 9. River, outbox e SSE — concluído em 2026-11-27
+**Entregue:** migrations 00008/00009, `cmd/migrate river-up`, `cmd/worker`, job `sessions.purge_expired`,
+`GET /api/v1/events` (contrato 0.3.0), evento `tenant.member.revoked`, `useRealtime` no frontend, ADR 0009.
+
+| Gate | Resultado | Evidência |
+|---|---|---|
+| Suíte Go completa (`-race`, `REQUIRE_DB=1`) | **PASS** | inclui `internal/platform/jobs` e testes SSE |
+| Tabelas do River fora do `public`; worker inicia como `solar_app`; limpeza remove só o que passou da retenção | **PASS** | `jobs_test.go` |
+| Job inserido em transação desfeita não fica na fila | **PASS** | `TestInsertTxFollowsBusinessTransaction` |
+| SSE: só a própria empresa; vendedor não recebe aviso de membros | **PASS** | `TestStreamDeliversOnlyOwnTenantAndPermittedEvents`; mutação (sem filtro) falhou como esperado |
+| SSE encerra com logout, revogação do membro e troca de empresa | **PASS** | `TestStreamEndsWithSession`; mutação (sem revalidar sessão) falhou em logout e troca |
+| `Last-Event-ID` retoma; sem ele não reenvia histórico | **PASS** | `TestStreamResumesFromLastEventID` |
+| NOTIFY sem conteúdo | **PASS** | `TestOutboxNotifyCarriesNoPayload` |
+| Shutdown fecha streams abertos rapidamente | **PASS** | `TestShutdownClosesOpenStreams` |
+| Vitest (53, inclui tempo real e regressão do diálogo) | **PASS** | regressão do diálogo falha no código antigo (verificado) |
+| E2E completo, incluindo tempo real (Chromium) | **PASS** | 33 passaram; tempo real só no Chromium (altera o cenário) |
+| `river-up` e worker no `solar_dev` | **PASS** | 8 versões do River aplicadas; worker executou a limpeza na partida |
+| Parada do worker por sinal no Windows | **NOT_RUN** | `taskkill` não entrega SIGTERM |
+| Escala do SSE (N streams × consultas por aviso) | **NOT_RUN** | não medido |
+
+**Defeitos reais encontrados pelo E2E e corrigidos:** (1) o `AlertDialogAction` do Reka fechava o diálogo antes do
+"confirmar", zerando o alvo — a revogação pela tela não acontecia (não havia E2E de revogação antes); (2) a lista
+de empresas vinha do cache depois da revogação, mostrando a empresa perdida.
+
+## 10. Próximas etapas sugeridas
+1. PWA online-first (Service Worker só para assets públicos) e ESLint.
+2. Quando o Pacote MVP chegar: Fase 4 (comercial) — clientes, leads, propostas, conversão em projeto.
+3. Despacho externo do outbox (`published_at`) quando houver integração (e-mail/WhatsApp adiados).
+

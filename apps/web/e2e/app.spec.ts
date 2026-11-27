@@ -7,6 +7,7 @@ const seed = JSON.parse(readFileSync(new URL('./.seed.json', import.meta.url), '
   ownerA: string
   sellerA: string
   ownerB: string
+  ritaA: string
   tenantAName: string
   tenantBName: string
 }
@@ -140,4 +141,44 @@ test('endereço inexistente mostra 404 com caminho de volta', async ({ page }) =
   await page.goto('/nao-existe')
   await expect(page.getByRole('heading', { name: 'Página não encontrada' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Ir para o início' })).toBeVisible()
+})
+
+// Tempo real (SSE): revogar numa aba atualiza a outra sem recarregar, e a aba da pessoa revogada perde a empresa.
+// Altera o cenário compartilhado (Rita fica revogada), então roda em um projeto só.
+test('revogação aparece em tempo real e tira a empresa de quem foi revogado', async ({ page, browser }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'altera o cenário compartilhado')
+  test.setTimeout(60_000)
+  const opts = { baseURL: testInfo.project.use.baseURL, ignoreHTTPSErrors: true }
+  const actorCtx = await browser.newContext(opts)
+  const ritaCtx = await browser.newContext(opts)
+  const actor = await actorCtx.newPage()
+  const rita = await ritaCtx.newPage()
+
+  const openMembersAsOwnerA = async (p: Page) => {
+    await login(p, seed.ownerA)
+    await p.getByRole('button', { name: seed.tenantAName }).click()
+    await p.getByRole('link', { name: 'Membros' }).click()
+    await expect(p.getByTestId('members-list')).toContainText('Rita Revogável')
+  }
+  await openMembersAsOwnerA(page)
+  const ritaRow = page.getByRole('listitem').filter({ hasText: 'Rita Revogável' })
+  await expect(ritaRow).toContainText('Ativo')
+
+  await login(rita, seed.ritaA)
+  await expect(rita.getByRole('heading', { level: 1, name: seed.tenantAName })).toBeVisible()
+
+  await openMembersAsOwnerA(actor)
+  await actor.getByRole('listitem').filter({ hasText: 'Rita Revogável' }).getByRole('button', { name: 'Revogar acesso' }).click()
+  await actor.getByRole('alertdialog').getByRole('button', { name: 'Revogar acesso' }).click()
+  await expect(actor.getByRole('listitem').filter({ hasText: 'Rita Revogável' })).toContainText('Revogado')
+
+  // A outra aba da proprietária recebe o aviso e recarrega a lista sozinha.
+  await expect(ritaRow).toContainText('Revogado', { timeout: 10_000 })
+  // A aba da Rita: o stream termina, o EventSource fecha, a sessão volta sem empresa → escolha de empresa.
+  await expect(rita.getByRole('heading', { name: 'Escolha a empresa' })).toBeVisible({ timeout: 20_000 })
+  await expect(rita.getByText('Você não tem acesso a nenhuma empresa ativa')).toBeVisible()
+  await expect(rita.getByText('Vitor Vendedor')).toHaveCount(0)
+
+  await actorCtx.close()
+  await ritaCtx.close()
 })

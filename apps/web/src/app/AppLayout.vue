@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { ArrowLeftRight, ChevronDown, House, LogOut, Users } from '@lucide/vue'
 import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuSeparator, DropdownMenuTrigger } from 'reka-ui'
+import { useQueryClient } from '@tanstack/vue-query'
 import { computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useLogout, useMyTenants } from '@/modules/auth/useTenants'
 import { ApiError } from '@/shared/api/client'
-import { useSession } from '@/shared/session/session'
+import { useRealtime } from '@/shared/session/realtime'
+import { sessionKey, useSession } from '@/shared/session/session'
 import AppMark from '@/shared/ui/AppMark.vue'
 
 const router = useRouter()
+const queryClient = useQueryClient()
 const { session, query, can } = useSession()
 const tenants = useMyTenants()
 const logout = useLogout()
@@ -23,6 +26,17 @@ const nav = computed(() => [
 watch(query.error, (err) => {
   if (err instanceof ApiError && err.status === 401) void router.replace({ name: 'login', query: { motivo: 'sessao' } })
 })
+// Se a empresa sair da sessão (acesso revogado ou suspenso), nada dela continua na tela nem no cache:
+// tudo é descartado, menos a própria sessão, e a lista de empresas é buscada de novo.
+watch(session, (s) => {
+  if (s && !s.active_tenant) {
+    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== sessionKey[0] })
+    void router.replace({ name: 'select-tenant' })
+  }
+})
+
+// Tempo real só com empresa ativa; ao sair do layout (logout, troca de empresa) o stream fecha.
+useRealtime(computed(() => !!session.value?.active_tenant))
 </script>
 
 <template>
