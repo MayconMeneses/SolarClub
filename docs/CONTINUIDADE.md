@@ -1,4 +1,4 @@
-# Relatório de continuidade — atualizado em 2026-11-26 (fim da Fase 2)
+# Relatório de continuidade — atualizado em 2026-11-27 (Fase 4 provisória)
 
 > Não substitui os documentos oficiais, os ADRs nem os testes. Antes de retomar, inspecione o repositório real
 > (`git log --oneline`, `git status`) e rode `.\scripts\test-db.ps1`.
@@ -97,14 +97,14 @@ Defeitos encontrados e corrigidos neste ciclo:
 ```
 Retome o projeto da plataforma SaaS para integradoras solares em a pasta local do repositório.
 Use o PROMPT MASTER anterior como instrução principal. Antes de tudo:
-1) leia README.md, docs/CONTINUIDADE.md e docs/adr/0001..0010;
+1) leia README.md, docs/CONTINUIDADE.md e docs/adr/0001..0011;
 2) rode `git log --oneline` e `git status`, `.\scripts\dev-db.ps1 start` e `.\scripts\test-db.ps1`
    e confirme que tudo passa (REQUIRE_DB=1);
 3) para jobs: `go run ./cmd/migrate river-up` e `go run ./cmd/worker` (ADR 0009);
 4) verifique se chegaram o Pacote de Especificação do MVP e o OpenAPI oficial (pasta do projeto e Downloads);
-   se chegaram, compare com migrations 00001–00007 e com contracts/openapi/v1/openapi.yaml e registre
-   divergências em ADR antes de modelar CRM/propostas/projetos.
-Próxima entrega: a Fase 4 quando o Pacote MVP chegar (seção 10). Para o frontend: `cd apps/web; npm ci; npm run lint; npm test; npm run e2e`.
+   se chegaram, compare com as hipóteses H4–H14 do ADR 0011, as migrations 00011–00013 e
+   contracts/openapi/v1/openapi.yaml, e registre divergências em ADR antes de mudar o comercial.
+Próxima entrega: ver seção 10 (Fase 4 está provisória; documentos, tarefas e exceções ainda fora). Para o frontend: `cd apps/web; npm ci; npm run lint; npm test; npm run e2e`.
 Não edite migrations já aplicadas; mudança de rota exige mudança no contrato. Não faça push sem autorização.
 ```
 
@@ -206,7 +206,39 @@ arquivo em `design/`, rodar o gerador e o E2E do PWA.
 vue-eslint-parser 10.4.2, globals 17.14.0, @axe-core/playwright 4.14.0, axe-core 4.14.0. `npm audit`: 12 moderados só
 em ferramentas de desenvolvimento (ADR 0010).
 
+## 12. Fase 4 provisória (comercial para projeto) — 2026-11-27
+Decisão do proprietário: seguir sem o Pacote MVP, tudo marcado como provisório (ADR 0011, hipóteses H4–H14).
+**Entregue:** migrations 00011–00013; módulo `apps/api/internal/modules/commercial` (clientes, contatos,
+oportunidades, atividades, propostas, versões, envio, aceite, projetos); contrato 0.4.0; telas Clientes,
+Oportunidades, Proposta e Projetos; permissões novas (matriz em `docs/architecture/rbac-matrix.md`).
+
+| Gate | Estado | Evidência |
+|---|---|---|
+| Gate do Release 1 ("venda aprovada vira projeto mantendo versão, itens, documentos e valores") | **Parcial** | Versão, itens e valores: PASS (Go `TestAcceptanceCreatesProjectOnce` compara item a item; E2E `commercial.spec.ts` nos 4 navegadores). Documentos: NOT_RUN (fora da fase). |
+| Vendedor só vê o que é dele (H6) | PASS | `TestCRMSellerOwnershipAndScope`, `TestProposalVersionsAreImmutableAfterSend`, `TestAcceptanceCreatesProjectOnce` (colega → 404). Mutação (filtro desligado) detectada. |
+| Isolamento entre empresas e imutabilidade no banco (app_runtime) | PASS | `TestCommercialOpportunityIsolation`, `TestProposalVersionImmutableInDatabase`, `TestEveryTableHasRowLevelSecurity`. |
+| Aceite simultâneo cria um projeto só | PASS | Duas requisições em paralelo → um 201 e um 200 com o mesmo projeto; mutação (idempotência desligada) detectada. |
+| Arredondamento (H9) | PASS | `TestLineTotalRoundsHalfUp` (Go), `format.test.ts` (Vitest), CHECK no banco. |
+| Acessibilidade das telas novas | PASS (Chromium desktop e celular) / NOT_RUN (Firefox) | axe claro e escuro no E2E comercial. |
+| Sem rolagem horizontal (320–1920 px) | PASS | E2E comercial (Chromium varre 320/768/1366/1920; celular 360). |
+| CI | NOT_RUN | Repositório remoto ainda não existe. |
+
+**Defeitos achados e corrigidos:** tabela do rascunho alargava a página no celular (`sr-only` absoluto escapando da
+área rolável); tabelas só de leitura sem acesso por teclado; erro de envio sumia (editor remontava ao mudar a
+revisão); menu principal estourava em tela estreita.
+**Instabilidade não explicada:** uma execução no Firefox (1 de 7) não mostrou a atividade recém-registrada; o
+trace se perdeu na reexecução. `trace: retain-on-failure` segue ligado; se repetir, analisar o trace antes de
+qualquer outra coisa.
+**Limitações conhecidas:** responsável só se troca pela API (tela não tem seletor); título da página é por tipo de
+tela; nenhum evento comercial vai para o SSE; atividades e observações são texto livre imutável (ver inventário
+de dados).
+**E2E:** 3 rodadas completas antes da correção do editor e 2 depois, cada uma com 53 passaram e 0 falharam nos 4 navegadores (o WebKit em passada separada); o teste comercial isolado no Firefox teve 1 falha em 7 execuções (acima).
+
 ## 10. Próximas etapas sugeridas
-1. Quando o Pacote MVP chegar: Fase 4 (comercial) — clientes, leads, propostas, conversão em projeto.
-2. Despacho externo do outbox (`published_at`) quando houver integração (e-mail/WhatsApp adiados).
+1. Quando o Pacote MVP chegar: comparar com o ADR 0011 (H4–H14) e migrar o comercial provisório.
+2. Completar o Release 1: documentos (exige armazenamento de arquivos), tarefas, timeline e painel de exceções; só
+   então o gate "venda aprovada vira projeto mantendo documentos" pode passar por inteiro.
+3. Escolha de responsável na tela (hoje só pela API, para quem tem escopo de empresa) e eventos comerciais no
+   tempo real com filtro por posse.
+4. Despacho externo do outbox (`published_at`) quando houver integração (e-mail/WhatsApp adiados).
 

@@ -22,7 +22,12 @@ export function useSession() {
     const p = session.value?.permissions.find((x) => x.code === code)
     return !!p && order.indexOf(p.scope) >= order.indexOf(scope)
   }
-  return { query, session, can }
+  /** Acesso comercial: empresa inteira ou só os próprios registros (ADR 0011 H6); escopo de projeto não vale. */
+  function canWork(code: string): boolean {
+    const p = session.value?.permissions.find((x) => x.code === code)
+    return !!p && (p.scope === 'tenant' || p.scope === 'self')
+  }
+  return { query, session, can, canWork }
 }
 
 /** Troca de usuário ou de empresa: nenhum dado do contexto anterior pode aparecer na tela nova. */

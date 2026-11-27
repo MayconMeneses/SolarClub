@@ -1,5 +1,16 @@
 # Histórico de mudanças
 
+## 2026-11-27 — Fase 4 provisória: comercial para projeto (ADR 0011)
+- Sem o Pacote MVP, por decisão do proprietário: hipóteses H4–H14 registradas no ADR 0011.
+- Migrations 00011 (oportunidades, atividades só de inclusão, permissões comerciais), 00012 (contador por empresa,
+  propostas, versões e itens com imutabilidade e total conferidos pelo banco) e 00013 (projetos com cópia dos itens).
+- API `commercial` (contrato 0.4.0): clientes, contatos, oportunidades, atividades, propostas, versões, envio,
+  aceite e projetos. Vendedor vê só o que é dele (filtro no SQL; fora do alcance → 404).
+- Telas: Clientes, Oportunidades, Proposta (editor de rascunho, envio, aceite) e Projetos.
+- Defeitos achados pelos testes e corrigidos: tabela do rascunho alargava a página no celular (texto `sr-only`
+  absoluto escapava da área rolável); tabelas só de leitura roláveis sem acesso por teclado (axe
+  `scrollable-region-focusable`); menu principal agora rola sozinho em telas estreitas.
+
 ## 2026-11-27 — Ícones com o logo provisório do proprietário
 - Logo enviado (sol, painel e anel) com o fundo quadriculado removido (`scripts/limpar-logo.py`) em
   `apps/web/design/logo-provisorio.png`; favicon 32, ícones 192/512, maskable 512 e apple-touch 180 regerados.

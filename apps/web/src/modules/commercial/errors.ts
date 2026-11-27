@@ -1,0 +1,35 @@
+import { ApiError } from '@/shared/api/client'
+
+// Mensagens do comercial por código do servidor: dizem o que aconteceu e o que fazer, sem detalhe técnico.
+const byCode: Record<string, string> = {
+  version_conflict: 'Outra pessoa alterou este registro. Recarregue a página e tente de novo.',
+  opportunity_closed: 'Esta oportunidade já está fechada e não muda mais.',
+  version_locked: 'Esta versão já foi enviada e não pode ser alterada. Crie uma versão nova.',
+  draft_exists: 'Já existe uma versão em rascunho desta proposta.',
+  proposal_accepted: 'Esta proposta já foi aceita.',
+  version_not_sent: 'Só uma versão enviada pode ser aceita.',
+  proposal_expired: 'A validade desta versão venceu. Crie e envie uma versão nova.',
+}
+
+const byField: Record<string, string> = {
+  owner_membership_id: 'Escolha um responsável válido.',
+  customer_id: 'Cliente não encontrado.',
+  lost_reason: 'Informe o motivo da perda.',
+  stage: 'Etapa inválida. A oportunidade só fica "Ganha" pelo aceite de uma proposta.',
+  lines: 'Inclua pelo menos um item.',
+  valid_until: 'Informe uma validade a partir de hoje.',
+  email: 'Confira o e-mail.',
+}
+
+export function commercialError(err: unknown, fallback = 'Não foi possível salvar agora. Tente de novo.'): string {
+  if (!(err instanceof ApiError)) return err ? fallback : ''
+  if (err.status === 0) return 'Sem conexão com o servidor. Verifique a internet e tente de novo.'
+  if (err.status === 403) return 'Você não tem permissão para esta ação.'
+  if (err.status === 404) return 'Registro não encontrado ou fora do seu acesso.'
+  const known = byCode[err.code]
+  if (known) return known
+  const field = err.status === 422 && err.field ? byField[err.field] : undefined
+  if (field) return field
+  if (err.status === 422) return 'Confira os dados informados.'
+  return fallback
+}

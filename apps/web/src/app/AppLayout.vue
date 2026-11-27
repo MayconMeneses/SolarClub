@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeftRight, ChevronDown, House, LogOut, Users } from '@lucide/vue'
+import { ArrowLeftRight, Briefcase, ChevronDown, FolderKanban, House, LogOut, Target, Users } from '@lucide/vue'
 import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuSeparator, DropdownMenuTrigger } from 'reka-ui'
 import { useQueryClient } from '@tanstack/vue-query'
 import { computed, watch } from 'vue'
@@ -12,13 +12,16 @@ import AppMark from '@/shared/ui/AppMark.vue'
 
 const router = useRouter()
 const queryClient = useQueryClient()
-const { session, query, can } = useSession()
+const { session, query, can, canWork } = useSession()
 const tenants = useMyTenants()
 const logout = useLogout()
 
 // Navegação mostra só o que a pessoa pode usar; o backend continua decidindo cada operação.
 const nav = computed(() => [
   { to: { name: 'home' }, label: 'Início', icon: House, show: true },
+  { to: { name: 'customers' }, label: 'Clientes', icon: Briefcase, show: canWork('customer.record.read') },
+  { to: { name: 'opportunities' }, label: 'Oportunidades', icon: Target, show: canWork('opportunity.record.read') },
+  { to: { name: 'projects' }, label: 'Projetos', icon: FolderKanban, show: canWork('project.record.read') },
   { to: { name: 'members' }, label: 'Membros', icon: Users, show: can('tenant.member.read') },
 ].filter((i) => i.show))
 
@@ -81,12 +84,12 @@ useRealtime(computed(() => !!session.value?.active_tenant))
           </DropdownMenuRoot>
         </div>
       </div>
-      <nav aria-label="Principal" class="mx-auto flex max-w-6xl gap-1 px-2 sm:px-4">
+      <nav aria-label="Principal" class="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-2 sm:px-4">
         <RouterLink
           v-for="item in nav"
           :key="item.label"
           :to="item.to"
-          class="inline-flex h-11 items-center gap-2 border-b-2 border-transparent px-3 text-[15px] text-ink-muted hover:text-ink"
+          class="inline-flex h-11 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-[15px] text-ink-muted hover:text-ink"
           active-class="!border-accent !text-ink font-medium"
           exact-active-class="!border-accent !text-ink font-medium"
         >

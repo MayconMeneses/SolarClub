@@ -4,7 +4,8 @@ Nome comercial ainda não definido ("SolarClaim" é só codinome histórico). Mo
 Go (Chi, PGX v5, SQLC, Goose, River) + Vue 3 (Fase 3) + PostgreSQL com RLS.
 
 **Estado atual:** Fases 1 e 2 do Release 0 — fundação de dados (tenancy, RBAC, RLS, auditoria, outbox) e do backend
-(API Chi com sessão por cookie, CSRF, autorização, contrato OpenAPI 3.1.1) e Fase 3 (frontend Vue com E2E), mais River, outbox e tempo real (SSE).
+(API Chi com sessão por cookie, CSRF, autorização, contrato OpenAPI 3.1.1) e Fase 3 (frontend Vue com E2E), mais River, outbox e tempo real (SSE), e Fase 4 **provisória** (cliente →
+lead → proposta com versões imutáveis → aceite cria projeto; ADR 0011, sem o Pacote MVP).
 Detalhes e próximos passos em [docs/CONTINUIDADE.md](docs/CONTINUIDADE.md).
 
 ## Estrutura

@@ -16,10 +16,16 @@ Atualizar a cada módulo novo.
 | Eventos de segurança | `security_events` (tipo, resultado, IDs de usuário/sessão, motivo; **sem** e-mail, IP, senha ou token) | Detectar abuso | Sem rotina de retenção ainda | 00007 |
 | Trilha de auditoria | `audit_events` (quem, ação, recurso, resultado; metadados mínimos sem dado pessoal) | Responsabilização dentro da empresa | Append-only; sem rotina de retenção ainda | 00003 |
 | Endereço IP | **Só em memória** (limite de tentativas de entrada) | Bloquear força bruta | Some ao reiniciar a API; não é gravado em banco nem em log | `identity/auth.go` |
-| Clientes e contatos (provisório) | `customers`, `contacts` (nome, e-mail, telefone opcionais) | Tabela provisória, sem tela | Idem | 00005, ADR 0005 |
+| Clientes | `customers` (tipo pessoa/empresa, nome, responsável) | Cadastro comercial (Fase 4 provisória) | Sem exclusão implementada | 00005, ADR 0011 |
+| Contatos do cliente | `contacts` (nome; e-mail e telefone opcionais) | Falar com o cliente | Sem exclusão implementada | 00005, ADR 0011 |
+| Oportunidades e atividades | `opportunities`, `opportunity_activities` (texto livre: pode conter dado pessoal digitado) | Acompanhar a venda | Atividades só de inclusão (não se apagam pela aplicação) | 00011 |
+| Propostas e projetos | `proposals`, `proposal_versions`, `proposal_lines`, `projects`, `project_items` (itens e valores; observações em texto livre) | Proposta comercial e projeto vendido | Versão enviada e projeto imutáveis pela aplicação | 00012, 00013 |
 
 **Não coletado:** analytics, cookies de terceiros, rastreadores, localização, dados no armazenamento do navegador
 (o E2E confere: só o cookie de sessão e, no Cache Storage, arquivos públicos do build).
+
+**Atenção (Fase 4):** atividades e observações são texto livre e imutáveis pela aplicação; se alguém digitar dado
+pessoal ali, hoje não há como apagar sem intervenção no banco. Decidir retenção e direito de exclusão antes de uso real.
 
 **Pontos para a política e os termos decidirem:** controlador/operador por empresa cliente; prazo de retenção de
 usuários, auditoria e eventos de segurança; canal do titular (acesso, correção, exclusão); suboperadores (hospedagem,

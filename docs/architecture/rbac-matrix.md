@@ -21,6 +21,16 @@ Escopos: `self` (registros atribuídos ao próprio usuário), `team`, `project`,
 | document.file.download | tenant | tenant | | | | | | | | | |
 | ticket.record.assign | tenant | tenant | | | | | | | | tenant | |
 | project.contractor.invite | tenant | tenant | | | | project | | | | | |
+| opportunity.record.read | tenant | tenant | tenant | self | | | | | | | |
+| opportunity.record.write | tenant | tenant | tenant | self | | | | | | | |
+| proposal.record.read | tenant | tenant | tenant | self | | | | | tenant | | |
+| proposal.record.write | tenant | tenant | tenant | self | | | | | | | |
+| proposal.acceptance.record | tenant | tenant | tenant | self | | | | | | | |
+| project.record.read | tenant | tenant | tenant | self | project | project | project | | tenant | tenant | |
+
+Permissões comerciais da Fase 4 (provisórias, ADR 0011, migration 00011). `self` = registros em que a pessoa é a
+responsável; propostas e projetos herdam a posse da oportunidade. Escopo `project` ainda dá acesso a nada (não existe
+vínculo com projeto): a API trata como negado.
 
 ## Lacunas conhecidas (dependem do Pacote MVP)
 - "R limitado" da matriz original (restrição por campo, ex.: sem margem) não é representável só por código de

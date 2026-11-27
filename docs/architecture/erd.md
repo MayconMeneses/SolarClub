@@ -1,4 +1,4 @@
-# ERD físico — Release 0 (fundação)
+# ERD físico — Release 0 (fundação) e Fase 4 provisória
 
 Fonte da verdade: `apps/api/db/migrations/*.sql`. Este diagrama acompanha as migrations 00001–00010:
 - 00006 altera `auth_resolve_session` (tenant só com membership ativo);
@@ -6,7 +6,9 @@ Fonte da verdade: `apps/api/db/migrations/*.sql`. Este diagrama acompanha as mig
 - 00008 adiciona `outbox_events.seq` (identity, cursor do SSE), o trigger `outbox_events_notify`
   (`pg_notify('outbox_events', '')`, sem conteúdo) e `auth_purge_sessions` (SECURITY DEFINER, devolve só a contagem);
 - 00009 cria o schema `river` (tabelas do River criadas pelo migrator do River, fora do `public`, sem RLS);
-- 00010 endurece `auth_purge_sessions`: corte precisa ser de pelo menos 1 dia atrás.
+- 00010 endurece `auth_purge_sessions`: corte precisa ser de pelo menos 1 dia atrás;
+- 00011–00013 (Fase 4 **provisória**, ADR 0011): oportunidades e atividades, contador por empresa, propostas com
+  versões e itens imutáveis depois de enviados (gatilhos), projetos com cópia dos itens do aceite.
 Convenções (Especificação Técnica §4.5–§4.6): UUID gerado no backend (UUIDv7), `timestamptz` em UTC,
 `tenant_id NOT NULL` + `UNIQUE (tenant_id, id)` em toda tabela de empresa, FKs compostas entre tabelas de empresa,
 estados como `text` com `CHECK`.
@@ -28,6 +30,16 @@ erDiagram
   tenants ||--o{ customers : "PROVISÓRIO"
   customers ||--o{ contacts : "(tenant_id, customer_id)"
   tenant_memberships |o--o{ customers : "responsável (tenant_id, owner_membership_id)"
+  customers ||--o{ opportunities : "(tenant_id, customer_id)"
+  tenant_memberships ||--o{ opportunities : "responsável"
+  opportunities ||--o{ opportunity_activities : "só inclusão"
+  opportunities ||--o{ proposals : "(tenant_id, opportunity_id)"
+  proposals ||--|{ proposal_versions : "número 1..n; 1 rascunho e 1 aceita no máximo"
+  proposal_versions ||--o{ proposal_lines : "imutáveis fora do rascunho"
+  proposal_versions ||--o| projects : "aceite (único por versão)"
+  opportunities ||--o| projects : "único por oportunidade"
+  projects ||--o{ project_items : "cópia dos itens"
+  tenants ||--o{ tenant_counters : "P- e PRJ-"
 
   tenants { uuid id PK; text name; text status; text timezone }
   users { uuid id PK; text email_normalized UK; text display_name; text password_hash "fora do GRANT SELECT"; text status }
@@ -42,6 +54,14 @@ erDiagram
   security_events { uuid id PK; text event_type; text outcome; uuid user_id; uuid session_id; text reason_code }
   customers { uuid id PK; uuid tenant_id FK; text kind; text display_name; int version }
   contacts { uuid id PK; uuid tenant_id; uuid customer_id; text name }
+  opportunities { uuid id PK; uuid tenant_id; uuid customer_id; uuid owner_membership_id; text stage; bigint estimated_value_cents; int version }
+  opportunity_activities { uuid id PK; uuid tenant_id; uuid opportunity_id; text kind; text body; timestamptz occurred_at }
+  proposals { uuid id PK; uuid tenant_id; uuid opportunity_id; text code }
+  proposal_versions { uuid id PK; uuid tenant_id; uuid proposal_id; int number; text status; int revision; bigint total_cents }
+  proposal_lines { uuid id PK; uuid tenant_id; uuid version_id; int position; numeric quantity; bigint unit_price_cents; bigint total_cents }
+  projects { uuid id PK; uuid tenant_id; text code; uuid proposal_version_id; bigint total_cents }
+  project_items { uuid id PK; uuid tenant_id; uuid project_id; int position; bigint total_cents }
+  tenant_counters { uuid tenant_id PK; text name PK; bigint last_value }
 ```
 
 ## Constraints e índices relevantes
@@ -53,6 +73,10 @@ erDiagram
 | role_assignments | FK composta `(tenant_id, membership_id)`; trigger: papel é de sistema ou do mesmo tenant | `(tenant_id, membership_id)` parcial ativo |
 | audit_events | append-only (trigger recusa UPDATE/DELETE/TRUNCATE, inclusive do dono) | `(tenant_id, occurred_at DESC)`, `(tenant_id, resource_type, resource_id)` |
 | outbox_events | `attempts >= 0` | `(available_at)` parcial pendente, `(tenant_id, created_at)` |
-| customers / contacts | FKs compostas, `version` para concorrência otimista | `(tenant_id, display_name)`, `(tenant_id, customer_id)` |
+| customers / contacts | FKs compostas, `version` para concorrência otimista | `(tenant_id, display_name)`, `(tenant_id, customer_id)`, `(tenant_id, owner_membership_id, id)` |
+| opportunities | etapa com CHECK; perdida exige motivo; fechada tem `closed_at`; `version` | `(tenant_id, owner_membership_id, id)`, `(tenant_id, customer_id)` |
+| opportunity_activities | aplicação só tem SELECT/INSERT | `(tenant_id, opportunity_id, occurred_at DESC)` |
+| proposals / proposal_versions / proposal_lines | código único por empresa; total da linha = round(qtd × preço) (CHECK); gatilhos recusam mudar versão/itens fora do rascunho; índices parciais: 1 rascunho e 1 aceite por proposta | `(tenant_id, opportunity_id)` |
+| projects / project_items | únicos por versão aceita e por oportunidade; aplicação só tem SELECT/INSERT | — |
 
 Índices foram limitados às consultas que já existem; novos índices só com `EXPLAIN (ANALYZE, BUFFERS)` em dados sintéticos.

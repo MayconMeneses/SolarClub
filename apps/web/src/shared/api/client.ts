@@ -6,6 +6,16 @@ export type TenantSummary = components['schemas']['TenantSummary']
 export type Tenant = components['schemas']['Tenant']
 export type Member = components['schemas']['Member']
 export type MemberPage = components['schemas']['MemberPage']
+export type Customer = components['schemas']['Customer']
+export type Contact = components['schemas']['Contact']
+export type Opportunity = components['schemas']['Opportunity']
+export type OpportunityStage = components['schemas']['OpportunityStage']
+export type Activity = components['schemas']['Activity']
+export type Proposal = components['schemas']['Proposal']
+export type ProposalSummary = components['schemas']['ProposalSummary']
+export type ProposalVersion = components['schemas']['ProposalVersion']
+export type ProposalLineInput = components['schemas']['ProposalLineInput']
+export type Project = components['schemas']['Project']
 type Problem = components['schemas']['Problem']
 
 /** Erro de API já classificado: status HTTP (0 = sem conexão), código do Problem Details e Retry-After. */
@@ -15,6 +25,8 @@ export class ApiError extends Error {
     readonly code: string,
     message: string,
     readonly retryAfterSeconds?: number,
+    /** Primeiro campo apontado pelo servidor em erros de validação (Problem.errors). */
+    readonly field?: string,
   ) {
     super(message)
     this.name = 'ApiError'
@@ -61,5 +73,6 @@ export async function call<T>(
   const problem = (res.error ?? {}) as Partial<Problem>
   const code = typeof problem.type === 'string' ? problem.type.replace('/problems/', '') : 'unknown'
   const retry = Number(res.response.headers.get('Retry-After'))
-  throw new ApiError(res.response.status, code, problem.title ?? 'Erro inesperado.', Number.isFinite(retry) && retry > 0 ? retry : undefined)
+  throw new ApiError(res.response.status, code, problem.title ?? 'Erro inesperado.', Number.isFinite(retry) && retry > 0 ? retry : undefined,
+    problem.errors?.[0]?.field)
 }

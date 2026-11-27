@@ -31,6 +31,13 @@ export function createAppRouter(queryClient: QueryClient): Router {
         children: [
           { path: '', name: 'home', component: () => import('@/modules/home/HomePage.vue'), meta: { title: 'Início' } },
           { path: 'membros', name: 'members', component: () => import('@/modules/members/MembersPage.vue'), meta: { title: 'Membros' } },
+          { path: 'clientes', name: 'customers', component: () => import('@/modules/commercial/CustomersPage.vue'), meta: { title: 'Clientes' } },
+          { path: 'clientes/:id', name: 'customer', props: true, component: () => import('@/modules/commercial/CustomerPage.vue'), meta: { title: 'Cliente' } },
+          { path: 'oportunidades', name: 'opportunities', component: () => import('@/modules/commercial/OpportunitiesPage.vue'), meta: { title: 'Oportunidades' } },
+          { path: 'oportunidades/:id', name: 'opportunity', props: true, component: () => import('@/modules/commercial/OpportunityPage.vue'), meta: { title: 'Oportunidade' } },
+          { path: 'propostas/:id', name: 'proposal', props: true, component: () => import('@/modules/commercial/ProposalPage.vue'), meta: { title: 'Proposta' } },
+          { path: 'projetos', name: 'projects', component: () => import('@/modules/commercial/ProjectsPage.vue'), meta: { title: 'Projetos' } },
+          { path: 'projetos/:id', name: 'project', props: true, component: () => import('@/modules/commercial/ProjectPage.vue'), meta: { title: 'Projeto' } },
         ],
       },
       { path: '/:rest(.*)*', name: 'not-found', component: () => import('@/app/NotFoundPage.vue'), meta: { public: true, title: 'Página não encontrada' } },

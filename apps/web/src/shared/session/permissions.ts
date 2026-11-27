@@ -13,6 +13,12 @@ const labels: Record<string, string> = {
   'document.file.download': 'Baixar documentos',
   'ticket.record.assign': 'Atribuir chamados',
   'project.contractor.invite': 'Convidar prestadores',
+  'opportunity.record.read': 'Ver leads e oportunidades',
+  'opportunity.record.write': 'Cadastrar e alterar oportunidades',
+  'proposal.record.read': 'Ver propostas',
+  'proposal.record.write': 'Criar e enviar propostas',
+  'proposal.acceptance.record': 'Registrar aceite de proposta',
+  'project.record.read': 'Ver projetos',
 }
 
 export function permissionLabel(code: string): string {
