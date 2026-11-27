@@ -91,7 +91,7 @@ func NewRouter(d Deps, extra ...func(chi.Router)) http.Handler {
 		})
 		// Stream SSE: conexão longa, sem o prazo das rotas comuns; termina com a sessão, o cliente ou o shutdown.
 		r.Group(func(r chi.Router) {
-			r.Use(requireSession)
+			r.Use(authn.RequireSessionNoRenew(d.Pool, csrf, d.Log))
 			r.Get("/events", (&events.Stream{Pool: d.Pool, Hub: d.Hub, Heartbeat: d.Limits.SSEHeartbeat,
 				Stopping: d.Stopping, Log: d.Log}).ServeHTTP)
 		})

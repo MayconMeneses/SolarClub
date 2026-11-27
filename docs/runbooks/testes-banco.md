@@ -29,8 +29,10 @@ O script carrega `dev.env`, define `REQUIRE_DB=1` e roda `go test -race -count=1
 Com `REQUIRE_DB=1`, banco ausente é **falha**, não skip. Sem essa variável, os testes de banco aparecem como
 SKIP (NOT_RUN), o que não é aprovação.
 
-O `TestMain` recria o schema `public` do banco `solar_test`, aplica as migrations, desce até a versão 0 e
-sobe de novo (prova de reversibilidade em banco limpo) antes de rodar os testes.
+O `TestMain` (pacote `internal/platform/testdb`) apaga os schemas `river` e `public` do banco `solar_test`, aplica as
+migrations, desce até a versão 0 e sobe de novo (prova de reversibilidade em banco limpo) e, por último, roda o
+migrator do River. Pacotes de teste que usam o banco rodam em série por um advisory lock (não recriam o schema
+ao mesmo tempo).
 
 ## 3. Migrations em dev
 ```powershell

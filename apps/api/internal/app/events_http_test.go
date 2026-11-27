@@ -190,3 +190,38 @@ func TestShutdownClosesOpenStreams(t *testing.T) {
 		t.Fatalf("shutdown demorou %s ou deixou o stream aberto", time.Since(start))
 	}
 }
+
+// Abrir e reconectar o stream não renova a inatividade da sessão (só requisição real renova).
+func TestStreamDoesNotRenewIdleTimeout(t *testing.T) {
+	s := newServer(t, app.DefaultLimits())
+	a := newTenant(t, "Solar SSE Inatividade")
+	c := s.newClient()
+	c.login(a.OwnerEmail, ownerPassword)
+	conn, err := pgx.Connect(t.Context(), env.OwnerURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(context.Background())
+	// Última atividade há 2 min (passou o intervalo mínimo de renovação) e inatividade vencendo em 5 min.
+	if _, err := conn.Exec(t.Context(), `UPDATE auth_sessions SET last_seen_at = now() - interval '2 minutes',
+		idle_expires_at = now() + interval '5 minutes' WHERE user_id = $1`, a.OwnerUser); err != nil {
+		t.Fatal(err)
+	}
+	var before, after time.Time
+	read := func(dst *time.Time) {
+		if err := conn.QueryRow(t.Context(), "SELECT idle_expires_at FROM auth_sessions WHERE user_id = $1", a.OwnerUser).Scan(dst); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read(&before)
+	for range 2 {
+		st := c.openStream("")
+		time.Sleep(300 * time.Millisecond)
+		st.cancel()
+		st.closedWithin(time.Second)
+	}
+	read(&after)
+	if !after.Equal(before) {
+		t.Fatalf("stream renovou a inatividade: %s → %s", before, after)
+	}
+}

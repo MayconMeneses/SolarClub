@@ -42,6 +42,16 @@ func WithPrincipal(ctx context.Context, p *Principal) context.Context {
 // RequireSession resolve o cookie em sessão válida, renova a inatividade (limitada ao prazo absoluto)
 // e exige o token CSRF em métodos que alteram estado. Falha de sessão → 401 e cookie apagado.
 func RequireSession(pool *pgxpool.Pool, csrf CSRF, idle time.Duration, log *slog.Logger) func(http.Handler) http.Handler {
+	return requireSession(pool, csrf, idle, log, true)
+}
+
+// RequireSessionNoRenew valida a sessão (e o CSRF) sem renovar a inatividade. Usado no stream SSE: abrir ou
+// reconectar o EventSource não é atividade da pessoa e não pode manter a sessão viva até o prazo absoluto.
+func RequireSessionNoRenew(pool *pgxpool.Pool, csrf CSRF, log *slog.Logger) func(http.Handler) http.Handler {
+	return requireSession(pool, csrf, 0, log, false)
+}
+
+func requireSession(pool *pgxpool.Pool, csrf CSRF, idle time.Duration, log *slog.Logger, renew bool) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			c, err := r.Cookie(CookieName)
@@ -74,6 +84,10 @@ func RequireSession(pool *pgxpool.Pool, csrf CSRF, idle time.Duration, log *slog
 				return
 			}
 
+			if !renew {
+				next.ServeHTTP(w, r.WithContext(WithPrincipal(r.Context(), p)))
+				return
+			}
 			err = database.InUserTx(r.Context(), pool, p.UserID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
 				n, err := q.TouchSession(ctx, dbgen.TouchSessionParams{ID: p.SessionID, IdleSeconds: int32(idle / time.Second)})
 				if err == nil && n == 1 {

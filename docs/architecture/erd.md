@@ -1,8 +1,12 @@
 # ERD físico — Release 0 (fundação)
 
-Fonte da verdade: `apps/api/db/migrations/*.sql`. Este diagrama acompanha as migrations 00001–00007
-(00006 só altera a função `auth_resolve_session`; 00007 cria `security_events`, global, sem tenant, append-only,
-somente INSERT para o papel de execução).
+Fonte da verdade: `apps/api/db/migrations/*.sql`. Este diagrama acompanha as migrations 00001–00010:
+- 00006 altera `auth_resolve_session` (tenant só com membership ativo);
+- 00007 cria `security_events` (global, append-only, só INSERT para o papel de execução);
+- 00008 adiciona `outbox_events.seq` (identity, cursor do SSE), o trigger `outbox_events_notify`
+  (`pg_notify('outbox_events', '')`, sem conteúdo) e `auth_purge_sessions` (SECURITY DEFINER, devolve só a contagem);
+- 00009 cria o schema `river` (tabelas do River criadas pelo migrator do River, fora do `public`, sem RLS);
+- 00010 endurece `auth_purge_sessions`: corte precisa ser de pelo menos 1 dia atrás.
 Convenções (Especificação Técnica §4.5–§4.6): UUID gerado no backend (UUIDv7), `timestamptz` em UTC,
 `tenant_id NOT NULL` + `UNIQUE (tenant_id, id)` em toda tabela de empresa, FKs compostas entre tabelas de empresa,
 estados como `text` com `CHECK`.
@@ -34,7 +38,7 @@ erDiagram
   permission_grants { uuid id PK; uuid role_id FK; uuid tenant_id; text permission_code FK; text scope }
   role_assignments { uuid id PK; uuid tenant_id; uuid membership_id; uuid role_id FK; text scope_type; uuid scope_id; timestamptz expires_at; timestamptz revoked_at }
   audit_events { uuid id PK; uuid tenant_id FK; text actor_type; text action; text resource_type; text outcome; jsonb metadata }
-  outbox_events { uuid id PK; uuid tenant_id FK; text event_type; uuid aggregate_id; jsonb payload; timestamptz published_at }
+  outbox_events { uuid id PK; bigint seq UK "por tenant"; uuid tenant_id FK; text event_type; uuid aggregate_id; jsonb payload; timestamptz published_at }
   security_events { uuid id PK; text event_type; text outcome; uuid user_id; uuid session_id; text reason_code }
   customers { uuid id PK; uuid tenant_id FK; text kind; text display_name; int version }
   contacts { uuid id PK; uuid tenant_id; uuid customer_id; text name }

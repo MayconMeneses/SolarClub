@@ -140,7 +140,7 @@ workers o login passou de 5 s por disputa de CPU (API sozinha: 70 ms em série) 
 no servidor de produção, ícones de app, CSP da SPA em produção.
 
 ## 9. River, outbox e SSE — concluído em 2026-11-27
-**Entregue:** migrations 00008/00009, `cmd/migrate river-up`, `cmd/worker`, job `sessions.purge_expired`,
+**Entregue:** migrations 00008/00009/00010, `cmd/migrate river-up`, `cmd/worker`, job `sessions.purge_expired`,
 `GET /api/v1/events` (contrato 0.3.0), evento `tenant.member.revoked`, `useRealtime` no frontend, ADR 0009.
 
 | Gate | Resultado | Evidência |
@@ -156,6 +156,10 @@ no servidor de produção, ícones de app, CSP da SPA em produção.
 | Vitest (53, inclui tempo real e regressão do diálogo) | **PASS** | regressão do diálogo falha no código antigo (verificado) |
 | E2E completo, incluindo tempo real (Chromium) | **PASS** | 33 passaram; tempo real só no Chromium (altera o cenário) |
 | `river-up` e worker no `solar_dev` | **PASS** | 8 versões do River aplicadas; worker executou a limpeza na partida |
+| Stream não renova a inatividade (abertura/reconexão) | **PASS** | `TestStreamDoesNotRenewIdleTimeout`; falha com o middleware que renova (verificado) |
+| `auth_purge_sessions` recusa corte amplo (00010) | **PASS** | `TestPurgeSessionsRejectsWideCutoff`; falha sem a 00010 (verificado) |
+| Tempo real em Firefox, WebKit e celular | **NOT_RUN** | cenário só no Chromium (altera o cenário compartilhado) |
+| Checagem de origem nas abas extras do teste de tempo real | **NOT_RUN** | o coletor só cobre a página principal do teste |
 | Parada do worker por sinal no Windows | **NOT_RUN** | `taskkill` não entrega SIGTERM |
 | Escala do SSE (N streams × consultas por aviso) | **NOT_RUN** | não medido |
 

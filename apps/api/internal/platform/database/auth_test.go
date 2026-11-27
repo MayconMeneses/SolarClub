@@ -239,3 +239,24 @@ func TestTouchSessionCapsAtAbsoluteDeadline(t *testing.T) {
 		t.Fatalf("renovação deveria parar no prazo absoluto: linhas=%d idle=%v abs=%v", n, idle, abs)
 	}
 }
+
+// A limpeza de sessões não aceita corte que alcance sessões válidas (ex.: corte no futuro).
+func TestPurgeSessionsRejectsWideCutoff(t *testing.T) {
+	requireDB(t)
+	a := newTenant(t, "Solar Corte")
+	newSession(t, a.UserID, nil, time.Hour, 2*time.Hour)
+	for _, cutoff := range []time.Time{time.Now().Add(24 * time.Hour), time.Now()} {
+		err := database.InAnonymousTx(t.Context(), appPool, func(ctx context.Context, _ *dbgen.Queries, tx pgx.Tx) error {
+			var n int64
+			return tx.QueryRow(ctx, "SELECT auth_purge_sessions($1)", cutoff).Scan(&n)
+		})
+		requireSQLState(t, err, "22023")
+	}
+	var alive int
+	err := database.InUserTx(t.Context(), appPool, a.UserID, func(ctx context.Context, _ *dbgen.Queries, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, "SELECT count(*) FROM auth_sessions").Scan(&alive)
+	})
+	if err != nil || alive != 1 {
+		t.Fatalf("sessão válida deveria continuar existindo: %d (%v)", alive, err)
+	}
+}

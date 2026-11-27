@@ -4,7 +4,7 @@ Nome comercial ainda não definido ("SolarClaim" é só codinome histórico). Mo
 Go (Chi, PGX v5, SQLC, Goose, River) + Vue 3 (Fase 3) + PostgreSQL com RLS.
 
 **Estado atual:** Fases 1 e 2 do Release 0 — fundação de dados (tenancy, RBAC, RLS, auditoria, outbox) e do backend
-(API Chi com sessão por cookie, CSRF, autorização, contrato OpenAPI 3.1.1) e Fase 3 (frontend Vue com E2E).
+(API Chi com sessão por cookie, CSRF, autorização, contrato OpenAPI 3.1.1) e Fase 3 (frontend Vue com E2E), mais River, outbox e tempo real (SSE).
 Detalhes e próximos passos em [docs/CONTINUIDADE.md](docs/CONTINUIDADE.md).
 
 ## Estrutura
@@ -19,10 +19,12 @@ Detalhes e próximos passos em [docs/CONTINUIDADE.md](docs/CONTINUIDADE.md).
 | `contracts/openapi/v1` | Contrato OpenAPI 3.1.1 da API (fonte; o arquivo oficial do proprietário ainda não foi entregue) |
 | `apps/web` | Frontend Vue 3 (Vite, Pinia, TanStack Query, Tailwind, Reka UI) |
 | `apps/api/cmd/api` | Processo HTTP |
+| `apps/api/cmd/worker` | Processo de jobs (River): limpeza periódica de sessões |
 | `apps/api/cmd/bootstrap` | Cria empresa sintética (dev/teste, sem HTTP) |
 | `apps/api/internal/app` | Montagem do router e testes HTTP de integração/contrato |
 | `apps/api/internal/modules/identity` | Login, sessão, empresas, membros |
 | `apps/api/internal/platform/{authn,authorization,audit,httpserver,config}` | Infraestrutura compartilhada |
+| `apps/api/internal/platform/{events,jobs}` | Tempo real (SSE a partir do outbox) e jobs (River) |
 | `docs/adr` | Registro de decisões |
 | `docs/architecture` | ERD, matriz RBAC |
 | `docs/runbooks` | Procedimentos (banco local, testes) |

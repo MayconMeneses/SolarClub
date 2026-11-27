@@ -15,6 +15,8 @@
 - `cmd/worker` roda como `solar_app` (testado). Parada suave com prazo de 30 s; o que passar volta para a fila.
 - Primeiro job real: `sessions.purge_expired` (periódico, 1 h, na partida) via função `auth_purge_sessions`
   SECURITY DEFINER que devolve só a contagem (padrão do ADR 0004). Retenção: 30 dias após expirar/revogar.
+  O chamador não amplia o efeito: a 00010 recusa corte posterior a "agora − 1 dia" (um corte no futuro
+  deslogaria todo mundo). Testado.
 - Job de empresa (quando existir): refaz o contexto com `database.InTenantTx` a partir dos argumentos e revalida
   o recurso. Job ligado a mudança de negócio vai na mesma transação (`client.InsertTx`) — testado com rollback.
 
@@ -32,8 +34,9 @@
   do token (revogada, expirada, token girado na troca de empresa ou membership suspenso → encerra); lê com RLS
   da empresa, em transação curta (nenhuma conexão presa pelo stream); envia só tipos do mapa de visibilidade
   (`tenant.member.revoked` exige `tenant.member.read`); dados: `seq`, `type`, `aggregate_id`, `occurred_at`.
-- **Heartbeat não renova a inatividade da sessão**: só requisições reais renovam. Uma aba aberta não mantém a
-  sessão viva até o prazo absoluto.
+- **O stream não renova a inatividade da sessão**: nem o heartbeat nem a abertura/reconexão (a rota usa
+  `RequireSessionNoRenew`). Só requisições reais renovam; uma aba aberta não mantém a sessão viva até o prazo
+  absoluto, mesmo atrás de proxy que recicla conexões longas. Testado (`TestStreamDoesNotRenewIdleTimeout`).
 - A rota SSE fica fora do prazo de 30 s das rotas comuns; o shutdown fecha um canal (`RegisterOnShutdown`) que
   encerra os streams (sem isso o `Shutdown` esperaria até o prazo). Escrita com prazo de 10 s por bloco.
 - Primeiro evento real: revogar membro grava `tenant.member.revoked` na mesma transação da revogação.
@@ -44,4 +47,6 @@
 empresa → escolha de empresa, com o cache da empresa anterior descartado).
 
 ## Não medido
-Escala: cada NOTIFY gera uma consulta por stream aberto (N streams → N consultas curtas). Não medido.
+Escala: a cada aviso (NOTIFY) e a cada heartbeat (25 s), cada stream aberto faz uma transação para revalidar a
+sessão e outra para carregar permissões e ler os eventos — cerca de 4 comandos por stream. Com N streams, N vezes
+isso por aviso. Não medido; reavaliar (ex.: revalidação menos frequente, filtro por empresa no aviso) com carga real.
