@@ -13,10 +13,16 @@ Vitest 5.1.0 · @vue/test-utils 2.5.1 · jsdom 31.0.0 · @playwright/test 1.65.0
 - `lucide-vue-next` foi descontinuado pelo mantenedor; usado `@lucide/vue`.
 - Script de instalação do `vue-demi` (dependência do Vue Query) bloqueado pelo npm 11; sem efeito: o build padrão já é Vue 3.
 
-## Componentes
-Componentes próprios em `src/shared/ui` no padrão shadcn-vue (cva + tailwind-merge), sobre primitivas Reka UI
-(Label, AlertDialog, DropdownMenu: foco preso, Esc e teclado). O CLI do shadcn-vue não foi usado (interativo e
-o MCP não conectou); os componentes ficam versionados no repositório, como a especificação pede.
+## Componentes — DESVIO do ADR-012, aguardando aceite do proprietário
+- Feito: componentes próprios em `src/shared/ui` no padrão shadcn-vue (cva + tailwind-merge) sobre primitivas
+  Reka UI (Label, AlertDialog, DropdownMenu: foco preso, Esc, teclado). **Nenhum componente veio do shadcn-vue.**
+- Correção de registro: o CLI `shadcn-vue@2.9.0` **tem** modo não interativo (`add -y`, `init --defaults`),
+  verificado em 2026-11-27. A justificativa anterior ("CLI interativo") estava errada.
+- Pontos a pesar na decisão: o CLI baixa os componentes do registro na hora (dependência de rede) e o próprio CLI
+  traz dependências transitivas descontinuadas (`inflight`, `glob@7`); os componentes gerados ficariam iguais em
+  forma aos atuais (copiados para o repositório).
+- Opções: (a) aceitar os componentes próprios no padrão shadcn-vue; (b) regenerar Button/Input/Label/AlertDialog/
+  DropdownMenu com o CLI e adaptar aos tokens. Recomendação: (a) até haver necessidade de muitos componentes novos.
 
 ## Estado e segurança no navegador
 - TanStack Query para dados do servidor, só em memória (sem persister); 4xx não é repetido; `clear()` em login,

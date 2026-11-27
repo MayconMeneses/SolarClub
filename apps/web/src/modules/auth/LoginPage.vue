@@ -96,7 +96,7 @@ function submit(): void {
           {{ login.isPending.value ? 'Entrando…' : 'Entrar' }}
         </UiButton>
       </form>
-      <p class="mt-6 text-sm text-ink-muted">Esqueceu a senha? Peça ao administrador da sua empresa para redefinir.</p>
+      <p class="mt-6 text-sm text-ink-muted">Esqueceu a senha? A recuperação pelo sistema ainda não está disponível; fale com o responsável pela conta da sua empresa.</p>
     </div>
   </main>
 </template>

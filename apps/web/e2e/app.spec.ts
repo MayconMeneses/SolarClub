@@ -20,11 +20,18 @@ async function login(page: Page, email: string, pass = password) {
 }
 
 // Toda requisição do app vai para a própria origem: sem fontes, scripts ou analytics de terceiros.
+// Coleta no listener e verifica no afterEach (assert dentro do listener não falharia o teste de forma confiável).
+const offOrigin = new WeakMap<Page, string[]>()
 test.beforeEach(async ({ page, baseURL }) => {
+  const list: string[] = []
+  offOrigin.set(page, list)
   page.on('request', (req) => {
     const url = new URL(req.url())
-    if (url.protocol.startsWith('http')) expect(url.origin, `requisição externa: ${req.url()}`).toBe(new URL(baseURL!).origin)
+    if (url.protocol.startsWith('http') && url.origin !== new URL(baseURL!).origin) list.push(req.url())
   })
+})
+test.afterEach(async ({ page }) => {
+  expect(offOrigin.get(page), 'requisições para fora da origem').toEqual([])
 })
 
 test('senha errada mostra mensagem genérica e não entra', async ({ page }) => {
@@ -113,14 +120,20 @@ test('nada de dado privado guardado no navegador', async ({ page, browserName })
   if (browserName !== 'webkit') expect(cookies[0]!.sameSite).toBe('Lax')
 })
 
-test('sem rolagem horizontal na entrada e no início', async ({ page }) => {
-  const noOverflow = async () =>
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+test('sem rolagem horizontal de 320 a 1920 px na entrada e no início', async ({ page }) => {
+  const widths = [320, 360, 768, 1366, 1920]
+  const check = async (where: string) => {
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 800 })
+      const ok = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
+      expect(ok, `${where} com ${width}px tem rolagem horizontal`).toBe(true)
+    }
+  }
   await page.goto('/entrar')
-  await noOverflow()
+  await check('entrada')
   await login(page, seed.sellerA)
   await expect(page.getByRole('heading', { level: 1, name: seed.tenantAName })).toBeVisible()
-  await noOverflow()
+  await check('início')
 })
 
 test('endereço inexistente mostra 404 com caminho de volta', async ({ page }) => {

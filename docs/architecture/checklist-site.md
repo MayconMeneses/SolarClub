@@ -20,7 +20,7 @@ compartilhamento, analytics) não se aplicam a ela e serão tratados na landing 
 | 13 | Favicon | OK (parcial) | `favicon.svg`. Ícones de app (PWA, apple-touch) ficam com o PWA: **pendente**. |
 | 14 | URL canônica | Não se aplica | Página não indexável. |
 | 15 | Consentimento de cookies | Não se aplica | Só o cookie de sessão estritamente necessário (`__Host-session`, HttpOnly). Nenhum cookie não essencial. E2E confere que é o único cookie. Registrar na política de privacidade (item 1). |
-| 16 | Versão mobile | OK | E2E no projeto `mobile` (360×780): todos os fluxos e sem rolagem horizontal. Alvos de toque ≥ 44 px nos botões e campos. 1920 px não medido. |
+| 16 | Versão mobile | OK | E2E no projeto `mobile` (360×780): todos os fluxos. Sem rolagem horizontal em 320, 360, 768, 1366 e 1920 px na entrada e no início (E2E, 4 navegadores). Alvos de toque ≥ 44 px nos botões e campos. Demais telas: não medidas em todas as larguras. |
 | 17 | Acessibilidade | OK (parcial) | Contraste AA medido por teste nos dois temas (30 casos); foco visível; rótulos em todos os campos; login só por teclado (E2E); diálogo e menu com Reka (foco preso). Sem auditoria com leitor de tela nem axe: **não verificado**. |
 | 18 | Formulários testados | OK | Login: campos vazios, senha errada, sucesso (Vitest + E2E); 401/429/503/rede com mensagens próprias (Vitest). |
 | 19 | Links quebrados | OK (parcial) | Links internos são rotas do router cobertas pelo E2E; não há links externos. Sem varredura automatizada. |

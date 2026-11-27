@@ -27,7 +27,7 @@ const logout = useLogout()
         <button type="button" class="ml-1 font-medium underline" @click="tenants.refetch()">Tentar de novo</button>
       </UiAlert>
       <UiAlert v-else-if="tenants.data.value?.length === 0" tone="info" class="mt-6">
-        Você não tem acesso a nenhuma empresa ativa. Peça um convite ao administrador da sua empresa.
+        Você não tem acesso a nenhuma empresa ativa no momento. Fale com o responsável pela conta da sua empresa.
       </UiAlert>
       <ul v-else class="mt-6 flex flex-col gap-2">
         <li v-for="t in tenants.data.value" :key="t.id">

@@ -27,3 +27,5 @@ apps/web/playwright-report/
 apps/web/test-results/
 apps/web/e2e/.auth/
 apps/web/e2e/.seed.json
+
+apps/web/screens/
