@@ -14,8 +14,9 @@
   para a rede. Navegação vai sempre para a rede; sem rede, mostra `offline.html` estática, nunca uma tela guardada.
 - Sem `skipWaiting`: versão nova espera as abas antigas fecharem (aba aberta não perde os chunks que usa).
 - Registro só em produção (`import.meta.env.PROD`), nunca no `vite dev` nem no Vitest.
-- Manifesto `standalone`, ícones 192/512, maskable 512 (sol na zona segura) e apple-touch 180, gerados de
-  `favicon.svg` por `scripts/gen-icons.mjs` (Chromium do Playwright, sem dependência nova).
+- Manifesto `standalone`, favicon 32, ícones 192/512, maskable 512 (logo na zona segura) e apple-touch 180,
+  gerados do logo provisório do proprietário (`design/logo-provisorio.png`) por `scripts/gen-icons.mjs` (Chromium do
+  Playwright, sem dependência nova).
 - **Produção (hospedagem adiada):** `sw.js` e `index.html` precisam de `Cache-Control: no-cache`; assets com hash
   podem ser `immutable`. Não verificado.
 

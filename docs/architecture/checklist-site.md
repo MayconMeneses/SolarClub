@@ -17,7 +17,7 @@ compartilhamento, analytics) não se aplicam a ela e serão tratados na landing 
 | 10 | Meta título | OK | Título por rota (`Entrar · Operação solar`, `Membros · …`). |
 | 11 | Meta descrição | Não se aplica | Página não indexável. |
 | 12 | Open Graph / Twitter Card | Não se aplica | Links do app não são compartilhados publicamente; evita vazar nome de empresa em prévias. |
-| 13 | Favicon | OK | `favicon.svg` (aba), `apple-touch-icon.png` 180 (atalho iOS), manifesto com 192, 512 e maskable 512 (app). E2E confere que o manifesto e cada ícone respondem 200. |
+| 13 | Favicon | OK | `icons/favicon-32.png` (aba, do logo provisório), `apple-touch-icon.png` 180 (atalho iOS), manifesto com 192, 512 e maskable 512 (app). E2E confere que o manifesto e cada ícone respondem 200. |
 | 14 | URL canônica | Não se aplica | Página não indexável. |
 | 15 | Consentimento de cookies | Não se aplica | Só o cookie de sessão estritamente necessário (`__Host-session`, HttpOnly). Nenhum cookie não essencial. E2E confere que é o único cookie e que o Cache Storage só tem arquivos públicos do build. Registrar na política de privacidade (item 1). |
 | 16 | Versão mobile | OK | E2E no projeto `mobile` (360×780): todos os fluxos. Sem rolagem horizontal em 320, 360, 768, 1366 e 1920 px na entrada e no início (E2E, 4 navegadores). Alvos de toque ≥ 44 px nos botões e campos. Demais telas: não medidas em todas as larguras. |

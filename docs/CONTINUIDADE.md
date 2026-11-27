@@ -196,9 +196,12 @@ visível (WCAG 2.5.3); (3) axe: menu modal deixava a tela com `aria-hidden` e el
 `--ignore-certificate-errors` (só no navegador de teste); WebKit para Windows fecha sob carga junto com os outros
 navegadores → `npm run e2e` roda o WebKit em passada separada; espera por asserção 10 s (login medido na API sob
 carga: p90 1,7 s, máx. 2,7 s).
-**Ícones provisórios:** gerados por código do `favicon.svg`. O proprietário vai gerar a imagem final fora (prompt
-entregue em 2026-11-27: PNG 1024×1024, fundo #1F2A37, símbolo âmbar #E0A020 na zona segura de 60%); ao receber,
-regerar 512/192/180/maskable e rodar o E2E do PWA.
+**Ícones (logo provisório do proprietário, 2026-11-27):** a imagem enviada veio com o quadriculado de
+"transparência" pintado nos pixels; `apps/web/scripts/limpar-logo.py` (Python + Pillow/NumPy, ferramenta local, fora
+do build) remove o fundo e grava `apps/web/design/logo-provisorio.png`; `node scripts/gen-icons.mjs` gera favicon 32,
+192, 512, maskable 512 e apple-touch 180. Restam pequenos recortes na borda direita da moldura do painel (invisíveis
+nos tamanhos de ícone). Quando vier o logo final (de preferência PNG com transparência real ou SVG), trocar o
+arquivo em `design/`, rodar o gerador e o E2E do PWA.
 **Dependências novas (dev):** eslint 10.14.0, @eslint/js 10.0.1, eslint-plugin-vue 10.12.1, typescript-eslint 8.72.2,
 vue-eslint-parser 10.4.2, globals 17.14.0, @axe-core/playwright 4.14.0, axe-core 4.14.0. `npm audit`: 12 moderados só
 em ferramentas de desenvolvimento (ADR 0010).

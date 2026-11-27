@@ -1,5 +1,10 @@
 # Histórico de mudanças
 
+## 2026-11-27 — Ícones com o logo provisório do proprietário
+- Logo enviado (sol, painel e anel) com o fundo quadriculado removido (`scripts/limpar-logo.py`) em
+  `apps/web/design/logo-provisorio.png`; favicon 32, ícones 192/512, maskable 512 e apple-touch 180 regerados.
+  `favicon.svg` removido; página offline usa o ícone novo.
+
 ## 2026-11-27 — Pendências antes da Fase 4: PWA, ESLint, axe, CSP
 - PWA online-first: service worker próprio só com arquivos públicos do build, `/api` fora do worker, página offline
   estática; manifesto e ícones (192, 512, maskable, apple-touch). ADR 0010.
