@@ -122,6 +122,7 @@ não trava mais (pg_ctl sem espera + pg_isready).
 | E2E Chromium, Firefox, WebKit, celular 360 px | **PASS** | 32/32 na execução final |
 | Sem dado privado no navegador; único cookie `__Host-session`; só requisições à própria origem | **PASS** | E2E |
 | E2E estável sob carga | **PASS com ressalva** | numa execução anterior 1/32 (WebKit) caiu com "browser has been closed"; WebKit isolado 8/8 duas vezes |
+| Vitest estável | **PASS com ressalva** | 1 rodada com 2 falhas (1º teste de 2 arquivos) logo após o E2E; depois 5/5 rodadas 48/48, inclusive com cache limpo. Causa não reproduzida (hipótese: carga de processos do E2E). `testTimeout` elevado para 20 s |
 | CI do web | **NOT_RUN** | sem remoto |
 | E2E no CI | **NOT_RUN** | exige API + PostgreSQL + navegadores no runner |
 | Lighthouse / Core Web Vitals; leitor de tela/axe | **NOT_RUN** | ferramenta indisponível |

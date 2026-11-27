@@ -30,5 +30,7 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.test.ts'],
     restoreMocks: true,
+    // O 1º teste de cada arquivo compila as páginas carregadas sob demanda; a frio isso passou de 5 s (medido).
+    testTimeout: 20_000,
   },
 })
