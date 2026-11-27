@@ -20,3 +20,10 @@ Thumbs.db
 
 # Extrações temporárias
 .spec_extract.txt
+
+# Frontend
+apps/web/dist/
+apps/web/playwright-report/
+apps/web/test-results/
+apps/web/e2e/.auth/
+apps/web/e2e/.seed.json

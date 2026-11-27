@@ -50,7 +50,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	handler := app.NewRouter(app.Deps{Config: cfg, Pool: pool, Hasher: hasher, Log: log, Limits: app.DefaultLimits()})
+	limits := app.DefaultLimits()
+	limits.LoginPerIP, limits.LoginPerEmail = cfg.LoginPerIP, cfg.LoginPerEmail
+	handler := app.NewRouter(app.Deps{Config: cfg, Pool: pool, Hasher: hasher, Log: log, Limits: limits})
 	ln, err := net.Listen("tcp", cfg.HTTPAddr)
 	if err != nil {
 		return err

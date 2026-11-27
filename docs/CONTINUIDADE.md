@@ -106,3 +106,13 @@ Use o PROMPT MASTER anterior como instrução principal. Antes de tudo:
 Próxima entrega: Fase 3 (fundação do frontend) ou River/SSE, conforme a seção 6.
 Não edite migrations já aplicadas; mudança de rota exige mudança no contrato. Não faça push sem autorização.
 ```
+
+## 8. Fase 3 (frontend) — EM ANDAMENTO (interrompida por limite de uso em 2026-11-27)
+Feito e verificado: `apps/web` com versões exatas (Vue 3.5.45, Vite 8.3.8, TS 5.9.3, Pinia 4.1.0, Vue Query 5.107.1,
+Tailwind 4.3.5, Reka UI 2.11.0, openapi-fetch 0.17.0); tipos gerados do contrato; tokens com contraste AA medido
+(30 testes PASS); cliente tipado, sessão (CSRF só em memória), guards, telas de entrada, escolha de empresa, layout,
+início, membros (revogação com confirmação) e 404. `vue-tsc --build` e `vite build` PASS.
+Backend: limites de login configuráveis (LOGIN_LIMIT_PER_IP/EMAIL) e `cmd/seed-e2e`.
+Pendente: testes Vitest de cliente/guards/login, Playwright E2E (`e2e/run.mjs`, config, cenários do advisor),
+instalação dos navegadores (autorizada pelo dono), CI do web, ADR 0008 (versões, TS 5.9, topologia), PWA
+(pendente), ESLint (pendente), checklist dos 20 itens, rodar suíte Go completa após mudanças de config.

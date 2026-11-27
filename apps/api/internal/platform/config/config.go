@@ -25,6 +25,8 @@ type Config struct {
 	TLSCertFile     string        // TLS_CERT_FILE (opcional, dev)
 	TLSKeyFile      string        // TLS_KEY_FILE (opcional, dev)
 	HashConcurrency int           // PASSWORD_HASH_CONCURRENCY, padrão 4
+	LoginPerIP      int           // LOGIN_LIMIT_PER_IP (por 5 min), padrão 30
+	LoginPerEmail   int           // LOGIN_LIMIT_PER_EMAIL (por 15 min), padrão 10
 }
 
 // Load lê e valida. Todos os erros são reunidos para o operador corrigir de uma vez.
@@ -78,7 +80,22 @@ func Load(getenv func(string) string) (Config, error) {
 			c.HashConcurrency = n
 		}
 	}
+	c.LoginPerIP = intIn(getenv, "LOGIN_LIMIT_PER_IP", 30, 1, 10_000, &errs)
+	c.LoginPerEmail = intIn(getenv, "LOGIN_LIMIT_PER_EMAIL", 10, 1, 1_000, &errs)
 	return c, errors.Join(errs...)
+}
+
+func intIn(getenv func(string) string, key string, d, lo, hi int, errs *[]error) int {
+	v := getenv(key)
+	if v == "" {
+		return d
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < lo || n > hi {
+		*errs = append(*errs, fmt.Errorf("%s entre %d e %d", key, lo, hi))
+		return d
+	}
+	return n
 }
 
 // String é seguro para log: omite URL do banco e segredo CSRF.

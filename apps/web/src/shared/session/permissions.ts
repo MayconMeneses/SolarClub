@@ -1,0 +1,20 @@
+// Rótulos em linguagem simples para os códigos do catálogo (migration 00004). Código desconhecido aparece como está.
+const labels: Record<string, string> = {
+  'tenant.settings.manage': 'Alterar dados da empresa',
+  'tenant.ownership.transfer': 'Transferir a propriedade da conta',
+  'tenant.member.read': 'Ver membros',
+  'tenant.member.manage': 'Gerenciar membros',
+  'tenant.role.manage': 'Gerenciar papéis',
+  'tenant.audit.read': 'Consultar auditoria',
+  'customer.record.read': 'Ver clientes',
+  'customer.record.write': 'Cadastrar e alterar clientes',
+  'project.cost.read': 'Ver custos e margem',
+  'proposal.discount.approve': 'Aprovar descontos',
+  'document.file.download': 'Baixar documentos',
+  'ticket.record.assign': 'Atribuir chamados',
+  'project.contractor.invite': 'Convidar prestadores',
+}
+
+export function permissionLabel(code: string): string {
+  return labels[code] ?? code
+}

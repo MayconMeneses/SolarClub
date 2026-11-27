@@ -16,7 +16,8 @@ func TestLoadValid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.PublicOrigin != "https://localhost:8443" || c.SessionIdle.Minutes() != 30 || c.HashConcurrency != 4 {
+	if c.PublicOrigin != "https://localhost:8443" || c.SessionIdle.Minutes() != 30 || c.HashConcurrency != 4 ||
+		c.LoginPerIP != 30 || c.LoginPerEmail != 10 {
 		t.Fatalf("padrões errados: %+v", c)
 	}
 	if s := c.String(); strings.Contains(s, "segredo-ficticio") || strings.Contains(s, secret) {
@@ -26,13 +27,14 @@ func TestLoadValid(t *testing.T) {
 
 func TestLoadRejectsUnsafeConfig(t *testing.T) {
 	cases := map[string]map[string]string{
-		"sem banco":       {"PUBLIC_ORIGIN": "https://x", "CSRF_SECRET": secret},
-		"segredo curto":   {"DATABASE_URL": "x", "PUBLIC_ORIGIN": "https://x", "CSRF_SECRET": "c2hvcnQ="},
-		"origem com path": {"DATABASE_URL": "x", "PUBLIC_ORIGIN": "https://x/app", "CSRF_SECRET": secret},
-		"idle > absoluto": {"DATABASE_URL": "x", "PUBLIC_ORIGIN": "https://x", "CSRF_SECRET": secret, "SESSION_IDLE": "13h"},
-		"absoluto longo":  {"DATABASE_URL": "x", "PUBLIC_ORIGIN": "https://x", "CSRF_SECRET": secret, "SESSION_ABSOLUTE": "200h", "SESSION_IDLE": "1h"},
-		"tls incompleto":  {"DATABASE_URL": "x", "PUBLIC_ORIGIN": "https://x", "CSRF_SECRET": secret, "TLS_CERT_FILE": "a.pem"},
-		"nível de log":    {"DATABASE_URL": "x", "PUBLIC_ORIGIN": "https://x", "CSRF_SECRET": secret, "LOG_LEVEL": "verbose"},
+		"sem banco":          {"PUBLIC_ORIGIN": "https://x", "CSRF_SECRET": secret},
+		"segredo curto":      {"DATABASE_URL": "x", "PUBLIC_ORIGIN": "https://x", "CSRF_SECRET": "c2hvcnQ="},
+		"origem com path":    {"DATABASE_URL": "x", "PUBLIC_ORIGIN": "https://x/app", "CSRF_SECRET": secret},
+		"idle > absoluto":    {"DATABASE_URL": "x", "PUBLIC_ORIGIN": "https://x", "CSRF_SECRET": secret, "SESSION_IDLE": "13h"},
+		"absoluto longo":     {"DATABASE_URL": "x", "PUBLIC_ORIGIN": "https://x", "CSRF_SECRET": secret, "SESSION_ABSOLUTE": "200h", "SESSION_IDLE": "1h"},
+		"tls incompleto":     {"DATABASE_URL": "x", "PUBLIC_ORIGIN": "https://x", "CSRF_SECRET": secret, "TLS_CERT_FILE": "a.pem"},
+		"limite por IP zero": {"DATABASE_URL": "x", "PUBLIC_ORIGIN": "https://x", "CSRF_SECRET": secret, "LOGIN_LIMIT_PER_IP": "0"},
+		"nível de log":       {"DATABASE_URL": "x", "PUBLIC_ORIGIN": "https://x", "CSRF_SECRET": secret, "LOG_LEVEL": "verbose"},
 	}
 	for name, m := range cases {
 		if _, err := Load(env(m)); err == nil {

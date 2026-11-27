@@ -1,0 +1,101 @@
+@import "@fontsource-variable/inter";
+@import "tailwindcss";
+
+/*
+  Identidade: instrumento técnico de energia — sóbrio, legível ao sol, confiável.
+  Decisões (sem-cara-de-ia): fundo papel quente (não branco puro, reduz ofuscamento em campo), tinta grafite,
+  âmbar solar só como acento de marca e indicador ativo, verde/vermelho só com significado (ok/erro).
+  Três matizes no máximo por tela. Profundidade por borda e contraste de superfície, não por sombra.
+  Raios: 4 (controles internos), 8 (campos e botões), 14 (painéis). Tokens em um lugar só.
+*/
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
+
+  /* Semânticos (claro). Contraste AA verificado em src/styles/contrast.test.ts */
+  --color-bg: #f6f5f1;
+  --color-surface: #ffffff;
+  --color-surface-muted: #efede6;
+  --color-border: #d6d2c6;
+  --color-border-strong: #8c8676;
+  --color-ink: #1b232c;
+  --color-ink-muted: #4f5966;
+  --color-primary: #1f2a37;
+  --color-primary-hover: #2c3a4b;
+  --color-on-primary: #ffffff;
+  --color-accent: #9a5c00;
+  --color-focus: #9a5c00;
+  --color-success: #1f6b3a;
+  --color-success-bg: #e6f2ea;
+  --color-danger: #a32020;
+  --color-on-danger: #ffffff;
+  --color-danger-bg: #fbeaea;
+  --color-warning: #8a5300;
+  --color-warning-bg: #fbf0dc;
+
+  /* Energia (para painéis futuros): fonte, armazenamento, rede, consumo. */
+  --color-energy-solar: #b26a00;
+  --color-energy-battery: #1f6b3a;
+  --color-energy-grid: #3b5b7a;
+  --color-energy-load: #4f5966;
+}
+
+@layer base {
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --color-bg: #12171d;
+      --color-surface: #1a2129;
+      --color-surface-muted: #222b35;
+      --color-border: #313c48;
+      --color-border-strong: #6f7c89;
+      --color-ink: #e9e7e1;
+      --color-ink-muted: #a9b1bb;
+      --color-primary: #e9e7e1;
+      --color-primary-hover: #ffffff;
+      --color-on-primary: #12171d;
+      --color-accent: #e8a33a;
+      --color-focus: #e8a33a;
+      --color-success: #7fcf98;
+      --color-success-bg: #16301f;
+      --color-danger: #f29a9a;
+      --color-on-danger: #12171d;
+      --color-danger-bg: #3a1a1a;
+      --color-warning: #f0c070;
+      --color-warning-bg: #33270f;
+      --color-energy-solar: #e8a33a;
+      --color-energy-battery: #7fcf98;
+      --color-energy-grid: #8fb0d1;
+      --color-energy-load: #a9b1bb;
+    }
+  }
+
+  html {
+    background: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    min-height: 100dvh;
+    margin: 0;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
