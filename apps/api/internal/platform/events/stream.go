@@ -38,6 +38,12 @@ type Stream struct {
 
 var errStreamEnd = errors.New("events: encerrar stream")
 
+// sessionChanged é o último bloco antes de encerrar por mudança na sessão (revogada, expirada, outra empresa).
+// Aviso explícito: o fim da conexão sozinho não basta — o WebKit atrás de proxy não acusou o fechamento (E2E) e
+// proxies/CDNs podem segurar a conexão. O cliente fecha o EventSource e recarrega a sessão. Sem `id:` (não mexe
+// no Last-Event-ID); `data` não pode ser vazio, senão o navegador não despacha o evento.
+const sessionChanged = "event: session.changed\ndata: {}\n\n"
+
 // eventData é tudo o que sai no evento: nada de nome, e-mail ou conteúdo; o cliente recarrega os dados pela API.
 type eventData struct {
 	Seq         int64     `json:"seq"`
@@ -93,11 +99,14 @@ func (s *Stream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	for {
 		// A cada volta: sessão ainda válida? mesma empresa? Heartbeat NÃO renova a inatividade da sessão.
 		if !s.sessionStillValid(ctx, p, tenantID) {
+			s.endForSession(ctx, rc, w)
 			return
 		}
 		var err error
 		if cursor, err = s.deliver(ctx, rc, w, p.UserID, tenantID, cursor); err != nil {
-			if !errors.Is(err, errStreamEnd) && ctx.Err() == nil {
+			if errors.Is(err, errStreamEnd) {
+				s.endForSession(ctx, rc, w)
+			} else if ctx.Err() == nil {
 				s.Log.WarnContext(ctx, "stream encerrado", "request_id", httpserver.RequestID(ctx), "err", err)
 			}
 			return
@@ -113,6 +122,12 @@ func (s *Stream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+	}
+}
+
+func (s *Stream) endForSession(ctx context.Context, rc *http.ResponseController, w http.ResponseWriter) {
+	if ctx.Err() == nil {
+		_ = s.write(rc, w, sessionChanged)
 	}
 }
 

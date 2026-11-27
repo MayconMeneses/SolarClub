@@ -28,6 +28,12 @@ export function useRealtime(enabled: Ref<boolean>): void {
         for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey })
       })
     }
+    // A sessão mudou no servidor (revogada, expirada, outra empresa): aviso explícito antes do fim do stream.
+    // Não depende de o navegador perceber o fechamento da conexão (o WebKit atrás de proxy não percebeu).
+    source.addEventListener('session.changed', () => {
+      close()
+      void queryClient.invalidateQueries({ queryKey: sessionKey })
+    })
     source.onerror = () => {
       // Resposta diferente de 200 (sessão encerrada, sem empresa) fecha o EventSource de vez.
       // Recarregar a sessão aciona o fluxo normal: 401 → entrada; sem empresa → escolha de empresa.

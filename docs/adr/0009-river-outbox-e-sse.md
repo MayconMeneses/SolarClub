@@ -40,6 +40,9 @@
 - A rota SSE fica fora do prazo de 30 s das rotas comuns; o shutdown fecha um canal (`RegisterOnShutdown`) que
   encerra os streams (sem isso o `Shutdown` esperaria até o prazo). Escrita com prazo de 10 s por bloco.
 - Primeiro evento real: revogar membro grava `tenant.member.revoked` na mesma transação da revogação.
+- **Atualização (ADR 0010):** antes de encerrar por mudança na sessão, o servidor envia `event: session.changed`
+  (`data: {}`); o cliente fecha o `EventSource` e recarrega a sessão sem depender de perceber o fim da conexão
+  (o WebKit atrás de proxy não percebia). Contrato 0.3.1.
 
 ## Frontend
 `useRealtime`: `EventSource` só com empresa ativa; fecha ao sair do layout; evento invalida só as consultas mapeadas;

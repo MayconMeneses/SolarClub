@@ -76,6 +76,14 @@ describe('tempo real', () => {
     expect(spy).toHaveBeenCalledWith({ queryKey: ['session'] })
   })
 
+  it('session.changed fecha o stream e recarrega a sessão, sem esperar o fim da conexão', () => {
+    const { spy } = setup(true)
+    const es = FakeEventSource.instances[0]!
+    es.emit('session.changed')
+    expect(es.closed).toBe(true)
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['session'] })
+  })
+
   it('fecha ao desmontar (logout, troca de empresa)', () => {
     const { wrapper } = setup(true)
     wrapper.unmount()

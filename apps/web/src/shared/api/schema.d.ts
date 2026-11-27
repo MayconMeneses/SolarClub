@@ -159,7 +159,10 @@ export interface paths {
          * @description Cada evento traz só `seq`, `type`, `aggregate_id` e `occurred_at`: é um aviso para recarregar dados pela API,
          *     nunca a fonte da verdade. Só são enviados tipos que a pessoa pode ver (ex.: `tenant.member.revoked` exige
          *     `tenant.member.read`). O stream termina quando a sessão é revogada ou expira, quando a empresa deixa de estar
-         *     ativa na sessão ou quando o servidor encerra. Heartbeat por comentário (`: ping`).
+         *     ativa na sessão ou quando o servidor encerra. Nos três primeiros casos, o último bloco é
+         *     `event: session.changed` (`data: {}`, sem `id`): o cliente fecha o EventSource e recarrega a sessão, sem
+         *     depender de perceber o fim da conexão. No encerramento do servidor não há esse aviso (o navegador reconecta).
+         *     Heartbeat por comentário (`: ping`).
          *     Sem `Last-Event-ID`, começa do evento mais recente (não reenvia histórico).
          */
         get: operations["streamEvents"];

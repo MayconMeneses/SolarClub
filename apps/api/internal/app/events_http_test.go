@@ -67,6 +67,19 @@ func TestStreamDeliversOnlyOwnTenantAndPermittedEvents(t *testing.T) {
 	}
 }
 
+// endsWithSessionChanged: o último evento antes do fim é session.changed (o cliente não depende de perceber o
+// fechamento da conexão) e a conexão fecha em seguida.
+func endsWithSessionChanged(t *testing.T, st *sseConn) {
+	t.Helper()
+	ev, ok := st.next(t, 2*time.Second)
+	if !ok || ev.Type != "session.changed" {
+		t.Fatalf("esperava session.changed antes do fim: %+v (recebido=%v)", ev, ok)
+	}
+	if !st.closedWithin(2 * time.Second) {
+		t.Fatal("stream continuou aberto depois de session.changed")
+	}
+}
+
 func TestStreamEndsWithSession(t *testing.T) {
 	s := newServer(t, app.DefaultLimits())
 	a := newTenant(t, "Solar SSE Fim")
@@ -78,9 +91,7 @@ func TestStreamEndsWithSession(t *testing.T) {
 		if res, _ := c.do(http.MethodPost, "/api/v1/auth/logout", nil); res.StatusCode != http.StatusNoContent {
 			t.Fatalf("logout: %d", res.StatusCode)
 		}
-		if !st.closedWithin(2 * time.Second) {
-			t.Fatal("stream continuou aberto depois do logout")
-		}
+		endsWithSessionChanged(t, st)
 	})
 	t.Run("membro revogado", func(t *testing.T) {
 		seller, owner := s.newClient(), s.newClient()
@@ -88,9 +99,7 @@ func TestStreamEndsWithSession(t *testing.T) {
 		owner.login(a.OwnerEmail, ownerPassword)
 		st := seller.openStream("")
 		revoke(t, owner, a.SellerMember)
-		if !st.closedWithin(2 * time.Second) {
-			t.Fatal("stream do revogado continuou aberto")
-		}
+		endsWithSessionChanged(t, st)
 	})
 	t.Run("troca de empresa gira o token e encerra o stream antigo", func(t *testing.T) {
 		b := newTenant(t, "Solar SSE Outra")
@@ -112,9 +121,7 @@ func TestStreamEndsWithSession(t *testing.T) {
 		if res, _ := c.do(http.MethodPost, "/api/v1/tenants/"+b.ID.String()+"/select", nil); res.StatusCode != http.StatusOK {
 			t.Fatalf("selecionar B: %d", res.StatusCode)
 		}
-		if !st.closedWithin(2 * time.Second) {
-			t.Fatal("stream da empresa anterior continuou aberto depois da troca")
-		}
+		endsWithSessionChanged(t, st)
 	})
 }
 
@@ -188,6 +195,10 @@ func TestShutdownClosesOpenStreams(t *testing.T) {
 	}
 	if !st.closedWithin(time.Second) || time.Since(start) > 3*time.Second {
 		t.Fatalf("shutdown demorou %s ou deixou o stream aberto", time.Since(start))
+	}
+	// Shutdown não é mudança de sessão: sem session.changed, o navegador reconecta sozinho em outra instância.
+	if ev, ok := st.next(t, 10*time.Millisecond); ok {
+		t.Fatalf("shutdown enviou evento %+v", ev)
 	}
 }
 
