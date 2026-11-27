@@ -39,7 +39,7 @@ func (h *Handlers) login(w http.ResponseWriter, r *http.Request) {
 	okIP, retryIP := h.LoginByIP.Allow("ip:" + clientIP(r))
 	okEmail, retryEmail := h.LoginByEmail.Allow("email:" + email)
 	if !okIP || !okEmail {
-		_ = audit.RecordSecurity(r.Context(), h.Pool, audit.SecurityEvent{Type: "auth.login.rate_limited", Outcome: "denied", RequestID: reqID})
+		h.security(r, audit.SecurityEvent{Type: "auth.login.rate_limited", Outcome: "denied", RequestID: reqID})
 		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(max(retryIP, retryEmail).Seconds()))))
 		httpserver.WriteProblem(w, r, http.StatusTooManyRequests, "too_many_attempts", "Muitas tentativas. Aguarde e tente de novo.")
 		return
@@ -62,7 +62,12 @@ func (h *Handlers) login(w http.ResponseWriter, r *http.Request) {
 	}
 	// Sempre um Verify (real ou fictício): o tempo não revela se a conta existe.
 	match, err := h.Hasher.Verify(r.Context(), req.Password, phc)
-	if err != nil && r.Context().Err() == nil {
+	if err != nil && r.Context().Err() != nil {
+		// Semáforo de hash cheio até o prazo da requisição: não é senha errada, é sobrecarga.
+		httpserver.WriteProblem(w, r, http.StatusServiceUnavailable, "busy", "Serviço ocupado. Tente de novo em instantes.")
+		return
+	}
+	if err != nil {
 		h.fail(w, r, "verificar senha", err)
 		return
 	}
@@ -80,7 +85,7 @@ func (h *Handlers) login(w http.ResponseWriter, r *http.Request) {
 		if found {
 			ev.UserID = &rec.UserID
 		}
-		_ = audit.RecordSecurity(r.Context(), h.Pool, ev)
+		h.security(r, ev)
 		httpserver.WriteProblem(w, r, http.StatusUnauthorized, "invalid_credentials", "E-mail ou senha incorretos")
 		return
 	}
@@ -115,7 +120,7 @@ func (h *Handlers) login(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, "criar sessão", err)
 		return
 	}
-	_ = audit.RecordSecurity(r.Context(), h.Pool, audit.SecurityEvent{Type: "auth.login.success", Outcome: "success",
+	h.security(r, audit.SecurityEvent{Type: "auth.login.success", Outcome: "success",
 		UserID: &rec.UserID, SessionID: &sessionID, RequestID: reqID})
 
 	info, err := h.sessionInfo(r.Context(), p)
@@ -148,10 +153,18 @@ func (h *Handlers) logout(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, "revogar sessão", err)
 		return
 	}
-	_ = audit.RecordSecurity(r.Context(), h.Pool, audit.SecurityEvent{Type: "auth.logout", Outcome: "success",
+	h.security(r, audit.SecurityEvent{Type: "auth.logout", Outcome: "success",
 		UserID: &p.UserID, SessionID: &p.SessionID, RequestID: httpserver.RequestID(r.Context())})
 	http.SetCookie(w, authn.ClearedSessionCookie())
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// security grava o evento de segurança; falha na gravação é registrada em log, nunca descartada em silêncio.
+func (h *Handlers) security(r *http.Request, ev audit.SecurityEvent) {
+	if err := audit.RecordSecurity(r.Context(), h.Pool, ev); err != nil {
+		h.Log.ErrorContext(r.Context(), "gravar evento de segurança", "request_id", httpserver.RequestID(r.Context()),
+			"event_type", ev.Type, "err", err)
+	}
 }
 
 // fail registra o erro interno (sem dados do usuário) e responde 500 genérico.

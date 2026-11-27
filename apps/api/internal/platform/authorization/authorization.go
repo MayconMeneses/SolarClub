@@ -37,6 +37,19 @@ func parseScope(s string) Scope {
 	return ScopeNone
 }
 
+// assignmentScope converte o scope_type da atribuição (tenant, team, project, shared_resource).
+func assignmentScope(t string) Scope {
+	switch t {
+	case "tenant":
+		return ScopeTenant
+	case "team", "project":
+		return ScopeProject
+	case "shared_resource":
+		return ScopeShared
+	}
+	return ScopeNone
+}
+
 // ErrNoActiveMembership: o usuário não é (mais) membro ativo da empresa do contexto.
 var ErrNoActiveMembership = errors.New("authorization: sem membership ativo na empresa")
 
@@ -68,7 +81,9 @@ func Load(ctx context.Context, q *dbgen.Queries) (Grants, error) {
 	}
 	g := Grants{MembershipID: m.ID, byCode: map[string]Scope{}}
 	for _, r := range rows {
-		s := parseScope(r.Scope)
+		// Escopo efetivo = o mais restrito entre o da concessão e o da atribuição: um administrador
+		// atribuído a um só projeto não ganha alcance de empresa inteira.
+		s := min(parseScope(r.Scope), assignmentScope(r.ScopeType))
 		if s > g.byCode[r.PermissionCode] {
 			if _, seen := g.byCode[r.PermissionCode]; !seen {
 				g.list = append(g.list, Grant{Code: r.PermissionCode})

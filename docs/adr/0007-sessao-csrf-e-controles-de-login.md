@@ -13,6 +13,12 @@
   requisição, no máximo uma escrita por minuto e limitada ao prazo absoluto (`LEAST`).
 - Logout revoga no servidor antes de responder. Membro suspenso/revogado perde a empresa na sessão (00006).
 
+**Autorização na sessão**
+- Permissões são avaliadas a cada requisição (membership ativo → atribuições → concessões). Mudança de papel vale
+  na próxima requisição da mesma sessão; sessões não são revogadas por troca de papel (Especificação §6.1, "conforme
+  política"). Membership suspenso/revogado tira a empresa da sessão (00006).
+- Escopo efetivo = o mais restrito entre o escopo da concessão e o da atribuição.
+
 **CSRF** (três camadas)
 1. Métodos que alteram estado exigem `Origin` igual a `PUBLIC_ORIGIN` e, se presente, `Sec-Fetch-Site: same-origin`
    — inclusive no login.
@@ -29,7 +35,11 @@
 - Eventos em `security_events` (00007): sucesso, falha (com código do motivo), bloqueio, logout, troca de empresa.
   Sem e-mail, IP, senha, token ou cookie.
 
-## Riscos residuais e pendências (registrados, não resolvidos)
+## Riscos residuais e pendências (classificação da skill `security`)
+- POTENTIAL RISK — bloqueio de conta por terceiros: o limite por e-mail conta qualquer tentativa; quem conhece o
+  e-mail pode impedir o login do dono por até 15 min a cada 10 tentativas. Mitigar depois com limite só de falhas
+  e desafio adicional, quando houver infraestrutura.
+- Sobrecarga do hasher até o prazo da requisição responde 503 `busy` (não 401), para não registrar senha errada falsa.
 - **Verificação de senhas vazadas** (§5.5): depende de serviço externo, adiado com os provedores. Pendente.
 - **Recuperação de senha por token de uso único**: depende de provedor de e-mail. Pendente; rota fora do contrato.
 - **Alertas de eventos relevantes ao usuário**: idem.

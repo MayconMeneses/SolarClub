@@ -183,3 +183,59 @@ func TestRevokeMemberEndsTheirTenantAccess(t *testing.T) {
 		t.Fatalf("revogado reselecionando a empresa: esperava 404, veio %d", res.StatusCode)
 	}
 }
+
+// Papel atribuído só a um projeto não concede alcance de empresa (escopo efetivo = o mais restrito).
+func TestProjectScopedAssignmentDoesNotGrantTenantScope(t *testing.T) {
+	s := newServer(t, app.DefaultLimits())
+	f := newTenant(t, "Solar Escopo")
+	// O vendedor ganha "administrator", mas só num projeto.
+	err := database.InTenantTx(context.Background(), env.AppPool, f.ID, f.OwnerUser, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
+		admin, err := q.GetSystemRoleByKey(ctx, "administrator")
+		if err != nil {
+			return err
+		}
+		project := uuid.Must(uuid.NewV7())
+		_, err = q.AssignRole(ctx, dbgen.AssignRoleParams{ID: uuid.Must(uuid.NewV7()), MembershipID: f.SellerMember, RoleID: admin.ID,
+			ScopeType: "project", ScopeID: &project, GrantedByUserID: &f.OwnerUser})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := s.newClient()
+	info := c.login(f.SellerEmail, sellerPassword)
+	if hasPermission(info, "tenant.member.manage", "tenant") || !hasPermission(info, "tenant.member.manage", "project") {
+		t.Fatalf("permissão deveria aparecer só com escopo de projeto: %+v", info.Permissions)
+	}
+	if res, _ := c.do(http.MethodGet, "/api/v1/members", nil); res.StatusCode != http.StatusForbidden {
+		t.Fatalf("admin de um só projeto listando membros da empresa: esperava 403, veio %d", res.StatusCode)
+	}
+}
+
+// Mudança de papel vale na próxima requisição da mesma sessão (permissões são avaliadas a cada requisição).
+func TestRoleChangeTakesEffectOnExistingSession(t *testing.T) {
+	s := newServer(t, app.DefaultLimits())
+	f := newTenant(t, "Solar Troca de Papel")
+	c := s.newClient()
+	c.login(f.AdminEmail, adminPassword)
+	if res, _ := c.do(http.MethodGet, "/api/v1/members", nil); res.StatusCode != http.StatusOK {
+		t.Fatalf("admin antes da troca: %d", res.StatusCode)
+	}
+	err := database.InTenantTx(context.Background(), env.AppPool, f.ID, f.OwnerUser, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
+		if _, err := q.RevokeRoleAssignments(ctx, f.AdminMember); err != nil {
+			return err
+		}
+		seller, err := q.GetSystemRoleByKey(ctx, "seller")
+		if err != nil {
+			return err
+		}
+		_, err = q.AssignRole(ctx, dbgen.AssignRoleParams{ID: uuid.Must(uuid.NewV7()), MembershipID: f.AdminMember, RoleID: seller.ID, ScopeType: "tenant"})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res, _ := c.do(http.MethodGet, "/api/v1/members", nil); res.StatusCode != http.StatusForbidden {
+		t.Fatalf("mesma sessão depois de virar vendedor: esperava 403, veio %d", res.StatusCode)
+	}
+}

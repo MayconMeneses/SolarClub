@@ -135,12 +135,12 @@ func (h *Handlers) selectTenant(w http.ResponseWriter, r *http.Request) {
 	}
 	if notMember {
 		// Mesma resposta para empresa inexistente e empresa alheia.
-		_ = audit.RecordSecurity(r.Context(), h.Pool, audit.SecurityEvent{Type: "auth.tenant.select", Outcome: "denied",
+		h.security(r, audit.SecurityEvent{Type: "auth.tenant.select", Outcome: "denied",
 			UserID: &p.UserID, SessionID: &p.SessionID, ReasonCode: "not_member", RequestID: httpserver.RequestID(r.Context())})
 		httpserver.NotFound(w, r)
 		return
 	}
-	_ = audit.RecordSecurity(r.Context(), h.Pool, audit.SecurityEvent{Type: "auth.tenant.select", Outcome: "success",
+	h.security(r, audit.SecurityEvent{Type: "auth.tenant.select", Outcome: "success",
 		UserID: &p.UserID, SessionID: &p.SessionID, RequestID: httpserver.RequestID(r.Context())})
 	info, err := h.sessionInfo(r.Context(), p)
 	if err != nil {

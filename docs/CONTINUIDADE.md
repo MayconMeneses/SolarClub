@@ -36,7 +36,7 @@ seeds RBAC, auditoria append-only, outbox, clientes provisórios, SQLC + `InTena
 | Renovação de sessão limitada ao prazo absoluto e no máximo 1 escrita/min | **PASS** | `TestTouchSessionCapsAtAbsoluteDeadline` |
 | Contrato é OAS 3.1.1 válido | **PASS** | `TestContractIsValidOpenAPI` |
 | Rotas do servidor = operações do contrato (nos dois sentidos) | **PASS** | `TestRoutesMatchContract` |
-| Toda resposta dos testes HTTP conforme o contrato | **PASS** | transporte validador; mutação no contrato gerou 9 violações (verificado) |
+| Toda resposta dos testes HTTP conforme o contrato | **PASS** | transporte validador; mutação no contrato gerou 8 violações (verificado) |
 | Login/sessão/logout; cookie com `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, sem `Domain` | **PASS** | `TestLoginSessionLogout` |
 | Cookie revogado reaproveitado → 401 | **PASS** | idem |
 | Mesma resposta para e-mail inexistente, senha errada, conta bloqueada | **PASS** | `TestLoginDoesNotRevealAccounts` |
@@ -48,6 +48,9 @@ seeds RBAC, auditoria append-only, outbox, clientes provisórios, SQLC + `InTena
 | Troca de empresa: alheia → 404; gira cookie e CSRF; cookie anterior morre | **PASS** | `TestSelectTenantRotatesSession` |
 | Vendedor sem `tenant.member.read` → 403 e negação auditada; paginação por cursor | **PASS** | `TestMembersRequirePermissionAndAuditDenial` |
 | Revogação: owner e a si mesmo → 409; outra empresa → 404; revogado perde a empresa na sessão | **PASS** | `TestRevokeMemberEndsTheirTenantAccess` |
+| Papel atribuído só a um projeto não concede alcance de empresa | **PASS** | `TestProjectScopedAssignmentDoesNotGrantTenantScope`; falha sem a correção (verificado) |
+| Troca de papel vale na mesma sessão (§13.4 "reutilizado após mudança de papel") | **PASS** | `TestRoleChangeTakesEffectOnExistingSession` |
+| Gerador oapi-codegen determinístico | **PASS** | duas gerações idênticas (`cmp`) |
 | Argon2id, parâmetros adulterados, semáforo, política de senha, CSRF, token, limiter concorrente | **PASS** | `internal/platform/authn` |
 | Config insegura recusada; `String()` sem segredo | **PASS** | `internal/platform/config` |
 | Shutdown gracioso não corta requisição em andamento | **PASS** | `TestRunShutsDownGracefully` |
@@ -55,19 +58,27 @@ seeds RBAC, auditoria append-only, outbox, clientes provisórios, SQLC + `InTena
 | Migration 00007 sobre `solar_dev` já migrado | **PASS** | `go run ./cmd/migrate up` |
 | Código gerado sem diferença (sqlc, oapi-codegen), `gofmt`, `go vet`, `go test -race` | **PASS** | executados |
 | CI GitHub Actions | **NOT_RUN** | sem remoto |
+| Login com hasher saturado → 503 `busy` | **NOT_RUN** | caminho implementado; sem teste dedicado (exige saturar o semáforo até o prazo) |
 | Shutdown gracioso do binário real por sinal | **NOT_RUN** | no Windows o `kill` do bash não entrega SIGTERM; coberto só pelo teste de unidade |
 | Prestador externo / cliente final em recurso alheio | **NOT_RUN** | não há tabelas de projetos/instalações |
 | Recuperação de senha, verificação de senha vazada, alertas ao usuário | **NOT_RUN** | dependem de provedores adiados (ADR 0007) |
 
-Defeito encontrado e corrigido no próprio harness: `httptest.Server.Client()` devolve sempre o mesmo cliente, e os
+Defeitos encontrados e corrigidos neste ciclo:
+- CONFIRMED (no código; não alcançável pela API atual, que não cria atribuições com escopo): `authorization.Load`
+  ignorava o escopo da atribuição — administrador de um só projeto teria gestão de membros da empresa inteira.
+  Corrigido e coberto por teste.
+- Erros de gravação de `security_events` eram descartados; agora vão para o log com `request_id`.
+- No harness de teste: `httptest.Server.Client()` devolve sempre o mesmo cliente, e os
 "navegadores" de teste compartilhavam o cookie jar (falso positivo/negativo). Corrigido antes do resultado acima.
 
 ## 4. Skills, MCPs e ferramentas usados
-- Skills carregadas: `security` e `api-design` (antes da camada de autenticação). Advisor consultado antes da Fase 2.
+- Skills carregadas: `security` e `api-design` (antes da camada de autenticação). Advisor consultado antes da Fase 2
+  e na revisão final (apontou o defeito de escopo e a contagem errada da mutação).
 - MCPs: nenhum útil disponível para esta etapa (context7 e shadcn não conectaram; GitHub sem remoto do projeto).
   Versões conferidas no proxy do Go, no README da tag v2.8.2 do oapi-codegen e no README do kin-openapi.
 
 ## 5. Pendências e riscos
+- POTENTIAL RISK: bloqueio de conta por terceiros via limite por e-mail (ADR 0007).
 - **Bloqueio de produto:** Pacote MVP e OpenAPI oficial.
 - River (migrator próprio + worker) e dispatcher do outbox → SSE: ainda não implementados.
 - Fluxos que dependem de e-mail (convite, recuperação de senha, alertas): adiados com o provedor.
