@@ -11,6 +11,7 @@
         stroke-linecap="round"
       />
     </svg>
-    <span>Operação solar</span>
+    <!-- Abaixo de 360 px o nome some (o ícone continua com rótulo acessível no link). -->
+    <span class="max-[359px]:sr-only">Operação solar</span>
   </span>
 </template>

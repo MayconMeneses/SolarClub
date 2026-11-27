@@ -37,7 +37,7 @@ watch(query.error, (err) => {
         <div class="ml-auto">
           <DropdownMenuRoot>
             <DropdownMenuTrigger
-              class="inline-flex h-11 max-w-[14rem] items-center gap-2 rounded-md px-3 text-[15px] text-ink hover:bg-surface-muted"
+              class="inline-flex h-11 max-w-[11rem] items-center gap-2 rounded-md px-3 text-[15px] text-ink hover:bg-surface-muted sm:max-w-[14rem]"
               aria-label="Menu da conta"
             >
               <span class="truncate">{{ session?.user.display_name }}</span>

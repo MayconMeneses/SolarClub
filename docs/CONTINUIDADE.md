@@ -119,7 +119,8 @@ não trava mais (pg_ctl sem espera + pg_isready).
 | Suíte Go completa (após mudança de config) | **PASS** | `scripts/test-db.ps1` |
 | Vitest (cliente, 401 global, guardas, safeRedirect, store, login, contraste) | **PASS** | 48 testes |
 | `vue-tsc --build`, `vite build` | **PASS** | executados |
-| E2E Chromium, Firefox, WebKit, celular 360 px | **PASS** | 32/32 na execução final |
+| E2E Chromium, Firefox, WebKit, celular 360 px | **PASS** | 32/32 na execução final (inclui larguras 320–1920 px e checagem de origem coletada no afterEach, validada por mutação) |
+| Revisão visual (skill sem-cara-de-ia) | **PASS** | detector: 0 sinais em 30 arquivos; capturas 360/1366 px claro e escuro (`E2E_SCREENS=1`); textos que prometiam fluxos inexistentes corrigidos |
 | Sem dado privado no navegador; único cookie `__Host-session`; só requisições à própria origem | **PASS** | E2E |
 | E2E estável sob carga | **PASS com ressalva** | numa execução anterior 1/32 (WebKit) caiu com "browser has been closed"; WebKit isolado 8/8 duas vezes |
 | Vitest estável | **PASS com ressalva** | 1 rodada com 2 falhas (1º teste de 2 arquivos) logo após o E2E; depois 5/5 rodadas 48/48, inclusive com cache limpo. Causa não reproduzida (hipótese: carga de processos do E2E). `testTimeout` elevado para 20 s |
@@ -127,9 +128,12 @@ não trava mais (pg_ctl sem espera + pg_isready).
 | E2E no CI | **NOT_RUN** | exige API + PostgreSQL + navegadores no runner |
 | Lighthouse / Core Web Vitals; leitor de tela/axe | **NOT_RUN** | ferramenta indisponível |
 
-**Achados reais do E2E:** (1) WebKit/Windows não guarda cookie `Secure` em http → E2E em HTTPS local (sem afrouxar o
+**Achados reais do E2E:** (0) rolagem horizontal na tela de Início com 320 px (cabeçalho) → marca vira só ícone abaixo de 360 px; teste cobre 320, 360, 768, 1366 e 1920 px; (1) WebKit/Windows não guarda cookie `Secure` em http → E2E em HTTPS local (sem afrouxar o
 cookie); (2) vue-router grava `vue-router:scroll` no sessionStorage (só números) → aceito e verificado; (3) com 8
 workers o login passou de 5 s por disputa de CPU (API sozinha: 70 ms em série) → 3 workers.
+
+**Desvio aguardando aceite:** componentes próprios no padrão shadcn-vue em vez do CLI (ADR 0008).
+**Processo:** o commit `ad17950` entrou com 2 testes Vitest falhando (cadeia de comandos com `;`); corrigido em `0f36360`.
 
 **Pendente:** PWA (só assets públicos), ESLint, política de privacidade e termos (texto jurídico), status 404 real
 no servidor de produção, ícones de app, CSP da SPA em produção.
