@@ -22,10 +22,10 @@ describe('call()', () => {
         json(429, { type: '/problems/too_many_attempts', title: 'Muitas tentativas', status: 429 }, { 'Retry-After': '120' }),
     })
     const { api, call, ApiError } = await load()
-    const err = await call(() => api.POST('/api/v1/auth/login', { body: { email: 'a@b.test', password: 'x' } })).catch((e) => e)
+    const err = await call(() => api.POST('/api/v1/auth/login', { body: { email: 'a@b.test', password: 'x' } })).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(ApiError)
     expect(err).toMatchObject({ status: 429, code: 'too_many_attempts', retryAfterSeconds: 120 })
-    expect(err.isClientError).toBe(true)
+    expect((err as InstanceType<typeof ApiError>).isClientError).toBe(true)
   })
 
   it('falha de rede vira status 0, código network', async () => {

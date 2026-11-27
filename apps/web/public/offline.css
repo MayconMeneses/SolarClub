@@ -1,0 +1,30 @@
+/* Página offline: mesmos tokens de src/styles/main.css (contraste AA já verificado lá), sem fonte externa. */
+:root {
+  --bg: #f6f5f1;
+  --ink: #1b232c;
+  --ink-muted: #4f5966;
+  --primary: #1f2a37;
+  --on-primary: #ffffff;
+  --focus: #9a5c00;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12171d;
+    --ink: #e9e7e1;
+    --ink-muted: #a9b1bb;
+    --primary: #e9e7e1;
+    --on-primary: #12171d;
+    --focus: #e8a33a;
+  }
+}
+html { background: var(--bg); color: var(--ink); font-family: ui-sans-serif, system-ui, sans-serif; }
+body { margin: 0; }
+main { max-width: 28rem; margin: 0 auto; padding: 4rem 1rem; }
+h1 { font-size: 1.5rem; margin: 1rem 0 0.5rem; }
+p { color: var(--ink-muted); line-height: 1.5; margin: 0.5rem 0; }
+a {
+  display: inline-flex; align-items: center; min-height: 44px; margin-top: 1rem; padding: 0 1rem;
+  border-radius: 8px; background: var(--primary); color: var(--on-primary); text-decoration: none; font-weight: 600;
+}
+a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }

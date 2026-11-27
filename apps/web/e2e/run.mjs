@@ -1,7 +1,7 @@
 // Orquestra o E2E sobre o build de produção (vite preview) e a API Go compilada, no banco solar_dev
 // com dados sintéticos novos a cada execução. Nunca usa solar_test (os testes Go recriam aquele schema).
 //
-//   npm run e2e            todos os navegadores
+//   npm run e2e            todos os navegadores (WebKit numa passada separada)
 //   npm run e2e -- --project=chromium
 import { execFileSync, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -62,11 +62,25 @@ const env = {
   LOGIN_LIMIT_PER_EMAIL: '200',
   LOG_LEVEL: process.env.E2E_API_LOG ? 'info' : 'warn',
 }
-const res = spawnSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['playwright', 'test', ...process.argv.slice(2)], {
-  cwd: web,
-  env,
-  stdio: 'inherit',
-  shell: process.platform === 'win32',
-})
+// Sem --project: duas passadas. O WebKit para Windows fecha sozinho sob carga junto com os outros navegadores
+// ("Page closed" no meio do teste); isolado passou 11/11. Com --project, uma passada só, como pedido.
+const args = process.argv.slice(2)
+const passes = args.some((a) => a.startsWith('--project'))
+  ? [args]
+  : [
+      ['--project=chromium', '--project=firefox', '--project=mobile', '--output=test-results/principal', ...args],
+      ['--project=webkit', '--output=test-results/webkit', ...args],
+    ]
+let status = 0
+for (const pass of passes) {
+  console.log(`[e2e] playwright ${pass.join(' ')}`)
+  const res = spawnSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['playwright', 'test', ...pass], {
+    cwd: web,
+    env,
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
+  })
+  if ((res.status ?? 1) !== 0) status = res.status ?? 1
+}
 rmSync(tlsDir, { recursive: true, force: true })
-process.exit(res.status ?? 1)
+process.exit(status)

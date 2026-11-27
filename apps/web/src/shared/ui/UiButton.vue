@@ -31,7 +31,7 @@ const props = withDefaults(
     loading?: boolean
     disabled?: boolean
   }>(),
-  { type: 'button', loading: false, disabled: false, block: false },
+  { variant: 'primary', size: 'md', type: 'button', loading: false, disabled: false, block: false },
 )
 const classes = computed(() => cn(button({ variant: props.variant, size: props.size, block: props.block })))
 </script>

@@ -49,12 +49,14 @@ useRealtime(computed(() => !!session.value?.active_tenant))
           {{ session?.active_tenant?.name }}
         </p>
         <div class="ml-auto">
-          <DropdownMenuRoot>
+          <!-- Não modal (padrão WAI-ARIA de botão de menu): o modal escondia o resto da tela com aria-hidden. -->
+          <DropdownMenuRoot :modal="false">
             <DropdownMenuTrigger
               class="inline-flex h-11 max-w-[11rem] items-center gap-2 rounded-md px-3 text-[15px] text-ink hover:bg-surface-muted sm:max-w-[14rem]"
-              aria-label="Menu da conta"
             >
+              <!-- Nome acessível começa pelo texto visível (WCAG 2.5.3): "Ana Proprietária, menu da conta". -->
               <span class="truncate">{{ session?.user.display_name }}</span>
+              <span class="sr-only">, menu da conta</span>
               <ChevronDown class="size-4 shrink-0" aria-hidden="true" />
             </DropdownMenuTrigger>
             <DropdownMenuPortal>

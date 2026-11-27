@@ -81,6 +81,8 @@ jobs:
           git diff --exit-code -- src/shared/api/schema.d.ts
       - name: Typecheck
         run: npm run typecheck
+      - name: ESLint (com tipos, zero avisos)
+        run: npm run lint
       - name: Vitest (inclui contraste dos tokens)
         run: npm test
       - name: Build de produção

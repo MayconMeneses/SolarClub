@@ -97,14 +97,14 @@ Defeitos encontrados e corrigidos neste ciclo:
 ```
 Retome o projeto da plataforma SaaS para integradoras solares em a pasta local do repositório.
 Use o PROMPT MASTER anterior como instrução principal. Antes de tudo:
-1) leia README.md, docs/CONTINUIDADE.md e docs/adr/0001..0007;
+1) leia README.md, docs/CONTINUIDADE.md e docs/adr/0001..0010;
 2) rode `git log --oneline` e `git status`, `.\scripts\dev-db.ps1 start` e `.\scripts\test-db.ps1`
    e confirme que tudo passa (REQUIRE_DB=1);
 3) para jobs: `go run ./cmd/migrate river-up` e `go run ./cmd/worker` (ADR 0009);
 4) verifique se chegaram o Pacote de Especificação do MVP e o OpenAPI oficial (pasta do projeto e Downloads);
    se chegaram, compare com migrations 00001–00007 e com contracts/openapi/v1/openapi.yaml e registre
    divergências em ADR antes de modelar CRM/propostas/projetos.
-Próxima entrega: PWA + ESLint, ou a Fase 4 se o Pacote MVP tiver chegado (seção 10). Para o frontend: `cd apps/web; npm ci; npm test; npm run e2e`.
+Próxima entrega: a Fase 4 quando o Pacote MVP chegar (seção 10). Para o frontend: `cd apps/web; npm ci; npm run lint; npm test; npm run e2e`.
 Não edite migrations já aplicadas; mudança de rota exige mudança no contrato. Não faça push sem autorização.
 ```
 
@@ -167,8 +167,43 @@ no servidor de produção, ícones de app, CSP da SPA em produção.
 "confirmar", zerando o alvo — a revogação pela tela não acontecia (não havia E2E de revogação antes); (2) a lista
 de empresas vinha do cache depois da revogação, mostrando a empresa perdida.
 
+## 11. Pendências antes da Fase 4 — concluído em 2026-11-27
+**Entregue:** PWA online-first (service worker próprio, manifesto, ícones, página offline), ESLint com tipos e passo
+no CI, CSP e cabeçalhos no build servido, axe nas telas, medição de desempenho, tempo real nos quatro navegadores,
+evento `session.changed` (contrato 0.3.1), inventário de dados para a política de privacidade. ADR 0010.
+
+| Gate | Resultado | Evidência |
+|---|---|---|
+| ESLint (`--max-warnings 0`, regras de tipos) | **PASS** | `npm run lint`; arquivo com promessa solta reprovado (verificado) |
+| Typecheck, Vitest (54), build | **PASS** | `vue-tsc --build`, `vitest run`, `vite build` |
+| Suíte Go completa (`-race`, `REQUIRE_DB=1`) | **PASS** | `scripts/test-db.ps1`; sem o envio de `session.changed` os 3 subtestes de fim de stream falham (mutação) |
+| E2E completo, 3 rodadas seguidas | **PASS** | 3 rodadas completas: 38 (Chromium, Firefox, celular) + 11 (WebKit, passada separada) passaram em cada uma; 20 ignorados por desenho (capturas sob demanda; axe fora do motor Chromium) |
+| Tempo real em Chromium, Firefox, WebKit e celular | **PASS** | uma Rita por projeto (`cmd/seed-e2e`) |
+| Origem e CSP checadas por contexto (abas extras e worker) | **PASS** | coletor no `BrowserContext` + evento `securitypolicyviolation` |
+| Worker: API nunca servida pelo worker; Cache Storage só com arquivos públicos do build | **PASS** | duas mutações no `sw.js` (responder `/api/v1/members`; só gravar no cache) reprovadas pelo E2E |
+| Página offline sem rede | **PASS** em Chromium, WebKit e celular | Firefox: **NOT_RUN** — o modo offline do Playwright serve pelo cache HTTP sem passar pelo worker; lá só se confere que nenhum dado da empresa aparece |
+| axe (WCAG A/AA), claro e escuro | **PASS** Chromium e celular; WebKit 1× com `E2E_AXE_ALL=1` | Firefox **NOT_RUN** (o axe derruba a página: "Page crashed"; sem axe o teste passa) |
+| Desempenho da entrada (LCP, CLS, peso) | **PASS** | `perf.spec.ts`, Chromium local sem limitação: LCP 1244 ms, CLS 0,003, 128 KB transferidos (orçamento: < 2500 ms, < 0,1, < 400 KB) |
+| Lighthouse / dados de campo | **NOT_RUN** | não instalado; medição acima é local |
+| CSP/cabeçalhos/`Cache-Control` do `sw.js` em produção | **NOT_RUN** | hospedagem adiada |
+| Política de privacidade e termos | **BLOCKED** | texto jurídico do proprietário; insumo em `docs/legal/inventario-de-dados.md` |
+| CI, parada do worker por sinal no Windows, escala do SSE | **NOT_RUN** | sem remoto; `taskkill` sem SIGTERM; não medido |
+
+**Defeitos reais encontrados e corrigidos:** (1) WebKit: a aba da pessoa revogada continuava na empresa (o fim do
+stream não chegava à página) → `session.changed`; (2) axe: botão do menu com nome acessível diferente do texto
+visível (WCAG 2.5.3); (3) axe: menu modal deixava a tela com `aria-hidden` e elementos focáveis.
+**Ambiente de teste:** Chromium só registra service worker com certificado autoassinado usando
+`--ignore-certificate-errors` (só no navegador de teste); WebKit para Windows fecha sob carga junto com os outros
+navegadores → `npm run e2e` roda o WebKit em passada separada; espera por asserção 10 s (login medido na API sob
+carga: p90 1,7 s, máx. 2,7 s).
+**Ícones provisórios:** gerados por código do `favicon.svg`. O proprietário vai gerar a imagem final fora (prompt
+entregue em 2026-11-27: PNG 1024×1024, fundo #1F2A37, símbolo âmbar #E0A020 na zona segura de 60%); ao receber,
+regerar 512/192/180/maskable e rodar o E2E do PWA.
+**Dependências novas (dev):** eslint 10.14.0, @eslint/js 10.0.1, eslint-plugin-vue 10.12.1, typescript-eslint 8.72.2,
+vue-eslint-parser 10.4.2, globals 17.14.0, @axe-core/playwright 4.14.0, axe-core 4.14.0. `npm audit`: 12 moderados só
+em ferramentas de desenvolvimento (ADR 0010).
+
 ## 10. Próximas etapas sugeridas
-1. PWA online-first (Service Worker só para assets públicos) e ESLint.
-2. Quando o Pacote MVP chegar: Fase 4 (comercial) — clientes, leads, propostas, conversão em projeto.
-3. Despacho externo do outbox (`published_at`) quando houver integração (e-mail/WhatsApp adiados).
+1. Quando o Pacote MVP chegar: Fase 4 (comercial) — clientes, leads, propostas, conversão em projeto.
+2. Despacho externo do outbox (`published_at`) quando houver integração (e-mail/WhatsApp adiados).
 

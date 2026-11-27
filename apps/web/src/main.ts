@@ -3,6 +3,7 @@ import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import App from './App.vue'
 import { createQueryClient } from './app/queryClient'
+import { registerServiceWorker } from './app/pwa'
 import { createAppRouter } from './app/router'
 import { setUnauthorizedHandler } from './shared/api/client'
 import { resetClientState } from './shared/session/session'
@@ -21,3 +22,4 @@ setUnauthorizedHandler(() => {
 })
 
 createApp(App).use(pinia).use(router).use(VueQueryPlugin, { queryClient }).mount('#app')
+registerServiceWorker()

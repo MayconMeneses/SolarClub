@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 
 // Cenário criado por cmd/seed-e2e: Alfa (Ana proprietária, Vitor vendedor) e Beta (Bruno proprietário;
@@ -7,7 +7,7 @@ const seed = JSON.parse(readFileSync(new URL('./.seed.json', import.meta.url), '
   ownerA: string
   sellerA: string
   ownerB: string
-  ritaA: string
+  rita: Record<string, string>
   tenantAName: string
   tenantBName: string
 }
@@ -20,20 +20,55 @@ async function login(page: Page, email: string, pass = password) {
   await page.getByRole('button', { name: 'Entrar' }).click()
 }
 
-// Toda requisição do app vai para a própria origem: sem fontes, scripts ou analytics de terceiros.
-// Coleta no listener e verifica no afterEach (assert dentro do listener não falharia o teste de forma confiável).
-const offOrigin = new WeakMap<Page, string[]>()
-test.beforeEach(async ({ page, baseURL }) => {
-  const list: string[] = []
-  offOrigin.set(page, list)
-  page.on('request', (req) => {
+// Toda requisição do app vai para a própria origem (sem fontes, scripts ou analytics de terceiros) e nenhuma
+// página viola a CSP do servidor. Coleta por contexto (cobre abas extras e o service worker) e verifica no
+// afterEach (assert dentro do listener não falharia o teste de forma confiável). Contextos criados no teste
+// entram com watchContext.
+let offOrigin: string[] = []
+let cspViolations: string[] = []
+async function watchContext(ctx: BrowserContext, baseURL: string) {
+  const origin = new URL(baseURL).origin
+  ctx.on('request', (req) => {
     const url = new URL(req.url())
-    if (url.protocol.startsWith('http') && url.origin !== new URL(baseURL!).origin) list.push(req.url())
+    if (url.protocol.startsWith('http') && url.origin !== origin) offOrigin.push(req.url())
   })
+  ctx.on('console', (msg) => {
+    if (msg.text().startsWith('CSP-VIOLATION')) cspViolations.push(msg.text())
+  })
+  await ctx.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (e) =>
+      console.error(`CSP-VIOLATION ${e.effectiveDirective} ${e.blockedURI} em ${e.sourceFile}:${e.lineNumber}`),
+    )
+  })
+}
+test.beforeEach(async ({ context, baseURL }) => {
+  offOrigin = []
+  cspViolations = []
+  await watchContext(context, baseURL!)
 })
-test.afterEach(async ({ page }) => {
-  expect(offOrigin.get(page), 'requisições para fora da origem').toEqual([])
+test.afterEach(() => {
+  expect(offOrigin, 'requisições para fora da origem').toEqual([])
+  expect(cspViolations, 'violações de CSP').toEqual([])
 })
+
+// O Cache Storage só pode ter arquivos públicos listados no build (sw.js), nunca respostas da API.
+async function publicCacheProblems(page: Page): Promise<string[]> {
+  const precache = await page.evaluate(async () => {
+    const src = await (await fetch('/sw.js')).text()
+    return JSON.parse(/const PRECACHE = (\[.*?\])/.exec(src)?.[1] ?? '[]') as string[]
+  })
+  const entries = await page.evaluate(async () => {
+    const out: string[] = []
+    for (const name of await caches.keys()) for (const req of await (await caches.open(name)).keys()) out.push(`${name} ${req.url}`)
+    return out
+  })
+  const origin = new URL(page.url()).origin
+  return entries.filter((e) => {
+    const [name, url] = e.split(' ') as [string, string]
+    const u = new URL(url)
+    return !name.startsWith('solar-public-') || u.origin !== origin || u.pathname.startsWith('/api') || !precache.includes(u.pathname)
+  })
+}
 
 test('senha errada mostra mensagem genérica e não entra', async ({ page }) => {
   await login(page, seed.sellerA, 'senha errada mas bem longa')
@@ -106,19 +141,19 @@ test('nada de dado privado guardado no navegador', async ({ page, browserName })
     sessionKeys: Object.keys(sessionStorage),
     scroll: sessionStorage.getItem('vue-router:scroll'),
     idb: (await indexedDB.databases()).length,
-    caches: 'caches' in self ? (await caches.keys()).length : 0,
   }))
   // Única exceção: o vue-router guarda posições de rolagem por entrada do histórico (só números, sem dado da tela).
   expect(stored.sessionKeys.filter((k) => k !== 'vue-router:scroll')).toEqual([])
   for (const pos of Object.values(JSON.parse(stored.scroll ?? '{}') as Record<string, Record<string, unknown>>)) {
     expect(Object.values(pos).every((v) => typeof v === 'number')).toBe(true)
   }
-  expect({ local: stored.local, idb: stored.idb, caches: stored.caches }).toEqual({ local: 0, idb: 0, caches: 0 })
+  expect({ local: stored.local, idb: stored.idb }).toEqual({ local: 0, idb: 0 })
+  expect(await publicCacheProblems(page), 'Cache Storage com algo além dos arquivos públicos do build').toEqual([])
   const cookies = await page.context().cookies()
   expect(cookies.map((c) => c.name)).toEqual(['__Host-session'])
   expect(cookies[0]).toMatchObject({ httpOnly: true, secure: true, path: '/' })
   // O WebKit para Windows relata sameSite "None" no armazenamento mesmo recebendo SameSite=Lax (conferido no cabeçalho acima).
-  if (browserName !== 'webkit') expect(cookies[0]!.sameSite).toBe('Lax')
+  if (browserName !== 'webkit') expect(cookies[0]?.sameSite).toBe('Lax')
 })
 
 test('sem rolagem horizontal de 320 a 1920 px na entrada e no início', async ({ page }) => {
@@ -144,13 +179,22 @@ test('endereço inexistente mostra 404 com caminho de volta', async ({ page }) =
 })
 
 // Tempo real (SSE): revogar numa aba atualiza a outra sem recarregar, e a aba da pessoa revogada perde a empresa.
-// Altera o cenário compartilhado (Rita fica revogada), então roda em um projeto só.
+// Cada projeto do Playwright revoga a sua própria Rita (cmd/seed-e2e), então roda em todos sem disputar o cenário.
 test('revogação aparece em tempo real e tira a empresa de quem foi revogado', async ({ page, browser }, testInfo) => {
-  test.skip(testInfo.project.name !== 'chromium', 'altera o cenário compartilhado')
-  test.setTimeout(60_000)
-  const opts = { baseURL: testInfo.project.use.baseURL, ignoreHTTPSErrors: true }
+  // Três sessões e três logins; no WebKit para Windows o teste isolado levou 44 s.
+  test.setTimeout(120_000)
+  const project = testInfo.project.name
+  const ritaEmail = seed.rita[project]
+  if (!ritaEmail) throw new Error(`seed sem Rita para o projeto ${project}`)
+  const ritaName = `Rita Revogável ${project}`
+  const baseURL = testInfo.project.use.baseURL!
+  // Mesmo aparelho do projeto (celular continua celular nas abas extras).
+  const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = testInfo.project.use
+  const opts = { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL, ignoreHTTPSErrors: true }
   const actorCtx = await browser.newContext(opts)
   const ritaCtx = await browser.newContext(opts)
+  await watchContext(actorCtx, baseURL)
+  await watchContext(ritaCtx, baseURL)
   const actor = await actorCtx.newPage()
   const rita = await ritaCtx.newPage()
 
@@ -158,27 +202,72 @@ test('revogação aparece em tempo real e tira a empresa de quem foi revogado', 
     await login(p, seed.ownerA)
     await p.getByRole('button', { name: seed.tenantAName }).click()
     await p.getByRole('link', { name: 'Membros' }).click()
-    await expect(p.getByTestId('members-list')).toContainText('Rita Revogável')
+    await expect(p.getByTestId('members-list')).toContainText(ritaName)
   }
   await openMembersAsOwnerA(page)
-  const ritaRow = page.getByRole('listitem').filter({ hasText: 'Rita Revogável' })
+  const ritaRow = page.getByRole('listitem').filter({ hasText: ritaName })
   await expect(ritaRow).toContainText('Ativo')
 
-  await login(rita, seed.ritaA)
+  await login(rita, ritaEmail)
   await expect(rita.getByRole('heading', { level: 1, name: seed.tenantAName })).toBeVisible()
 
   await openMembersAsOwnerA(actor)
-  await actor.getByRole('listitem').filter({ hasText: 'Rita Revogável' }).getByRole('button', { name: 'Revogar acesso' }).click()
+  await actor.getByRole('listitem').filter({ hasText: ritaName }).getByRole('button', { name: 'Revogar acesso' }).click()
   await actor.getByRole('alertdialog').getByRole('button', { name: 'Revogar acesso' }).click()
-  await expect(actor.getByRole('listitem').filter({ hasText: 'Rita Revogável' })).toContainText('Revogado')
+  await expect(actor.getByRole('listitem').filter({ hasText: ritaName })).toContainText('Revogado')
 
   // A outra aba da proprietária recebe o aviso e recarrega a lista sozinha.
   await expect(ritaRow).toContainText('Revogado', { timeout: 10_000 })
-  // A aba da Rita: o stream termina, o EventSource fecha, a sessão volta sem empresa → escolha de empresa.
+  // A aba da Rita: o servidor manda session.changed e fecha o stream; a sessão volta sem empresa → escolha de empresa.
   await expect(rita.getByRole('heading', { name: 'Escolha a empresa' })).toBeVisible({ timeout: 20_000 })
   await expect(rita.getByText('Você não tem acesso a nenhuma empresa ativa')).toBeVisible()
   await expect(rita.getByText('Vitor Vendedor')).toHaveCount(0)
 
   await actorCtx.close()
   await ritaCtx.close()
+})
+
+test('servidor envia CSP e cabeçalhos de segurança', async ({ page }) => {
+  const res = await page.goto('/entrar')
+  const headers = res!.headers()
+  expect(headers['content-security-policy']).toContain("script-src 'self'")
+  expect(headers['content-security-policy']).not.toContain('unsafe-inline')
+  expect(headers['content-security-policy']).toContain("frame-ancestors 'none'")
+  expect(headers['x-content-type-options']).toBe('nosniff')
+})
+
+// PWA online-first (ADR 0010): o worker guarda só arquivos públicos, não toca na API e, sem rede, mostra a
+// página offline estática (nunca uma tela guardada da aplicação).
+test('PWA: manifesto, worker só com arquivos públicos, API fora do worker e página offline', async ({ page, context, browserName }) => {
+  const manifest = (await (await page.request.get('/manifest.webmanifest')).json()) as { icons: { src: string }[] }
+  for (const icon of manifest.icons) expect((await page.request.get(icon.src)).status(), icon.src).toBe(200)
+
+  const apiFromWorker: string[] = []
+  page.on('response', (r) => {
+    if (new URL(r.url()).pathname.startsWith('/api/') && r.fromServiceWorker()) apiFromWorker.push(r.url())
+  })
+  await login(page, seed.ownerB)
+  await expect(page.getByRole('heading', { level: 1, name: seed.tenantBName })).toBeVisible()
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  // Recarrega já controlada pelo worker e visita membros: as chamadas de API continuam indo para a rede.
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1, name: seed.tenantBName })).toBeVisible()
+  expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
+  await page.getByRole('link', { name: 'Membros' }).click()
+  await expect(page.getByTestId('members-list')).toBeVisible()
+  expect(apiFromWorker, 'respostas da API servidas pelo worker').toEqual([])
+  expect(await publicCacheProblems(page)).toEqual([])
+
+  await context.setOffline(true)
+  try {
+    await page.goto('/membros')
+    // O modo offline do Firefox no Playwright serve a página pelo cache HTTP do navegador, sem passar pelo worker
+    // (abre o index.html público; a API manda no-store, então nenhum dado volta). Lá só vale a 2ª checagem.
+    if (browserName !== 'firefox') await expect(page.getByRole('heading', { name: 'Sem conexão' })).toBeVisible()
+    await expect(page.getByText(seed.tenantBName)).toHaveCount(0)
+  } finally {
+    await context.setOffline(false)
+  }
 })

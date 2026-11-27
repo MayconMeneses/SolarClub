@@ -1,5 +1,17 @@
 # Histórico de mudanças
 
+## 2026-11-27 — Pendências antes da Fase 4: PWA, ESLint, axe, CSP
+- PWA online-first: service worker próprio só com arquivos públicos do build, `/api` fora do worker, página offline
+  estática; manifesto e ícones (192, 512, maskable, apple-touch). ADR 0010.
+- ESLint 10 com regras de tipos (`npm run lint`, zero avisos) e passo no CI.
+- CSP sem `unsafe-inline` e cabeçalhos de segurança no build servido; E2E falha em qualquer violação.
+- E2E: tempo real nos quatro navegadores (uma Rita por projeto no seed), checagem de origem e de CSP por contexto
+  (abas extras e worker), Cache Storage só com arquivos públicos, axe nas telas, medição de LCP/CLS/peso.
+- Correções achadas: no WebKit a aba revogada não saía da empresa → evento `session.changed` antes do fim do stream
+  (contrato 0.3.1); nome acessível do botão do menu da conta (WCAG 2.5.3); menu não modal (sem `aria-hidden` com
+  foco). `npm run e2e` roda o WebKit numa passada separada.
+- `docs/legal/inventario-de-dados.md`: insumo para a política de privacidade (não é a política).
+
 ## 2026-11-27 — River, outbox e tempo real (SSE)
 - Migrations 00008 (`seq` + NOTIFY sem conteúdo no outbox; `auth_purge_sessions`) e 00009 (schema `river`).
 - `cmd/migrate river-up`, `cmd/worker` (River como `solar_app`) e job periódico de limpeza de sessões.
