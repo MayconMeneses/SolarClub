@@ -28,6 +28,7 @@ import (
 	"integradoras/api/internal/modules/identity"
 	"integradoras/api/internal/platform/authn"
 	"integradoras/api/internal/platform/config"
+	"integradoras/api/internal/platform/events"
 	"integradoras/api/internal/platform/testdb"
 )
 
@@ -57,12 +58,13 @@ func TestMain(m *testing.M) {
 
 // server é uma API completa sobre TLS (o cookie __Host- exige Secure; não existe opção para desligar).
 type server struct {
-	t      *testing.T
-	srv    *httptest.Server
-	origin string
-	logs   *syncBuffer
-	spec   *openapi3.T
-	router routers.Router
+	t        *testing.T
+	srv      *httptest.Server
+	origin   string
+	logs     *syncBuffer
+	spec     *openapi3.T
+	router   routers.Router
+	stopping chan struct{}
 }
 
 func newServer(t *testing.T, limits app.Limits, extra ...func(chi.Router)) *server {
@@ -76,7 +78,18 @@ func newServer(t *testing.T, limits app.Limits, extra ...func(chi.Router)) *serv
 	cfg := config.Config{PublicOrigin: s.origin, CSRFSecret: []byte("segredo-csrf-de-teste-com-32-bytes!!"),
 		SessionIdle: 30 * time.Minute, SessionAbsolute: 12 * time.Hour, LogLevel: "debug"}
 	log := slog.New(slog.NewJSONHandler(s.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	s.srv.Config.Handler = app.NewRouter(app.Deps{Config: cfg, Pool: env.AppPool, Hasher: hasher, Log: log, Limits: limits}, extra...)
+	if limits.SSEHeartbeat == 0 || limits.SSEHeartbeat > time.Second {
+		limits.SSEHeartbeat = 200 * time.Millisecond
+	}
+	hub := events.NewHub(log)
+	hubCtx, stopHub := context.WithCancel(context.Background())
+	go hub.Run(hubCtx, env.AppURL)
+	stopping := make(chan struct{})
+	s.stopping = stopping
+	s.srv.Config.RegisterOnShutdown(func() { close(stopping) })
+	t.Cleanup(stopHub)
+	s.srv.Config.Handler = app.NewRouter(app.Deps{Config: cfg, Pool: env.AppPool, Hasher: hasher, Log: log, Limits: limits,
+		Hub: hub, Stopping: stopping}, extra...)
 	s.loadSpec()
 	return s
 }
@@ -118,6 +131,13 @@ func (ct *contractTransport) RoundTrip(req *http.Request) (*http.Response, error
 	res, err := ct.next.RoundTrip(req)
 	if err != nil || strings.HasPrefix(req.URL.Path, "/api/v1/test/") {
 		return res, err
+	}
+	// Stream SSE: não dá para ler o corpo até o fim; confere só status e tipo, o resto fica com o leitor SSE.
+	if strings.HasPrefix(res.Header.Get("Content-Type"), "text/event-stream") {
+		if res.StatusCode != http.StatusOK {
+			ct.s.t.Errorf("stream SSE com status %d", res.StatusCode)
+		}
+		return res, nil
 	}
 	body, _ := io.ReadAll(res.Body)
 	res.Body.Close()

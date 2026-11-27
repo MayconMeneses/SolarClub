@@ -72,6 +72,7 @@ type OutboxEvent struct {
 	PublishedAt   *time.Time
 	Attempts      int32
 	LastError     *string
+	Seq           *int64
 }
 
 type Permission struct {

@@ -14,3 +14,14 @@ LIMIT @max_rows;
 INSERT INTO outbox_events (id, tenant_id, event_type, aggregate_type, aggregate_id, payload)
 VALUES (@id, app_current_tenant(), @event_type, @aggregate_type, @aggregate_id, @payload)
 RETURNING id, created_at;
+
+-- Cursor inicial do SSE: começa do evento mais recente da empresa, sem reenviar histórico.
+-- name: CurrentOutboxSeq :one
+SELECT COALESCE(max(seq), 0)::bigint AS seq FROM outbox_events WHERE tenant_id = app_current_tenant();
+
+-- name: ListOutboxAfter :many
+SELECT seq, event_type, aggregate_id, created_at
+FROM outbox_events
+WHERE tenant_id = app_current_tenant() AND seq > @after_seq::bigint
+ORDER BY seq
+LIMIT @max_rows;

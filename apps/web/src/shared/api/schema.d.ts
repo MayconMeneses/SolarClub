@@ -147,6 +147,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Avisos em tempo real da empresa ativa (Server-Sent Events)
+         * @description Cada evento traz só `seq`, `type`, `aggregate_id` e `occurred_at`: é um aviso para recarregar dados pela API,
+         *     nunca a fonte da verdade. Só são enviados tipos que a pessoa pode ver (ex.: `tenant.member.revoked` exige
+         *     `tenant.member.read`). O stream termina quando a sessão é revogada ou expira, quando a empresa deixa de estar
+         *     ativa na sessão ou quando o servidor encerra. Heartbeat por comentário (`: ping`).
+         *     Sem `Last-Event-ID`, começa do evento mais recente (não reenvia histórico).
+         */
+        get: operations["streamEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/members": {
         parameters: {
             query?: never;
@@ -486,6 +510,32 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    streamEvents: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Last-Event-ID"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stream aberto. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

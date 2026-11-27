@@ -148,6 +148,15 @@ func (h *Handlers) revokeMember(w http.ResponseWriter, r *http.Request) {
 		if _, err := q.RevokeRoleAssignments(ctx, target); err != nil {
 			return err
 		}
+		// Aviso em tempo real na mesma transação: só existe se a revogação confirmar (outbox, Especificação §9.2).
+		eventID, err := uuid.NewV7()
+		if err != nil {
+			return err
+		}
+		if _, err := q.InsertOutboxEvent(ctx, dbgen.InsertOutboxEventParams{ID: eventID, EventType: "tenant.member.revoked",
+			AggregateType: "tenant_membership", AggregateID: target, Payload: []byte(`{}`)}); err != nil {
+			return err
+		}
 		ev.ActorUserID, ev.Outcome, ev.RequestID = p.UserID, "success", httpserver.RequestID(ctx)
 		return audit.Record(ctx, q, ev)
 	})

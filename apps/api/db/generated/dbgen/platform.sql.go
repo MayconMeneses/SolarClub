@@ -12,6 +12,18 @@ import (
 	"github.com/google/uuid"
 )
 
+const currentOutboxSeq = `-- name: CurrentOutboxSeq :one
+SELECT COALESCE(max(seq), 0)::bigint AS seq FROM outbox_events WHERE tenant_id = app_current_tenant()
+`
+
+// Cursor inicial do SSE: começa do evento mais recente da empresa, sem reenviar histórico.
+func (q *Queries) CurrentOutboxSeq(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, currentOutboxSeq)
+	var seq int64
+	err := row.Scan(&seq)
+	return seq, err
+}
+
 const insertAuditEvent = `-- name: InsertAuditEvent :one
 INSERT INTO audit_events (id, tenant_id, actor_type, actor_user_id, action, resource_type, resource_id, outcome, reason, request_id, metadata)
 VALUES ($1, app_current_tenant(), $2, $3, $4, $5, $6, $7, $8, $9, $10)
@@ -123,6 +135,51 @@ func (q *Queries) ListAuditEvents(ctx context.Context, maxRows int32) ([]ListAud
 			&i.ResourceType,
 			&i.ResourceID,
 			&i.Outcome,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOutboxAfter = `-- name: ListOutboxAfter :many
+SELECT seq, event_type, aggregate_id, created_at
+FROM outbox_events
+WHERE tenant_id = app_current_tenant() AND seq > $1::bigint
+ORDER BY seq
+LIMIT $2
+`
+
+type ListOutboxAfterParams struct {
+	AfterSeq int64
+	MaxRows  int32
+}
+
+type ListOutboxAfterRow struct {
+	Seq         *int64
+	EventType   string
+	AggregateID uuid.UUID
+	CreatedAt   time.Time
+}
+
+func (q *Queries) ListOutboxAfter(ctx context.Context, arg ListOutboxAfterParams) ([]ListOutboxAfterRow, error) {
+	rows, err := q.db.Query(ctx, listOutboxAfter, arg.AfterSeq, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOutboxAfterRow{}
+	for rows.Next() {
+		var i ListOutboxAfterRow
+		if err := rows.Scan(
+			&i.Seq,
+			&i.EventType,
+			&i.AggregateID,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}

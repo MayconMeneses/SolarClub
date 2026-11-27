@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.2.0
+  version: 0.3.0
   summary: Contrato inicial (Fase 2) — identidade, sessão, tenant e membros.
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -23,6 +23,7 @@ tags:
   - name: auth
   - name: tenants
   - name: members
+  - name: events
 
 paths:
   /health/live:
@@ -174,6 +175,33 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/events:
+    get:
+      tags: [events]
+      operationId: streamEvents
+      summary: Avisos em tempo real da empresa ativa (Server-Sent Events)
+      description: |
+        Cada evento traz só `seq`, `type`, `aggregate_id` e `occurred_at`: é um aviso para recarregar dados pela API,
+        nunca a fonte da verdade. Só são enviados tipos que a pessoa pode ver (ex.: `tenant.member.revoked` exige
+        `tenant.member.read`). O stream termina quando a sessão é revogada ou expira, quando a empresa deixa de estar
+        ativa na sessão ou quando o servidor encerra. Heartbeat por comentário (`: ping`).
+        Sem `Last-Event-ID`, começa do evento mais recente (não reenvia histórico).
+      parameters:
+        - name: Last-Event-ID
+          in: header
+          required: false
+          schema: { type: string, pattern: "^[0-9]{1,19}$" }
+      responses:
+        "200":
+          description: Stream aberto.
+          content:
+            text/event-stream:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
   /api/v1/members:

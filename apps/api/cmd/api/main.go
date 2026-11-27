@@ -16,6 +16,7 @@ import (
 	"integradoras/api/internal/app"
 	"integradoras/api/internal/platform/authn"
 	"integradoras/api/internal/platform/config"
+	"integradoras/api/internal/platform/events"
 	"integradoras/api/internal/platform/httpserver"
 )
 
@@ -52,13 +53,19 @@ func run() error {
 	}
 	limits := app.DefaultLimits()
 	limits.LoginPerIP, limits.LoginPerEmail = cfg.LoginPerIP, cfg.LoginPerEmail
-	handler := app.NewRouter(app.Deps{Config: cfg, Pool: pool, Hasher: hasher, Log: log, Limits: limits})
+	hub := events.NewHub(log)
+	go hub.Run(ctx, cfg.DatabaseURL)
+	stopping := make(chan struct{})
+	handler := app.NewRouter(app.Deps{Config: cfg, Pool: pool, Hasher: hasher, Log: log, Limits: limits, Hub: hub, Stopping: stopping})
 	ln, err := net.Listen("tcp", cfg.HTTPAddr)
 	if err != nil {
 		return err
 	}
 	log.Info("api iniciada", "config", cfg.String())
-	err = httpserver.Run(ctx, httpserver.NewServer(cfg.HTTPAddr, handler, log), ln, cfg.TLSCertFile, cfg.TLSKeyFile, cfg.ShutdownTimeout)
+	srv := httpserver.NewServer(cfg.HTTPAddr, handler, log)
+	// Streams SSE nunca ficam ociosos: sem isto o Shutdown esperaria até o prazo.
+	srv.RegisterOnShutdown(func() { close(stopping) })
+	err = httpserver.Run(ctx, srv, ln, cfg.TLSCertFile, cfg.TLSKeyFile, cfg.ShutdownTimeout)
 	log.Info("api encerrada")
 	return err
 }

@@ -14,6 +14,7 @@ import (
 	"integradoras/api/internal/modules/identity"
 	"integradoras/api/internal/platform/authn"
 	"integradoras/api/internal/platform/config"
+	"integradoras/api/internal/platform/events"
 	"integradoras/api/internal/platform/httpserver"
 )
 
@@ -25,11 +26,12 @@ type Limits struct {
 	LoginPerEmailWin time.Duration
 	RequestBodyMax   int64
 	RequestDeadline  time.Duration
+	SSEHeartbeat     time.Duration
 }
 
 func DefaultLimits() Limits {
 	return Limits{LoginPerIP: 30, LoginPerIPWindow: 5 * time.Minute, LoginPerEmail: 10, LoginPerEmailWin: 15 * time.Minute,
-		RequestBodyMax: 16 << 10, RequestDeadline: 30 * time.Second}
+		RequestBodyMax: 16 << 10, RequestDeadline: 30 * time.Second, SSEHeartbeat: 25 * time.Second}
 }
 
 // Deps são as dependências do processo; nada global.
@@ -39,6 +41,9 @@ type Deps struct {
 	Hasher *authn.Hasher
 	Log    *slog.Logger
 	Limits Limits
+	// Hub de eventos (um por processo) e canal fechado no shutdown, para os streams SSE terminarem.
+	Hub      *events.Hub
+	Stopping <-chan struct{}
 }
 
 // NewRouter devolve o handler completo. extra permite aos testes montar rotas de diagnóstico.
@@ -73,13 +78,23 @@ func NewRouter(d Deps, extra ...func(chi.Router)) http.Handler {
 		httpserver.WriteJSON(w, http.StatusOK, apitypes.HealthStatus{Status: apitypes.Ok})
 	})
 
+	requireSession := authn.RequireSession(d.Pool, csrf, d.Config.SessionIdle, d.Log)
 	r.Route("/api/v1", func(r chi.Router) {
-		r.Use(httpserver.Deadline(d.Limits.RequestDeadline), httpserver.LimitBody(d.Limits.RequestBodyMax),
-			httpserver.SameOrigin(d.Config.PublicOrigin))
-		ids.Mount(r, authn.RequireSession(d.Pool, csrf, d.Config.SessionIdle, d.Log))
-		for _, f := range extra {
-			f(r)
-		}
+		r.Use(httpserver.SameOrigin(d.Config.PublicOrigin))
+		// Rotas comuns: prazo por requisição e limite de corpo.
+		r.Group(func(r chi.Router) {
+			r.Use(httpserver.Deadline(d.Limits.RequestDeadline), httpserver.LimitBody(d.Limits.RequestBodyMax))
+			ids.Mount(r, requireSession)
+			for _, f := range extra {
+				f(r)
+			}
+		})
+		// Stream SSE: conexão longa, sem o prazo das rotas comuns; termina com a sessão, o cliente ou o shutdown.
+		r.Group(func(r chi.Router) {
+			r.Use(requireSession)
+			r.Get("/events", (&events.Stream{Pool: d.Pool, Hub: d.Hub, Heartbeat: d.Limits.SSEHeartbeat,
+				Stopping: d.Stopping, Log: d.Log}).ServeHTTP)
+		})
 	})
 	return r
 }
