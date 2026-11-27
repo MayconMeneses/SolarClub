@@ -98,28 +98,28 @@ func (e MemberStatus) Valid() bool {
 
 // Defines values for OpportunityStage.
 const (
-	Lead        OpportunityStage = "lead"
-	Lost        OpportunityStage = "lost"
-	Negotiation OpportunityStage = "negotiation"
-	Proposal    OpportunityStage = "proposal"
-	Qualified   OpportunityStage = "qualified"
-	Won         OpportunityStage = "won"
+	OpportunityStageLead        OpportunityStage = "lead"
+	OpportunityStageLost        OpportunityStage = "lost"
+	OpportunityStageNegotiation OpportunityStage = "negotiation"
+	OpportunityStageProposal    OpportunityStage = "proposal"
+	OpportunityStageQualified   OpportunityStage = "qualified"
+	OpportunityStageWon         OpportunityStage = "won"
 )
 
 // Valid indicates whether the value is a known member of the OpportunityStage enum.
 func (e OpportunityStage) Valid() bool {
 	switch e {
-	case Lead:
+	case OpportunityStageLead:
 		return true
-	case Lost:
+	case OpportunityStageLost:
 		return true
-	case Negotiation:
+	case OpportunityStageNegotiation:
 		return true
-	case Proposal:
+	case OpportunityStageProposal:
 		return true
-	case Qualified:
+	case OpportunityStageQualified:
 		return true
-	case Won:
+	case OpportunityStageWon:
 		return true
 	default:
 		return false
@@ -147,6 +147,42 @@ func (e PermissionGrantScope) Valid() bool {
 	case PermissionGrantScopeTeam:
 		return true
 	case PermissionGrantScopeTenant:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectStatus.
+const (
+	ProjectStatusActive ProjectStatus = "active"
+)
+
+// Valid indicates whether the value is a known member of the ProjectStatus enum.
+func (e ProjectStatus) Valid() bool {
+	switch e {
+	case ProjectStatusActive:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProposalVersionStatus.
+const (
+	Accepted ProposalVersionStatus = "accepted"
+	Draft    ProposalVersionStatus = "draft"
+	Sent     ProposalVersionStatus = "sent"
+)
+
+// Valid indicates whether the value is a known member of the ProposalVersionStatus enum.
+func (e ProposalVersionStatus) Valid() bool {
+	switch e {
+	case Accepted:
+		return true
+	case Draft:
+		return true
+	case Sent:
 		return true
 	default:
 		return false
@@ -360,6 +396,134 @@ type Problem struct {
 	Type      string  `json:"type"`
 }
 
+// Project defines model for Project.
+type Project struct {
+	Code                  string             `json:"code"`
+	CreatedAt             time.Time          `json:"created_at"`
+	CustomerId            openapi_types.UUID `json:"customer_id"`
+	CustomerName          string             `json:"customer_name"`
+	Id                    openapi_types.UUID `json:"id"`
+	Items                 []ProjectItem      `json:"items"`
+	Name                  string             `json:"name"`
+	OpportunityId         openapi_types.UUID `json:"opportunity_id"`
+	ProposalCode          string             `json:"proposal_code"`
+	ProposalId            openapi_types.UUID `json:"proposal_id"`
+	ProposalVersionNumber int                `json:"proposal_version_number"`
+	Status                ProjectStatus      `json:"status"`
+	TotalCents            int64              `json:"total_cents"`
+}
+
+// ProjectStatus defines model for Project.Status.
+type ProjectStatus string
+
+// ProjectItem defines model for ProjectItem.
+type ProjectItem struct {
+	Description    string `json:"description"`
+	Position       int    `json:"position"`
+	Quantity       string `json:"quantity"`
+	TotalCents     int64  `json:"total_cents"`
+	Unit           string `json:"unit"`
+	UnitPriceCents int64  `json:"unit_price_cents"`
+}
+
+// ProjectPage defines model for ProjectPage.
+type ProjectPage struct {
+	Items      []Project           `json:"items"`
+	NextCursor *openapi_types.UUID `json:"next_cursor"`
+}
+
+// Proposal defines model for Proposal.
+type Proposal struct {
+	Code             string                   `json:"code"`
+	CreatedAt        time.Time                `json:"created_at"`
+	CustomerId       openapi_types.UUID       `json:"customer_id"`
+	CustomerName     string                   `json:"customer_name"`
+	Id               openapi_types.UUID       `json:"id"`
+	OpportunityId    openapi_types.UUID       `json:"opportunity_id"`
+	OpportunityTitle string                   `json:"opportunity_title"`
+	Title            string                   `json:"title"`
+	Versions         []ProposalVersionSummary `json:"versions"`
+}
+
+// ProposalCreate defines model for ProposalCreate.
+type ProposalCreate struct {
+	Title string `json:"title"`
+}
+
+// ProposalDraftUpdate defines model for ProposalDraftUpdate.
+type ProposalDraftUpdate struct {
+	Lines      []ProposalLineInput `json:"lines"`
+	Notes      *string             `json:"notes"`
+	Revision   int                 `json:"revision"`
+	ValidUntil *openapi_types.Date `json:"valid_until"`
+}
+
+// ProposalLine defines model for ProposalLine.
+type ProposalLine struct {
+	Description string `json:"description"`
+	Position    int    `json:"position"`
+
+	// Quantity Decimal com até 3 casas, ponto como separador.
+	Quantity       string `json:"quantity"`
+	TotalCents     int64  `json:"total_cents"`
+	Unit           string `json:"unit"`
+	UnitPriceCents int64  `json:"unit_price_cents"`
+}
+
+// ProposalLineInput defines model for ProposalLineInput.
+type ProposalLineInput struct {
+	Description    string `json:"description"`
+	Quantity       string `json:"quantity"`
+	Unit           string `json:"unit"`
+	UnitPriceCents int64  `json:"unit_price_cents"`
+}
+
+// ProposalList defines model for ProposalList.
+type ProposalList struct {
+	Items []ProposalSummary `json:"items"`
+}
+
+// ProposalSummary defines model for ProposalSummary.
+type ProposalSummary struct {
+	Code                string                `json:"code"`
+	CreatedAt           time.Time             `json:"created_at"`
+	Id                  openapi_types.UUID    `json:"id"`
+	LatestStatus        ProposalVersionStatus `json:"latest_status"`
+	LatestTotalCents    int64                 `json:"latest_total_cents"`
+	LatestVersionNumber int                   `json:"latest_version_number"`
+	Title               string                `json:"title"`
+}
+
+// ProposalVersion defines model for ProposalVersion.
+type ProposalVersion struct {
+	AcceptedAt    *time.Time            `json:"accepted_at"`
+	CreatedAt     time.Time             `json:"created_at"`
+	Lines         []ProposalLine        `json:"lines"`
+	Notes         *string               `json:"notes"`
+	Number        int                   `json:"number"`
+	ProposalId    openapi_types.UUID    `json:"proposal_id"`
+	Revision      int                   `json:"revision"`
+	SentAt        *time.Time            `json:"sent_at"`
+	Status        ProposalVersionStatus `json:"status"`
+	SubtotalCents int64                 `json:"subtotal_cents"`
+	TotalCents    int64                 `json:"total_cents"`
+	ValidUntil    *openapi_types.Date   `json:"valid_until"`
+}
+
+// ProposalVersionStatus defines model for ProposalVersionStatus.
+type ProposalVersionStatus string
+
+// ProposalVersionSummary defines model for ProposalVersionSummary.
+type ProposalVersionSummary struct {
+	AcceptedAt *time.Time            `json:"accepted_at"`
+	CreatedAt  time.Time             `json:"created_at"`
+	Number     int                   `json:"number"`
+	SentAt     *time.Time            `json:"sent_at"`
+	Status     ProposalVersionStatus `json:"status"`
+	TotalCents int64                 `json:"total_cents"`
+	ValidUntil *openapi_types.Date   `json:"valid_until"`
+}
+
 // SessionInfo defines model for SessionInfo.
 type SessionInfo struct {
 	AbsoluteExpiresAt time.Time      `json:"absolute_expires_at"`
@@ -410,6 +574,12 @@ type Limit = int
 
 // OpportunityId defines model for OpportunityId.
 type OpportunityId = openapi_types.UUID
+
+// ProposalId defines model for ProposalId.
+type ProposalId = openapi_types.UUID
+
+// VersionNumber defines model for VersionNumber.
+type VersionNumber = int
 
 // LogoutParams defines parameters for Logout.
 type LogoutParams struct {
@@ -484,6 +654,42 @@ type CreateActivityParams struct {
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
 
+// CreateProposalParams defines parameters for CreateProposal.
+type CreateProposalParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// ListProjectsParams defines parameters for ListProjects.
+type ListProjectsParams struct {
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// CreateProposalVersionParams defines parameters for CreateProposalVersion.
+type CreateProposalVersionParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// SaveProposalDraftParams defines parameters for SaveProposalDraft.
+type SaveProposalDraftParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// AcceptProposalVersionParams defines parameters for AcceptProposalVersion.
+type AcceptProposalVersionParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// SendProposalVersionParams defines parameters for SendProposalVersion.
+type SendProposalVersionParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
 // SelectTenantParams defines parameters for SelectTenant.
 type SelectTenantParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
@@ -510,3 +716,9 @@ type UpdateOpportunityJSONRequestBody = OpportunityUpdate
 
 // CreateActivityJSONRequestBody defines body for CreateActivity for application/json ContentType.
 type CreateActivityJSONRequestBody = ActivityCreate
+
+// CreateProposalJSONRequestBody defines body for CreateProposal for application/json ContentType.
+type CreateProposalJSONRequestBody = ProposalCreate
+
+// SaveProposalDraftJSONRequestBody defines body for SaveProposalDraft for application/json ContentType.
+type SaveProposalDraftJSONRequestBody = ProposalDraftUpdate

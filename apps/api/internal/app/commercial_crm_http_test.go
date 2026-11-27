@@ -47,7 +47,7 @@ func TestCRMSellerOwnershipAndScope(t *testing.T) {
 	expectStatus(t, "criar oportunidade", res, body, http.StatusCreated)
 	var opp apitypes.Opportunity
 	mustJSON(t, body, &opp)
-	if opp.Stage != apitypes.Lead || opp.OwnerMembershipId != f.SellerMember || opp.CustomerName != "Cliente Sintético" {
+	if opp.Stage != "lead" || opp.OwnerMembershipId != f.SellerMember || opp.CustomerName != "Cliente Sintético" {
 		t.Fatalf("oportunidade criada: %+v", opp)
 	}
 	opath := "/api/v1/opportunities/" + opp.Id.String()
@@ -122,7 +122,7 @@ func TestOpportunityStagesAndVersion(t *testing.T) {
 	res, body := update(1, "qualified", nil)
 	expectStatus(t, "qualificar", res, body, http.StatusOK)
 	mustJSON(t, body, &opp)
-	if opp.Version != 2 || opp.Stage != apitypes.Qualified || opp.NextAction == nil || *opp.NextAction != "Visitar" {
+	if opp.Version != 2 || opp.Stage != "qualified" || opp.NextAction == nil || *opp.NextAction != "Visitar" {
 		t.Fatalf("depois de qualificar: %+v", opp)
 	}
 	res, body = update(1, "proposal", nil)

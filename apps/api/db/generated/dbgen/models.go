@@ -119,6 +119,72 @@ type PermissionGrant struct {
 	CreatedAt      time.Time
 }
 
+type Project struct {
+	ID                    uuid.UUID
+	TenantID              uuid.UUID
+	Code                  string
+	Name                  string
+	Status                string
+	CustomerID            uuid.UUID
+	OpportunityID         uuid.UUID
+	ProposalID            uuid.UUID
+	ProposalVersionID     uuid.UUID
+	TotalCents            int64
+	CreatedByMembershipID uuid.UUID
+	CreatedAt             time.Time
+}
+
+type ProjectItem struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	ProjectID      uuid.UUID
+	Position       int32
+	Description    string
+	Quantity       pgtype.Numeric
+	Unit           string
+	UnitPriceCents int64
+	TotalCents     int64
+}
+
+type Proposal struct {
+	ID                    uuid.UUID
+	TenantID              uuid.UUID
+	OpportunityID         uuid.UUID
+	Code                  string
+	Title                 string
+	CreatedByMembershipID uuid.UUID
+	CreatedAt             time.Time
+}
+
+type ProposalLine struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	VersionID      uuid.UUID
+	Position       int32
+	Description    string
+	Quantity       pgtype.Numeric
+	Unit           string
+	UnitPriceCents int64
+	TotalCents     int64
+}
+
+type ProposalVersion struct {
+	ID                    uuid.UUID
+	TenantID              uuid.UUID
+	ProposalID            uuid.UUID
+	Number                int32
+	Status                string
+	Revision              int32
+	ValidUntil            pgtype.Date
+	Notes                 *string
+	SubtotalCents         int64
+	TotalCents            int64
+	CreatedByMembershipID uuid.UUID
+	CreatedAt             time.Time
+	SentAt                *time.Time
+	AcceptedAt            *time.Time
+}
+
 type Role struct {
 	ID          uuid.UUID
 	TenantID    *uuid.UUID
@@ -162,6 +228,12 @@ type Tenant struct {
 	Timezone  string
 	CreatedAt time.Time
 	UpdatedAt time.Time
+}
+
+type TenantCounter struct {
+	TenantID  uuid.UUID
+	Name      string
+	LastValue int64
 }
 
 type TenantMembership struct {

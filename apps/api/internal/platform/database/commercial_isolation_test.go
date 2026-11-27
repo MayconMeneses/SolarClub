@@ -98,3 +98,83 @@ func TestCommercialOpportunityIsolation(t *testing.T) {
 		requireSQLState(t, err, "23514")
 	})
 }
+
+// Versão enviada e seus itens são imutáveis no banco (H11), e o total da linha é conferido (H9).
+func TestProposalVersionImmutableInDatabase(t *testing.T) {
+	a := newTenant(t, "Proposta Imutável")
+	b := newTenant(t, "Proposta Alheia")
+	opp, prop, ver := newID(t), newID(t), newID(t)
+	if err := inTenant(t, a, func(ctx context.Context, q *dbgen.Queries, tx pgx.Tx) error {
+		if _, err := q.CrmCreateOpportunity(ctx, dbgen.CrmCreateOpportunityParams{ID: opp, CustomerID: a.CustomerID,
+			OwnerMembershipID: a.MembershipID, Title: "Opp"}); err != nil {
+			return err
+		}
+		if err := q.PropCreate(ctx, dbgen.PropCreateParams{ID: prop, OpportunityID: opp, Code: "P-000001", Title: "P",
+			CreatedByMembershipID: a.MembershipID}); err != nil {
+			return err
+		}
+		if err := q.PropCreateVersion(ctx, dbgen.PropCreateVersionParams{ID: ver, ProposalID: prop, Number: 1,
+			CreatedByMembershipID: a.MembershipID}); err != nil {
+			return err
+		}
+		if err := q.PropInsertLine(ctx, dbgen.PropInsertLineParams{ID: newID(t), VersionID: ver, Position: 1,
+			Description: "Item", Quantity: "2.5", Unit: "un", UnitPriceCents: 199, TotalCents: 498}); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE proposal_versions SET subtotal_cents = 498, total_cents = 498,
+			valid_until = current_date + 10, status = 'sent', sent_at = now() WHERE id = $1`, ver)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	for name, sql := range map[string]string{
+		"alterar observação": "UPDATE proposal_versions SET notes = 'x' WHERE id = $1",
+		"voltar a rascunho":  "UPDATE proposal_versions SET status = 'draft', sent_at = NULL WHERE id = $1",
+		"apagar versão":      "DELETE FROM proposal_versions WHERE id = $1",
+		"alterar item":       "UPDATE proposal_lines SET unit_price_cents = 1, total_cents = 3 WHERE version_id = $1",
+		"apagar item":        "DELETE FROM proposal_lines WHERE version_id = $1",
+		"incluir item":       "INSERT INTO proposal_lines (id, tenant_id, version_id, position, description, quantity, unit, unit_price_cents, total_cents) VALUES (gen_random_uuid(), app_current_tenant(), $1, 2, 'x', 1, 'un', 1, 1)",
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := inTenant(t, a, func(ctx context.Context, _ *dbgen.Queries, tx pgx.Tx) error {
+				_, err := tx.Exec(ctx, sql, ver)
+				return err
+			})
+			if name == "apagar versão" {
+				requireSQLState(t, err, "42501") // a aplicação nem tem DELETE em versões
+				return
+			}
+			requireSQLState(t, err, "23514")
+		})
+	}
+
+	t.Run("total da linha errado é recusado", func(t *testing.T) {
+		err := inTenant(t, a, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
+			v2 := newID(t)
+			if err := q.PropCreateVersion(ctx, dbgen.PropCreateVersionParams{ID: v2, ProposalID: prop, Number: 2,
+				CreatedByMembershipID: a.MembershipID}); err != nil {
+				return err
+			}
+			return q.PropInsertLine(ctx, dbgen.PropInsertLineParams{ID: newID(t), VersionID: v2, Position: 1,
+				Description: "x", Quantity: "2.5", Unit: "un", UnitPriceCents: 199, TotalCents: 497})
+		})
+		requireSQLState(t, err, "23514")
+	})
+
+	t.Run("B não vê proposta de A", func(t *testing.T) {
+		err := inTenant(t, b, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
+			if _, err := q.PropGet(ctx, dbgen.PropGetParams{ID: prop}); !errors.Is(err, pgx.ErrNoRows) {
+				t.Errorf("B leu proposta de A: %v", err)
+			}
+			rows, err := q.PropListLines(ctx, ver)
+			if len(rows) != 0 {
+				t.Errorf("B leu itens de A: %d", len(rows))
+			}
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	})
+}

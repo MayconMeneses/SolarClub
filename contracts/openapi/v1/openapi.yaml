@@ -551,6 +551,255 @@ paths:
         "422": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /api/v1/opportunities/{opportunityId}/proposals:
+    parameters:
+      - $ref: "#/components/parameters/OpportunityId"
+    get:
+      tags: [proposals]
+      operationId: listProposals
+      summary: Propostas da oportunidade
+      description: Exige `proposal.record.read` e alcance sobre a oportunidade (H6).
+      responses:
+        "200":
+          description: Propostas com a última versão de cada uma.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProposalList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [proposals]
+      operationId: createProposal
+      summary: Criar proposta (já com a versão 1 em rascunho)
+      description: |
+        Exige `proposal.record.write` e alcance sobre a oportunidade, que precisa estar aberta (409
+        `opportunity_closed`). Código sequencial por empresa `P-000001` (H8).
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProposalCreate" }
+      responses:
+        "201":
+          description: Proposta criada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Proposal" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/proposals/{proposalId}:
+    parameters:
+      - $ref: "#/components/parameters/ProposalId"
+    get:
+      tags: [proposals]
+      operationId: getProposal
+      summary: Proposta e suas versões
+      description: Exige `proposal.record.read`. Fora do alcance → 404.
+      responses:
+        "200":
+          description: Proposta.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Proposal" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/proposals/{proposalId}/versions:
+    parameters:
+      - $ref: "#/components/parameters/ProposalId"
+    post:
+      tags: [proposals]
+      operationId: createProposalVersion
+      summary: Nova versão em rascunho, copiada da última
+      description: |
+        Exige `proposal.record.write`. Já existir rascunho → 409 `draft_exists`; proposta aceita → 409
+        `proposal_accepted` (H11).
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "201":
+          description: Versão criada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProposalVersion" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/proposals/{proposalId}/versions/{number}:
+    parameters:
+      - $ref: "#/components/parameters/ProposalId"
+      - $ref: "#/components/parameters/VersionNumber"
+    get:
+      tags: [proposals]
+      operationId: getProposalVersion
+      summary: Versão com os itens
+      description: Exige `proposal.record.read`.
+      responses:
+        "200":
+          description: Versão.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProposalVersion" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [proposals]
+      operationId: saveProposalDraft
+      summary: Salvar o rascunho (substitui validade, observações e todos os itens)
+      description: |
+        Exige `proposal.record.write`. Só versão `draft` (409 `version_locked`). Leva a `revision` lida (409
+        `version_conflict`). Totais calculados pelo servidor (H9).
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProposalDraftUpdate" }
+      responses:
+        "200":
+          description: Rascunho salvo.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProposalVersion" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/proposals/{proposalId}/versions/{number}/send:
+    parameters:
+      - $ref: "#/components/parameters/ProposalId"
+      - $ref: "#/components/parameters/VersionNumber"
+    post:
+      tags: [proposals]
+      operationId: sendProposalVersion
+      summary: Enviar (congelar) a versão
+      description: |
+        Exige `proposal.record.write`. Precisa de pelo menos um item e validade a partir de hoje (422). Depois de
+        enviada, a versão e os itens não mudam mais (H11, garantido também pelo banco).
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: Versão enviada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProposalVersion" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/proposals/{proposalId}/versions/{number}/accept:
+    parameters:
+      - $ref: "#/components/parameters/ProposalId"
+      - $ref: "#/components/parameters/VersionNumber"
+    post:
+      tags: [proposals]
+      operationId: acceptProposalVersion
+      summary: Registrar o aceite e criar o projeto
+      description: |
+        Exige `proposal.acceptance.record`. Só versão `sent` dentro da validade (409 `version_not_sent`,
+        `proposal_expired`). Na mesma transação: versão `accepted`, oportunidade `won` e projeto com cópia dos itens
+        e do total (H12). Repetir o aceite da mesma versão devolve o mesmo projeto com 200.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: Aceite já registrado antes; devolve o projeto existente.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "201":
+          description: Aceite registrado e projeto criado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects:
+    get:
+      tags: [projects]
+      operationId: listProjects
+      summary: Projetos
+      description: |
+        Exige `project.record.read` com escopo de empresa ou `self` (projetos das oportunidades da pessoa). Escopo
+        de projeto (engenharia, campo) segue negado até existir vínculo com projeto (H6).
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Página de projetos (sem itens).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectPage" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [projects]
+      operationId: getProject
+      summary: Projeto com os itens copiados da proposta
+      description: Exige `project.record.read`. Fora do alcance → 404.
+      responses:
+        "200":
+          description: Projeto.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
 components:
   securitySchemes:
     sessionCookie:
@@ -577,6 +826,16 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    ProposalId:
+      name: proposalId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    VersionNumber:
+      name: number
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
     CsrfToken:
       name: X-CSRF-Token
       in: header
@@ -844,3 +1103,141 @@ components:
         kind: { $ref: "#/components/schemas/ActivityKind" }
         body: { type: string, minLength: 1, maxLength: 4000 }
         occurred_at: { type: string, format: date-time }
+    ProposalVersionStatus: { type: string, enum: [draft, sent, accepted] }
+    ProposalSummary:
+      type: object
+      required: [id, code, title, created_at, latest_version_number, latest_status, latest_total_cents]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        title: { type: string }
+        created_at: { type: string, format: date-time }
+        latest_version_number: { type: integer }
+        latest_status: { $ref: "#/components/schemas/ProposalVersionStatus" }
+        latest_total_cents: { type: integer, format: int64 }
+    ProposalList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ProposalSummary" } }
+    ProposalCreate:
+      type: object
+      required: [title]
+      additionalProperties: false
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+    ProposalVersionSummary:
+      type: object
+      required: [number, status, total_cents, valid_until, created_at, sent_at, accepted_at]
+      additionalProperties: false
+      properties:
+        number: { type: integer }
+        status: { $ref: "#/components/schemas/ProposalVersionStatus" }
+        total_cents: { type: integer, format: int64 }
+        valid_until: { type: [string, "null"], format: date }
+        created_at: { type: string, format: date-time }
+        sent_at: { type: [string, "null"], format: date-time }
+        accepted_at: { type: [string, "null"], format: date-time }
+    Proposal:
+      type: object
+      required: [id, code, title, opportunity_id, opportunity_title, customer_id, customer_name, created_at, versions]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        title: { type: string }
+        opportunity_id: { type: string, format: uuid }
+        opportunity_title: { type: string }
+        customer_id: { type: string, format: uuid }
+        customer_name: { type: string }
+        created_at: { type: string, format: date-time }
+        versions: { type: array, items: { $ref: "#/components/schemas/ProposalVersionSummary" } }
+    ProposalLine:
+      type: object
+      required: [position, description, quantity, unit, unit_price_cents, total_cents]
+      additionalProperties: false
+      properties:
+        position: { type: integer }
+        description: { type: string }
+        quantity: { type: string, description: "Decimal com até 3 casas, ponto como separador." }
+        unit: { type: string }
+        unit_price_cents: { type: integer, format: int64 }
+        total_cents: { type: integer, format: int64 }
+    ProposalLineInput:
+      type: object
+      required: [description, quantity, unit, unit_price_cents]
+      additionalProperties: false
+      properties:
+        description: { type: string, minLength: 1, maxLength: 300 }
+        quantity: { type: string, pattern: '^[0-9]{1,11}(\.[0-9]{1,3})?$' }
+        unit: { type: string, minLength: 1, maxLength: 20 }
+        unit_price_cents: { type: integer, format: int64, minimum: 0, maximum: 100000000000 }
+    ProposalVersion:
+      type: object
+      required: [proposal_id, number, status, revision, valid_until, notes, subtotal_cents, total_cents, lines,
+        created_at, sent_at, accepted_at]
+      additionalProperties: false
+      properties:
+        proposal_id: { type: string, format: uuid }
+        number: { type: integer }
+        status: { $ref: "#/components/schemas/ProposalVersionStatus" }
+        revision: { type: integer }
+        valid_until: { type: [string, "null"], format: date }
+        notes: { type: [string, "null"] }
+        subtotal_cents: { type: integer, format: int64 }
+        total_cents: { type: integer, format: int64 }
+        lines: { type: array, items: { $ref: "#/components/schemas/ProposalLine" } }
+        created_at: { type: string, format: date-time }
+        sent_at: { type: [string, "null"], format: date-time }
+        accepted_at: { type: [string, "null"], format: date-time }
+    ProposalDraftUpdate:
+      type: object
+      required: [revision, valid_until, notes, lines]
+      additionalProperties: false
+      properties:
+        revision: { type: integer, minimum: 1 }
+        valid_until: { type: [string, "null"], format: date }
+        notes: { type: [string, "null"], maxLength: 4000 }
+        lines:
+          type: array
+          maxItems: 200
+          items: { $ref: "#/components/schemas/ProposalLineInput" }
+    ProjectItem:
+      type: object
+      required: [position, description, quantity, unit, unit_price_cents, total_cents]
+      additionalProperties: false
+      properties:
+        position: { type: integer }
+        description: { type: string }
+        quantity: { type: string }
+        unit: { type: string }
+        unit_price_cents: { type: integer, format: int64 }
+        total_cents: { type: integer, format: int64 }
+    Project:
+      type: object
+      required: [id, code, name, status, customer_id, customer_name, opportunity_id, proposal_id, proposal_code,
+        proposal_version_number, total_cents, items, created_at]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        status: { type: string, enum: [active] }
+        customer_id: { type: string, format: uuid }
+        customer_name: { type: string }
+        opportunity_id: { type: string, format: uuid }
+        proposal_id: { type: string, format: uuid }
+        proposal_code: { type: string }
+        proposal_version_number: { type: integer }
+        total_cents: { type: integer, format: int64 }
+        items: { type: array, items: { $ref: "#/components/schemas/ProjectItem" } }
+        created_at: { type: string, format: date-time }
+    ProjectPage:
+      type: object
+      required: [items, next_cursor]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Project" } }
+        next_cursor: { type: [string, "null"], format: uuid }
