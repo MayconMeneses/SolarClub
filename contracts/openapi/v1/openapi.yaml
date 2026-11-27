@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.4.1
+  version: 0.5.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -819,6 +819,99 @@ paths:
         "409": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /api/v1/opportunities/{opportunityId}/tasks:
+    parameters:
+      - $ref: "#/components/parameters/OpportunityId"
+    get:
+      tags: [opportunities]
+      operationId: listTasks
+      summary: Tarefas da oportunidade (abertas primeiro, até 200)
+      description: Exige `opportunity.record.read` e alcance sobre a oportunidade (ADR 0012 H16).
+      responses:
+        "200":
+          description: Tarefas.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaskList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [opportunities]
+      operationId: createTask
+      summary: Criar tarefa
+      description: |
+        Exige `opportunity.record.write`, alcance e oportunidade aberta (409 `opportunity_closed`). Sem
+        `assignee_membership_id`, a tarefa fica com o responsável da oportunidade; escolher outra pessoa exige
+        escopo de empresa (H16).
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TaskCreate" }
+      responses:
+        "201":
+          description: Tarefa criada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Task" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/opportunities/{opportunityId}/tasks/{taskId}/complete:
+    parameters:
+      - $ref: "#/components/parameters/OpportunityId"
+      - name: taskId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [opportunities]
+      operationId: completeTask
+      summary: Concluir tarefa (definitivo, H17)
+      description: Exige `opportunity.record.write` e alcance. Já concluída → 409 `task_done`.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: Tarefa concluída.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Task" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/commercial/exceptions:
+    get:
+      tags: [opportunities]
+      operationId: listCommercialExceptions
+      summary: Painel de pendências comerciais (calculado na hora, H18)
+      description: Exige `opportunity.record.read`. Vendedor vê só as próprias. Até 300 itens.
+      responses:
+        "200":
+          description: Pendências, das mais antigas para as mais novas.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommercialExceptionList" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
 components:
   securitySchemes:
     sessionCookie:
@@ -1273,3 +1366,51 @@ components:
       properties:
         membership_id: { type: string, format: uuid }
         display_name: { type: string }
+    Task:
+      type: object
+      required: [id, title, due_date, status, assignee_membership_id, assignee_name, completed_at, created_at]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        due_date: { type: [string, "null"], format: date }
+        status: { type: string, enum: [open, done] }
+        assignee_membership_id: { type: string, format: uuid }
+        assignee_name: { type: string }
+        completed_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+    TaskList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Task" } }
+    TaskCreate:
+      type: object
+      required: [title]
+      additionalProperties: false
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        due_date: { type: string, format: date }
+        assignee_membership_id: { type: string, format: uuid }
+    CommercialException:
+      type: object
+      required: [kind, opportunity_id, opportunity_title, customer_name, owner_name, due, ref_id, ref_label]
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum: [next_action_overdue, next_action_missing, task_overdue, proposal_expiring, proposal_expired]
+        opportunity_id: { type: string, format: uuid }
+        opportunity_title: { type: string }
+        customer_name: { type: string }
+        owner_name: { type: string }
+        due: { type: [string, "null"], format: date }
+        ref_id: { type: [string, "null"], format: uuid, description: "Tarefa ou proposta relacionada." }
+        ref_label: { type: [string, "null"] }
+    CommercialExceptionList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/CommercialException" } }

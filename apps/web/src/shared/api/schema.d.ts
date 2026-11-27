@@ -585,6 +585,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/opportunities/{opportunityId}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                opportunityId: components["parameters"]["OpportunityId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Tarefas da oportunidade (abertas primeiro, até 200)
+         * @description Exige `opportunity.record.read` e alcance sobre a oportunidade (ADR 0012 H16).
+         */
+        get: operations["listTasks"];
+        put?: never;
+        /**
+         * Criar tarefa
+         * @description Exige `opportunity.record.write`, alcance e oportunidade aberta (409 `opportunity_closed`). Sem
+         *     `assignee_membership_id`, a tarefa fica com o responsável da oportunidade; escolher outra pessoa exige
+         *     escopo de empresa (H16).
+         */
+        post: operations["createTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/opportunities/{opportunityId}/tasks/{taskId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                opportunityId: components["parameters"]["OpportunityId"];
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Concluir tarefa (definitivo, H17)
+         * @description Exige `opportunity.record.write` e alcance. Já concluída → 409 `task_done`.
+         */
+        post: operations["completeTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commercial/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Painel de pendências comerciais (calculado na hora, H18)
+         * @description Exige `opportunity.record.read`. Vendedor vê só as próprias. Até 300 itens.
+         */
+        get: operations["listCommercialExceptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -929,6 +1000,52 @@ export interface components {
             /** Format: uuid */
             membership_id: string;
             display_name: string;
+        };
+        Task: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** Format: date */
+            due_date: string | null;
+            /** @enum {string} */
+            status: "open" | "done";
+            /** Format: uuid */
+            assignee_membership_id: string;
+            assignee_name: string;
+            /** Format: date-time */
+            completed_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        TaskList: {
+            items: components["schemas"]["Task"][];
+        };
+        TaskCreate: {
+            title: string;
+            /** Format: date */
+            due_date?: string;
+            /** Format: uuid */
+            assignee_membership_id?: string;
+        };
+        CommercialException: {
+            /** @enum {string} */
+            kind: "next_action_overdue" | "next_action_missing" | "task_overdue" | "proposal_expiring" | "proposal_expired";
+            /** Format: uuid */
+            opportunity_id: string;
+            opportunity_title: string;
+            customer_name: string;
+            owner_name: string;
+            /** Format: date */
+            due: string | null;
+            /**
+             * Format: uuid
+             * @description Tarefa ou proposta relacionada.
+             */
+            ref_id: string | null;
+            ref_label: string | null;
+        };
+        CommercialExceptionList: {
+            items: components["schemas"]["CommercialException"][];
         };
     };
     responses: {
@@ -1961,6 +2078,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OwnerList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                opportunityId: components["parameters"]["OpportunityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tarefas. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                opportunityId: components["parameters"]["OpportunityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskCreate"];
+            };
+        };
+        responses: {
+            /** @description Tarefa criada. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    completeTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                opportunityId: components["parameters"]["OpportunityId"];
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tarefa concluída. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listCommercialExceptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pendências, das mais antigas para as mais novas. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommercialExceptionList"];
                 };
             };
             401: components["responses"]["Problem"];

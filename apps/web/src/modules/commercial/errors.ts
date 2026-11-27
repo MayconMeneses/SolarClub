@@ -9,6 +9,7 @@ const byCode: Record<string, string> = {
   proposal_accepted: 'Esta proposta já foi aceita.',
   version_not_sent: 'Só uma versão enviada pode ser aceita.',
   proposal_expired: 'A validade desta versão venceu. Crie e envie uma versão nova.',
+  task_done: 'Esta tarefa já foi concluída.',
 }
 
 const byField: Record<string, string> = {
@@ -19,6 +20,7 @@ const byField: Record<string, string> = {
   lines: 'Inclua pelo menos um item.',
   valid_until: 'Informe uma validade a partir de hoje.',
   email: 'Confira o e-mail.',
+  assignee_membership_id: 'Escolha um responsável válido para a tarefa.',
 }
 
 export function commercialError(err: unknown, fallback = 'Não foi possível salvar agora. Tente de novo.'): string {

@@ -12,6 +12,8 @@
   apaga os anteriores.
 - `/api/*` e `/health` **nunca** passam pelo worker (sem `respondWith`): dados, sessão e o stream SSE vão direto
   para a rede. Navegação vai sempre para a rede; sem rede, mostra `offline.html` estática, nunca uma tela guardada.
+- Navegação buscada com `cache: 'no-store'` (2026-11-27): sem isso, offline, o fetch do worker podia responder
+  com o `index.html` do cache HTTP e a página offline não aparecia (achado no E2E, analisado pelo trace).
 - Sem `skipWaiting`: versão nova espera as abas antigas fecharem (aba aberta não perde os chunks que usa).
 - Registro só em produção (`import.meta.env.PROD`), nunca no `vite dev` nem no Vitest.
 - Manifesto `standalone`, favicon 32, ícones 192/512, maskable 512 (logo na zona segura) e apple-touch 180,

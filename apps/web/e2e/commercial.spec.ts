@@ -20,15 +20,25 @@ async function login(page: Page, email: string) {
 }
 
 // axe nas telas novas, claro e escuro; WebKit só com E2E_AXE_ALL=1 (mesmo motivo do a11y.spec.ts).
+// Firefox: o navegador de teste cai ("Page crashed") quando o axe roda de novo depois de navegação dentro do app
+// (ver a11y.spec.ts). Lá a análise é feita numa aba nova do mesmo contexto, aberta no mesmo endereço e já
+// carregada; a aba do teste segue intacta. O que fica fora: estado ainda não salvo da tela (ex.: rascunho).
 async function axe(page: Page, where: string, projectName: string) {
   if (!process.env.E2E_AXE_ALL && projectName === 'webkit') return
+  const target = projectName === 'firefox' ? await page.context().newPage() : page
+  if (target !== page) {
+    await target.goto(page.url())
+    // Não usar 'networkidle': o stream de tempo real (SSE) fica sempre aberto. Espera o título da tela.
+    await target.getByRole('heading', { level: 1 }).first().waitFor()
+  }
   for (const scheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: scheme })
-    const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+    await target.emulateMedia({ colorScheme: scheme })
+    const result = await new AxeBuilder({ page: target }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
     const summary = result.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)
     expect(summary, `acessibilidade em ${where} (${scheme})`).toEqual([])
   }
-  await page.emulateMedia({ colorScheme: 'light' })
+  if (target !== page) await target.close()
+  else await page.emulateMedia({ colorScheme: 'light' })
 }
 
 // Sem rolagem horizontal da página; em falha, diz quais elementos passam da largura (fora de áreas com rolagem própria).
@@ -189,4 +199,37 @@ test('proprietária transfere o lead para o vendedor pelo seletor de responsáve
   await page.getByLabel('Responsável').selectOption({ label: 'Vitor Vendedor' })
   await page.getByRole('button', { name: 'Salvar alterações' }).click()
   await expect(page.getByText('Responsável: Vitor Vendedor')).toBeVisible()
+})
+
+test('tarefa atrasada aparece nas pendências do Início e sai ao ser concluída', async ({ page }, testInfo) => {
+  test.setTimeout(['webkit', 'firefox'].includes(testInfo.project.name) ? 120_000 : 60_000)
+  const tag = `${testInfo.project.name}-${Date.now().toString(36)}`
+  await login(page, seed.sellerA)
+  await page.getByRole('link', { name: 'Clientes' }).click()
+  await page.getByLabel('Nome do cliente').fill(`Cliente Tarefa ${tag}`)
+  await page.getByRole('button', { name: 'Cadastrar cliente' }).click()
+  await page.getByLabel('Título do lead').fill(`Lead Tarefa ${tag}`)
+  await page.getByLabel('Próxima ação (opcional)').fill('Ligar para confirmar visita')
+  await page.getByLabel('Data da próxima ação').fill(isoInDays(1))
+  await page.getByRole('button', { name: 'Cadastrar lead' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: `Lead Tarefa ${tag}` })).toBeVisible()
+
+  await page.getByLabel('Nova tarefa').fill(`Pedir conta de luz ${tag}`)
+  await page.getByLabel('Prazo (opcional)').fill(isoInDays(-2))
+  await page.getByRole('button', { name: 'Criar tarefa' }).click()
+  await expect(page.getByTestId('tasks-list')).toContainText(`Pedir conta de luz ${tag}`)
+  await axe(page, 'oportunidade com tarefa', testInfo.project.name)
+
+  await page.getByRole('link', { name: 'Início' }).click()
+  const panel = page.getByTestId('exceptions-list')
+  await expect(panel.getByRole('link', { name: new RegExp(`Tarefa atrasada.*Pedir conta de luz ${tag}`) })).toBeVisible()
+  await axe(page, 'início com pendências', testInfo.project.name)
+  await widths(page, 'início com pendências', testInfo.project.name)
+
+  await panel.getByRole('link', { name: new RegExp(`Pedir conta de luz ${tag}`) }).click()
+  await page.getByRole('button', { name: `Concluir tarefa: Pedir conta de luz ${tag}` }).click()
+  await expect(page.getByTestId('tasks-list')).toContainText('concluída')
+  await page.getByRole('link', { name: 'Início' }).click()
+  await expect(page.getByRole('heading', { name: 'Pendências comerciais' })).toBeVisible()
+  await expect(page.getByText(`Pedir conta de luz ${tag}`)).toHaveCount(0)
 })

@@ -89,6 +89,20 @@ type OpportunityActivity struct {
 	CreatedAt          time.Time
 }
 
+type OpportunityTask struct {
+	ID                      uuid.UUID
+	TenantID                uuid.UUID
+	OpportunityID           uuid.UUID
+	Title                   string
+	DueDate                 pgtype.Date
+	AssigneeMembershipID    uuid.UUID
+	Status                  string
+	CompletedAt             *time.Time
+	CompletedByMembershipID *uuid.UUID
+	CreatedByMembershipID   uuid.UUID
+	CreatedAt               time.Time
+}
+
 type OutboxEvent struct {
 	ID            uuid.UUID
 	TenantID      uuid.UUID

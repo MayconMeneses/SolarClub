@@ -178,3 +178,45 @@ func TestProposalVersionImmutableInDatabase(t *testing.T) {
 		}
 	})
 }
+
+// Tarefa concluída não reabre nem muda (ADR 0012 H17); B não vê tarefa de A.
+func TestOpportunityTaskImmutableWhenDone(t *testing.T) {
+	a := newTenant(t, "Tarefa A")
+	b := newTenant(t, "Tarefa B")
+	opp, task := newID(t), newID(t)
+	if err := inTenant(t, a, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
+		if _, err := q.CrmCreateOpportunity(ctx, dbgen.CrmCreateOpportunityParams{ID: opp, CustomerID: a.CustomerID,
+			OwnerMembershipID: a.MembershipID, Title: "Opp"}); err != nil {
+			return err
+		}
+		if err := q.TaskCreate(ctx, dbgen.TaskCreateParams{ID: task, OpportunityID: opp, Title: "T",
+			AssigneeMembershipID: a.MembershipID, CreatedByMembershipID: a.MembershipID}); err != nil {
+			return err
+		}
+		return q.TaskComplete(ctx, dbgen.TaskCompleteParams{CompletedBy: &a.MembershipID, ID: task})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, sql := range []string{"UPDATE opportunity_tasks SET status = 'open', completed_at = NULL, completed_by_membership_id = NULL WHERE id = $1",
+		"UPDATE opportunity_tasks SET title = 'x' WHERE id = $1"} {
+		err := inTenant(t, a, func(ctx context.Context, _ *dbgen.Queries, tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, sql, task)
+			return err
+		})
+		requireSQLState(t, err, "23514")
+	}
+	err := inTenant(t, a, func(ctx context.Context, _ *dbgen.Queries, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, "DELETE FROM opportunity_tasks WHERE id = $1", task)
+		return err
+	})
+	requireSQLState(t, err, "42501")
+	if err := inTenant(t, b, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
+		rows, err := q.TaskList(ctx, opp)
+		if len(rows) != 0 {
+			t.Errorf("B viu tarefa de A")
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+}

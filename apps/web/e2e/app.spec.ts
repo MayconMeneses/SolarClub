@@ -260,6 +260,13 @@ test('PWA: manifesto, worker só com arquivos públicos, API fora do worker e p�
   expect(apiFromWorker, 'respostas da API servidas pelo worker').toEqual([])
   expect(await publicCacheProblems(page)).toEqual([])
 
+  // O modo offline do Playwright nem sempre vale para as requisições do próprio worker no Chromium (trace: a
+  // navegação offline voltava 200, vinda da rede). Além do modo offline, a rota derruba a navegação, inclusive a
+  // que o worker faz, como faria uma rede caída. Só no Chromium: no Firefox e no WebKit a rota aborta a própria
+  // navegação da página e o modo offline já vale para o worker.
+  if (browserName === 'chromium') {
+    await context.route((url) => url.pathname === '/membros', (route) => route.abort('internetdisconnected'))
+  }
   await context.setOffline(true)
   try {
     await page.goto('/membros')
@@ -269,5 +276,6 @@ test('PWA: manifesto, worker só com arquivos públicos, API fora do worker e p�
     await expect(page.getByText(seed.tenantBName)).toHaveCount(0)
   } finally {
     await context.setOffline(false)
+    await context.unrouteAll()
   }
 })

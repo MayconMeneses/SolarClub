@@ -36,6 +36,33 @@ func (e ActivityKind) Valid() bool {
 	}
 }
 
+// Defines values for CommercialExceptionKind.
+const (
+	NextActionMissing CommercialExceptionKind = "next_action_missing"
+	NextActionOverdue CommercialExceptionKind = "next_action_overdue"
+	ProposalExpired   CommercialExceptionKind = "proposal_expired"
+	ProposalExpiring  CommercialExceptionKind = "proposal_expiring"
+	TaskOverdue       CommercialExceptionKind = "task_overdue"
+)
+
+// Valid indicates whether the value is a known member of the CommercialExceptionKind enum.
+func (e CommercialExceptionKind) Valid() bool {
+	switch e {
+	case NextActionMissing:
+		return true
+	case NextActionOverdue:
+		return true
+	case ProposalExpired:
+		return true
+	case ProposalExpiring:
+		return true
+	case TaskOverdue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CustomerKind.
 const (
 	Company CustomerKind = "company"
@@ -189,6 +216,24 @@ func (e ProposalVersionStatus) Valid() bool {
 	}
 }
 
+// Defines values for TaskStatus.
+const (
+	Done TaskStatus = "done"
+	Open TaskStatus = "open"
+)
+
+// Valid indicates whether the value is a known member of the TaskStatus enum.
+func (e TaskStatus) Valid() bool {
+	switch e {
+	case Done:
+		return true
+	case Open:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TenantStatus.
 const (
 	TenantStatusActive    TenantStatus = "active"
@@ -234,6 +279,28 @@ type ActivityKind string
 // ActivityList defines model for ActivityList.
 type ActivityList struct {
 	Items []Activity `json:"items"`
+}
+
+// CommercialException defines model for CommercialException.
+type CommercialException struct {
+	CustomerName     string                  `json:"customer_name"`
+	Due              *openapi_types.Date     `json:"due"`
+	Kind             CommercialExceptionKind `json:"kind"`
+	OpportunityId    openapi_types.UUID      `json:"opportunity_id"`
+	OpportunityTitle string                  `json:"opportunity_title"`
+	OwnerName        string                  `json:"owner_name"`
+
+	// RefId Tarefa ou proposta relacionada.
+	RefId    *openapi_types.UUID `json:"ref_id"`
+	RefLabel *string             `json:"ref_label"`
+}
+
+// CommercialExceptionKind defines model for CommercialException.Kind.
+type CommercialExceptionKind string
+
+// CommercialExceptionList defines model for CommercialExceptionList.
+type CommercialExceptionList struct {
+	Items []CommercialException `json:"items"`
 }
 
 // Contact defines model for Contact.
@@ -553,6 +620,33 @@ type SessionUser struct {
 	Id          openapi_types.UUID `json:"id"`
 }
 
+// Task defines model for Task.
+type Task struct {
+	AssigneeMembershipId openapi_types.UUID  `json:"assignee_membership_id"`
+	AssigneeName         string              `json:"assignee_name"`
+	CompletedAt          *time.Time          `json:"completed_at"`
+	CreatedAt            time.Time           `json:"created_at"`
+	DueDate              *openapi_types.Date `json:"due_date"`
+	Id                   openapi_types.UUID  `json:"id"`
+	Status               TaskStatus          `json:"status"`
+	Title                string              `json:"title"`
+}
+
+// TaskStatus defines model for Task.Status.
+type TaskStatus string
+
+// TaskCreate defines model for TaskCreate.
+type TaskCreate struct {
+	AssigneeMembershipId *openapi_types.UUID `json:"assignee_membership_id,omitempty"`
+	DueDate              *openapi_types.Date `json:"due_date,omitempty"`
+	Title                string              `json:"title"`
+}
+
+// TaskList defines model for TaskList.
+type TaskList struct {
+	Items []Task `json:"items"`
+}
+
 // Tenant defines model for Tenant.
 type Tenant struct {
 	Id       openapi_types.UUID `json:"id"`
@@ -671,6 +765,18 @@ type CreateProposalParams struct {
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
 
+// CreateTaskParams defines parameters for CreateTask.
+type CreateTaskParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// CompleteTaskParams defines parameters for CompleteTask.
+type CompleteTaskParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
 // ListProjectsParams defines parameters for ListProjects.
 type ListProjectsParams struct {
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
@@ -730,6 +836,9 @@ type CreateActivityJSONRequestBody = ActivityCreate
 
 // CreateProposalJSONRequestBody defines body for CreateProposal for application/json ContentType.
 type CreateProposalJSONRequestBody = ProposalCreate
+
+// CreateTaskJSONRequestBody defines body for CreateTask for application/json ContentType.
+type CreateTaskJSONRequestBody = TaskCreate
 
 // SaveProposalDraftJSONRequestBody defines body for SaveProposalDraft for application/json ContentType.
 type SaveProposalDraftJSONRequestBody = ProposalDraftUpdate

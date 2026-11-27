@@ -10,6 +10,7 @@ import UiSelect from '@/shared/ui/UiSelect.vue'
 import UiTextField from '@/shared/ui/UiTextField.vue'
 import ActivitiesPanel from './ActivitiesPanel.vue'
 import ProposalsPanel from './ProposalsPanel.vue'
+import TasksPanel from './TasksPanel.vue'
 import { commercialError } from './errors'
 import { centsToInput, formatCents, formatDateTime, parseMoney, stageLabel } from './format'
 
@@ -111,6 +112,7 @@ function submit() {
 
       <div class="mt-8 grid gap-8 lg:grid-cols-2">
         <ProposalsPanel v-if="canWork('proposal.record.read')" :opportunity-id="id" :closed="closed" />
+        <TasksPanel :opportunity-id="id" :closed="closed" />
         <ActivitiesPanel :opportunity-id="id" />
       </div>
     </template>

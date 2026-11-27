@@ -97,7 +97,7 @@ Defeitos encontrados e corrigidos neste ciclo:
 ```
 Retome o projeto da plataforma SaaS para integradoras solares em a pasta local do repositório.
 Use o PROMPT MASTER anterior como instrução principal. Antes de tudo:
-1) leia README.md, docs/CONTINUIDADE.md e docs/adr/0001..0011;
+1) leia README.md, docs/CONTINUIDADE.md e docs/adr/0001..0012;
 2) rode `git log --oneline` e `git status`, `.\scripts\dev-db.ps1 start` e `.\scripts\test-db.ps1`
    e confirme que tudo passa (REQUIRE_DB=1);
 3) para jobs: `go run ./cmd/migrate river-up` e `go run ./cmd/worker` (ADR 0009);
@@ -105,7 +105,8 @@ Use o PROMPT MASTER anterior como instrução principal. Antes de tudo:
    se chegaram, compare com as hipóteses H4–H14 do ADR 0011, as migrations 00011–00013 e
    contracts/openapi/v1/openapi.yaml, e registre divergências em ADR antes de mudar o comercial.
 Próxima entrega: ver seção 10 (Fase 4 está provisória; documentos, tarefas e exceções ainda fora). Para o frontend: `cd apps/web; npm ci; npm run lint; npm test; npm run e2e`.
-Não edite migrations já aplicadas; mudança de rota exige mudança no contrato. Não faça push sem autorização.
+Não edite migrations já aplicadas; mudança de rota exige mudança no contrato. Repositório remoto: origin
+(github.com/MayconMeneses/SolarClub); o proprietário autorizou enviar as atualizações por ele.
 ```
 
 ## 8. Fase 3 (frontend) — concluída em 2026-11-27
@@ -236,10 +237,27 @@ tela; nenhum evento comercial vai para o SSE; atividades e observações são te
 de dados).
 **E2E:** 3 rodadas completas antes da correção do editor e 2 depois, cada uma com 53 passaram e 0 falharam nos 4 navegadores (o WebKit em passada separada); o teste comercial isolado no Firefox teve 1 falha em 7 execuções (acima).
 
+## 13. Tarefas e painel de pendências — 2026-11-27 (ADR 0012, provisório)
+- Migration 00014, contrato 0.5.0, telas de tarefas (oportunidade) e "Pendências comerciais" (Início).
+- Testes: `TestTasksAndExceptionsPanel` (pendências por tipo, alcance do vendedor, colega 404, engenharia 403,
+  conclusão auditada e definitiva), `TestOpportunityTaskImmutableWhenDone` (banco, como app_runtime), E2E
+  "tarefa atrasada aparece nas pendências do Início e sai ao ser concluída" (4 navegadores, axe, larguras).
+- Achado corrigido: painel alargava o Início de 320 a 360 px.
+- axe no Firefox: o navegador de teste também caía ao repetir a análise depois de navegar no app; a análise no
+  Firefox agora roda numa aba nova no mesmo endereço (estado não salvo da tela fica de fora nessa análise; o
+  Chromium cobre o rascunho preenchido).
+- E2E completo: 4 rodadas com estas mudanças; 2 tiveram 1 falha cada, ambas investigadas pelo trace e corrigidas:
+  axe no Firefox (agora em aba nova; espera o título, não 'networkidle', porque o SSE fica aberto) e PWA offline
+  (o modo offline do Playwright nem sempre vale para o worker no Chromium; o teste também derruba a navegação por
+  rota, só no Chromium; e o worker busca a navegação com `cache: 'no-store'`). Depois: PWA 24/24 nos 4 navegadores,
+  Firefox 15/15 (a11y + comercial) e rodada completa final 63/63.
+- README com capturas de tela (`docs/images`, dados sintéticos) geradas por `e2e/readme-shots.spec.ts`.
+- Repositório: https://github.com/MayconMeneses/SolarClub (privado), branch `main`.
+
 ## 10. Próximas etapas sugeridas
 1. Quando o Pacote MVP chegar: comparar com o ADR 0011 (H4–H14) e migrar o comercial provisório.
-2. Completar o Release 1: documentos (exige armazenamento de arquivos), tarefas, timeline e painel de exceções; só
-   então o gate "venda aprovada vira projeto mantendo documentos" pode passar por inteiro.
+2. Completar o Release 1: documentos (exige decidir o armazenamento de arquivos) e eventos automáticos na timeline;
+   só então o gate "venda aprovada vira projeto mantendo documentos" pode passar por inteiro.
 3. Eventos comerciais no tempo real com filtro por posse.
 4. Despacho externo do outbox (`published_at`) quando houver integração (e-mail/WhatsApp adiados).
 

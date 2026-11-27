@@ -34,7 +34,9 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/') || url.pathname === '/health') return
 
   if (req.mode === 'navigate') {
-    event.respondWith(fetch(req).catch(() => caches.match('/offline.html', { cacheName: CACHE })))
+    // cache: 'no-store': sem isso o fetch do worker pode responder com o index.html do cache HTTP estando offline
+    // (achado no E2E: app abria sem dados em vez da página offline). Navegação vai sempre para a rede.
+    event.respondWith(fetch(req, { cache: 'no-store' }).catch(() => caches.match('/offline.html', { cacheName: CACHE })))
     return
   }
   if (precached.has(url.pathname)) {

@@ -1,5 +1,17 @@
 # Histórico de mudanças
 
+## 2026-11-27 — Tarefas e painel de pendências (ADR 0012, provisório)
+- Migration 00014: tarefas da oportunidade (concluir é definitivo, garantido por gatilho).
+- API: tarefas (`/opportunities/{id}/tasks`, concluir) e `GET /api/v1/commercial/exceptions` (próxima ação
+  atrasada ou ausente, tarefa atrasada, proposta vencendo/vencida), no alcance de quem pede. Contrato 0.5.0.
+- Telas: painel "Pendências comerciais" no Início e tarefas na oportunidade.
+- Achado e corrigido: o painel alargava o Início em telas estreitas (grid sem mínimo zero).
+- E2E: axe no Firefox roda numa aba nova (o navegador de teste caía ao repetir a análise após navegação no app);
+  menu aberto e diálogo ficam com o Chromium.
+- PWA: falha intermitente do teste offline explicada pelo trace — o worker buscava a navegação com o cache HTTP e,
+  offline, podia abrir o app sem dados em vez da página "Sem conexão". Navegação agora com `cache: 'no-store'`.
+- README com capturas de tela (dados sintéticos) geradas por `e2e/readme-shots.spec.ts`.
+
 ## 2026-11-27 — Correções da Fase 4
 - Firefox: instabilidade do E2E comercial explicada pelo trace (lista dependia de nova busca lenta sob carga);
   atividades e contatos confirmados entram na lista na hora.
