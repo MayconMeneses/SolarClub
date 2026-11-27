@@ -60,3 +60,29 @@ jobs:
           export TEST_DATABASE_OWNER_URL="postgres://solar_owner:${OWNER_PW}@localhost:5432/solar_test?sslmode=disable"
           export TEST_DATABASE_APP_URL="postgres://solar_app:${APP_PW}@localhost:5432/solar_test?sslmode=disable"
           go test -race -count=1 ./...
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Dependências (lockfile exato)
+        run: npm ci
+      - name: Tipos do contrato sem diferença
+        run: |
+          npm run gen:api
+          git diff --exit-code -- src/shared/api/schema.d.ts
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Vitest (inclui contraste dos tokens)
+        run: npm test
+      - name: Build de produção
+        run: npx vite build
+      # E2E (npm run e2e) exige API Go + PostgreSQL + navegadores; ainda não roda no CI.

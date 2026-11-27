@@ -4,7 +4,7 @@ Nome comercial ainda não definido ("SolarClaim" é só codinome histórico). Mo
 Go (Chi, PGX v5, SQLC, Goose, River) + Vue 3 (Fase 3) + PostgreSQL com RLS.
 
 **Estado atual:** Fases 1 e 2 do Release 0 — fundação de dados (tenancy, RBAC, RLS, auditoria, outbox) e do backend
-(API Chi com sessão por cookie, CSRF, autorização, contrato OpenAPI 3.1.1).
+(API Chi com sessão por cookie, CSRF, autorização, contrato OpenAPI 3.1.1) e Fase 3 (frontend Vue com E2E).
 Detalhes e próximos passos em [docs/CONTINUIDADE.md](docs/CONTINUIDADE.md).
 
 ## Estrutura
@@ -17,6 +17,7 @@ Detalhes e próximos passos em [docs/CONTINUIDADE.md](docs/CONTINUIDADE.md).
 | `apps/api/internal/platform/database` | Transação com contexto de tenant (`InTenantTx`) e testes de isolamento |
 | `apps/api/cmd/migrate` | Comando controlado de migrations |
 | `contracts/openapi/v1` | Contrato OpenAPI 3.1.1 da API (fonte; o arquivo oficial do proprietário ainda não foi entregue) |
+| `apps/web` | Frontend Vue 3 (Vite, Pinia, TanStack Query, Tailwind, Reka UI) |
 | `apps/api/cmd/api` | Processo HTTP |
 | `apps/api/cmd/bootstrap` | Cria empresa sintética (dev/teste, sem HTTP) |
 | `apps/api/internal/app` | Montagem do router e testes HTTP de integração/contrato |

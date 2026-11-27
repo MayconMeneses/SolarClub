@@ -1,0 +1,130 @@
+import { expect, test, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+
+// Cenário criado por cmd/seed-e2e: Alfa (Ana proprietária, Vitor vendedor) e Beta (Bruno proprietário;
+// Ana é vendedora em Beta). Dados sintéticos; senha só pelo ambiente.
+const seed = JSON.parse(readFileSync(new URL('./.seed.json', import.meta.url), 'utf8')) as {
+  ownerA: string
+  sellerA: string
+  ownerB: string
+  tenantAName: string
+  tenantBName: string
+}
+const password = process.env.E2E_PASSWORD ?? ''
+
+async function login(page: Page, email: string, pass = password) {
+  await page.goto('/entrar')
+  await page.getByLabel('E-mail').fill(email)
+  await page.getByLabel('Senha', { exact: true }).fill(pass)
+  await page.getByRole('button', { name: 'Entrar' }).click()
+}
+
+// Toda requisição do app vai para a própria origem: sem fontes, scripts ou analytics de terceiros.
+test.beforeEach(async ({ page, baseURL }) => {
+  page.on('request', (req) => {
+    const url = new URL(req.url())
+    if (url.protocol.startsWith('http')) expect(url.origin, `requisição externa: ${req.url()}`).toBe(new URL(baseURL!).origin)
+  })
+})
+
+test('senha errada mostra mensagem genérica e não entra', async ({ page }) => {
+  await login(page, seed.sellerA, 'senha errada mas bem longa')
+  await expect(page.getByTestId('login-error')).toHaveText('E-mail ou senha incorretos.')
+  await expect(page).toHaveURL(/\/entrar/)
+})
+
+test('vendedor entra direto na única empresa e não vê membros', async ({ page }) => {
+  await login(page, seed.sellerA)
+  await expect(page.getByRole('heading', { level: 1, name: seed.tenantAName })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Membros' })).toHaveCount(0)
+  await page.goto('/membros')
+  await expect(page.getByTestId('no-permission')).toBeVisible()
+  await expect(page.getByTestId('members-list')).toHaveCount(0)
+})
+
+test('proprietária escolhe a empresa, vê membros e troca para a outra empresa sem herdar dados', async ({ page }) => {
+  await login(page, seed.ownerA)
+  await expect(page.getByRole('heading', { name: 'Escolha a empresa' })).toBeVisible()
+  await page.getByRole('button', { name: seed.tenantAName }).click()
+  await expect(page.getByRole('heading', { level: 1, name: seed.tenantAName })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Membros' }).click()
+  const list = page.getByTestId('members-list')
+  await expect(list).toContainText('Ana Proprietária')
+  await expect(list).toContainText('Vitor Vendedor')
+
+  await page.getByRole('button', { name: 'Menu da conta' }).click()
+  await page.getByRole('menuitem', { name: 'Trocar de empresa' }).click()
+  await page.getByRole('button', { name: seed.tenantBName }).click()
+  await expect(page.getByRole('heading', { level: 1, name: seed.tenantBName })).toBeVisible()
+  // Em Beta a Ana é vendedora: nada de membros, e nada de Alfa na tela.
+  await expect(page.getByRole('link', { name: 'Membros' })).toHaveCount(0)
+  await page.goto('/membros')
+  await expect(page.getByTestId('no-permission')).toBeVisible()
+  await expect(page.getByText('Vitor Vendedor')).toHaveCount(0)
+})
+
+test('sair encerra a sessão e protege as rotas', async ({ page }) => {
+  await login(page, seed.ownerB)
+  await expect(page.getByRole('heading', { level: 1, name: seed.tenantBName })).toBeVisible()
+  await page.getByRole('button', { name: 'Menu da conta' }).click()
+  await page.getByRole('menuitem', { name: 'Sair' }).click()
+  await expect(page).toHaveURL(/\/entrar/)
+  await page.goto('/membros')
+  await expect(page).toHaveURL(/\/entrar\?voltar=(%2F|\/)membros/)
+})
+
+test('entrada só pelo teclado', async ({ page }) => {
+  await page.goto('/entrar')
+  await page.getByLabel('E-mail').focus()
+  await page.keyboard.type(seed.ownerB)
+  await page.keyboard.press('Tab')
+  await page.keyboard.type(password)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { level: 1, name: seed.tenantBName })).toBeVisible()
+})
+
+test('nada de dado privado guardado no navegador', async ({ page, browserName }) => {
+  const loginResponse = page.waitForResponse((r) => r.url().endsWith('/api/v1/auth/login'))
+  await login(page, seed.ownerB)
+  const setCookie = (await (await loginResponse).headerValue('set-cookie')) ?? ''
+  for (const attr of ['__Host-session=', 'Secure', 'HttpOnly', 'SameSite=Lax', 'Path=/']) expect(setCookie).toContain(attr)
+  expect(setCookie).not.toContain('Domain=')
+  await expect(page.getByRole('heading', { level: 1, name: seed.tenantBName })).toBeVisible()
+  await page.getByRole('link', { name: 'Membros' }).click()
+  await expect(page.getByTestId('members-list')).toBeVisible()
+  const stored = await page.evaluate(async () => ({
+    local: localStorage.length,
+    sessionKeys: Object.keys(sessionStorage),
+    scroll: sessionStorage.getItem('vue-router:scroll'),
+    idb: (await indexedDB.databases()).length,
+    caches: 'caches' in self ? (await caches.keys()).length : 0,
+  }))
+  // Única exceção: o vue-router guarda posições de rolagem por entrada do histórico (só números, sem dado da tela).
+  expect(stored.sessionKeys.filter((k) => k !== 'vue-router:scroll')).toEqual([])
+  for (const pos of Object.values(JSON.parse(stored.scroll ?? '{}') as Record<string, Record<string, unknown>>)) {
+    expect(Object.values(pos).every((v) => typeof v === 'number')).toBe(true)
+  }
+  expect({ local: stored.local, idb: stored.idb, caches: stored.caches }).toEqual({ local: 0, idb: 0, caches: 0 })
+  const cookies = await page.context().cookies()
+  expect(cookies.map((c) => c.name)).toEqual(['__Host-session'])
+  expect(cookies[0]).toMatchObject({ httpOnly: true, secure: true, path: '/' })
+  // O WebKit para Windows relata sameSite "None" no armazenamento mesmo recebendo SameSite=Lax (conferido no cabeçalho acima).
+  if (browserName !== 'webkit') expect(cookies[0]!.sameSite).toBe('Lax')
+})
+
+test('sem rolagem horizontal na entrada e no início', async ({ page }) => {
+  const noOverflow = async () =>
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+  await page.goto('/entrar')
+  await noOverflow()
+  await login(page, seed.sellerA)
+  await expect(page.getByRole('heading', { level: 1, name: seed.tenantAName })).toBeVisible()
+  await noOverflow()
+})
+
+test('endereço inexistente mostra 404 com caminho de volta', async ({ page }) => {
+  await page.goto('/nao-existe')
+  await expect(page.getByRole('heading', { name: 'Página não encontrada' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Ir para o início' })).toBeVisible()
+})

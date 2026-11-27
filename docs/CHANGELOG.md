@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-11-27 — Fase 3: fundação do frontend
+- `apps/web`: Vue 3, Vite, TS 5.9.3, Pinia, TanStack Query, Tailwind v4, Reka UI, cliente tipado do contrato.
+- Telas: entrada, escolha de empresa, layout, início, membros, 404. Tokens com contraste AA testado.
+- Vitest (48) e Playwright E2E em Chromium, Firefox, WebKit e celular (32) sobre build de produção em HTTPS local.
+- Backend: limites de login configuráveis, `cmd/seed-e2e`; `dev-db.ps1 start` sem travar. ADR 0008.
+
 ## 2026-11-26 — Fase 2: fundação do backend
 - Contrato OpenAPI 3.1.1 (`contracts/openapi/v1/openapi.yaml`): health, login, sessão, logout, empresas, membros.
 - Tipos gerados com oapi-codegen v2.8.2; validação de respostas reais e paridade de rotas nos testes (ADR 0006).

@@ -26,10 +26,19 @@ $Log    = Join-Path $Root 'postgres.log'
 $EnvFile = Join-Path $Root 'dev.env'
 $Port   = 55432
 
-# pg_ctl via cmd com saída em nul: o postgres filho não herda o pipe do PowerShell (evita travar).
+# Inicia sem esperar (pg_ctl -W) num processo separado e consulta pg_isready: "pg_ctl -w" chamado do PowerShell
+# pode ficar preso segurando o pipe, mesmo com o servidor pronto. Se já estiver rodando, não faz nada.
 function Start-DevServer {
-  cmd.exe /c "`"$Bin\pg_ctl.exe`" -D `"$Data`" -l `"$Log`" -o `"-p $Port -c listen_addresses=127.0.0.1`" -w start > nul 2>&1"
-  if ($LASTEXITCODE -ne 0) { throw "pg_ctl start falhou; veja $Log" }
+  & "$Bin\pg_isready.exe" -h 127.0.0.1 -p $Port -q
+  if ($LASTEXITCODE -eq 0) { return }
+  Start-Process -FilePath "$Bin\pg_ctl.exe" -WindowStyle Hidden `
+    -ArgumentList @('-D', "`"$Data`"", '-l', "`"$Log`"", '-o', "`"-p $Port -c listen_addresses=127.0.0.1`"", '-W', 'start') | Out-Null
+  for ($i = 0; $i -lt 60; $i++) {
+    Start-Sleep -Milliseconds 500
+    & "$Bin\pg_isready.exe" -h 127.0.0.1 -p $Port -q
+    if ($LASTEXITCODE -eq 0) { return }
+  }
+  throw "PostgreSQL não respondeu em 30 s; veja $Log"
 }
 
 function New-Secret { -join ((48..57 + 65..90 + 97..122) | Get-Random -Count 32 | ForEach-Object { [char]$_ }) }

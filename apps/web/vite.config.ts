@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
@@ -15,7 +16,15 @@ export default defineConfig({
   plugins: [vue(), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: { port: 5173, strictPort: true, proxy },
-  preview: { port: Number(process.env.WEB_PORT ?? 4173), strictPort: true, proxy },
+  // HTTPS opcional no preview (E2E): o WebKit para Windows não guarda cookie Secure em http://localhost.
+  preview: {
+    port: Number(process.env.WEB_PORT ?? 4173),
+    strictPort: true,
+    proxy,
+    https: process.env.E2E_TLS_CERT
+      ? { cert: readFileSync(process.env.E2E_TLS_CERT), key: readFileSync(process.env.E2E_TLS_KEY ?? '') }
+      : undefined,
+  },
   build: { sourcemap: false, target: 'es2022' },
   test: {
     environment: 'jsdom',

@@ -25,7 +25,8 @@ export class ApiError extends Error {
 }
 
 /** Mesma origem; o cookie de sessão vai sozinho (HttpOnly, nunca lido por JavaScript). */
-export const api = createClient<paths>({ baseUrl: '/', credentials: 'same-origin' })
+// baseUrl = origem da própria página (mesma origem); URL absoluta também funciona no Request do Node/jsdom.
+export const api = createClient<paths>({ baseUrl: globalThis.location?.origin ?? '', credentials: 'same-origin' })
 
 let onUnauthorized: (() => void) | undefined
 /** O app registra o que fazer com 401 fora do login: limpar estado e voltar para a tela de entrada. */

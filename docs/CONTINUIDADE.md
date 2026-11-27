@@ -103,16 +103,37 @@ Use o PROMPT MASTER anterior como instrução principal. Antes de tudo:
 3) verifique se chegaram o Pacote de Especificação do MVP e o OpenAPI oficial (pasta do projeto e Downloads);
    se chegaram, compare com migrations 00001–00007 e com contracts/openapi/v1/openapi.yaml e registre
    divergências em ADR antes de modelar CRM/propostas/projetos.
-Próxima entrega: Fase 3 (fundação do frontend) ou River/SSE, conforme a seção 6.
+Próxima entrega: River/SSE ou PWA, conforme a seção 9. Para o frontend: `cd apps/web; npm ci; npm test; npm run e2e`.
 Não edite migrations já aplicadas; mudança de rota exige mudança no contrato. Não faça push sem autorização.
 ```
 
-## 8. Fase 3 (frontend) — EM ANDAMENTO (interrompida por limite de uso em 2026-11-27)
-Feito e verificado: `apps/web` com versões exatas (Vue 3.5.45, Vite 8.3.8, TS 5.9.3, Pinia 4.1.0, Vue Query 5.107.1,
-Tailwind 4.3.5, Reka UI 2.11.0, openapi-fetch 0.17.0); tipos gerados do contrato; tokens com contraste AA medido
-(30 testes PASS); cliente tipado, sessão (CSRF só em memória), guards, telas de entrada, escolha de empresa, layout,
-início, membros (revogação com confirmação) e 404. `vue-tsc --build` e `vite build` PASS.
-Backend: limites de login configuráveis (LOGIN_LIMIT_PER_IP/EMAIL) e `cmd/seed-e2e`.
-Pendente: testes Vitest de cliente/guards/login, Playwright E2E (`e2e/run.mjs`, config, cenários do advisor),
-instalação dos navegadores (autorizada pelo dono), CI do web, ADR 0008 (versões, TS 5.9, topologia), PWA
-(pendente), ESLint (pendente), checklist dos 20 itens, rodar suíte Go completa após mudanças de config.
+## 8. Fase 3 (frontend) — concluída em 2026-11-27
+**Entregue:** `apps/web` (Vue 3 + Vite + TS 5.9.3, Pinia, TanStack Query, Tailwind v4, Reka UI, openapi-fetch),
+telas de entrada, escolha de empresa, layout, início, membros (revogação com confirmação) e 404; design system por
+tokens com contraste AA testado; ADR 0008; checklist dos 20 itens em `docs/architecture/checklist-site.md`.
+Backend: `LOGIN_LIMIT_PER_IP/EMAIL` configuráveis (padrões iguais) e `cmd/seed-e2e`. `scripts/dev-db.ps1 start`
+não trava mais (pg_ctl sem espera + pg_isready).
+
+| Gate | Resultado | Evidência |
+|---|---|---|
+| Suíte Go completa (após mudança de config) | **PASS** | `scripts/test-db.ps1` |
+| Vitest (cliente, 401 global, guardas, safeRedirect, store, login, contraste) | **PASS** | 48 testes |
+| `vue-tsc --build`, `vite build` | **PASS** | executados |
+| E2E Chromium, Firefox, WebKit, celular 360 px | **PASS** | 32/32 na execução final |
+| Sem dado privado no navegador; único cookie `__Host-session`; só requisições à própria origem | **PASS** | E2E |
+| E2E estável sob carga | **PASS com ressalva** | numa execução anterior 1/32 (WebKit) caiu com "browser has been closed"; WebKit isolado 8/8 duas vezes |
+| CI do web | **NOT_RUN** | sem remoto |
+| E2E no CI | **NOT_RUN** | exige API + PostgreSQL + navegadores no runner |
+| Lighthouse / Core Web Vitals; leitor de tela/axe | **NOT_RUN** | ferramenta indisponível |
+
+**Achados reais do E2E:** (1) WebKit/Windows não guarda cookie `Secure` em http → E2E em HTTPS local (sem afrouxar o
+cookie); (2) vue-router grava `vue-router:scroll` no sessionStorage (só números) → aceito e verificado; (3) com 8
+workers o login passou de 5 s por disputa de CPU (API sozinha: 70 ms em série) → 3 workers.
+
+**Pendente:** PWA (só assets públicos), ESLint, política de privacidade e termos (texto jurídico), status 404 real
+no servidor de produção, ícones de app, CSP da SPA em produção.
+
+## 9. Próximas etapas sugeridas
+1. River + outbox dispatcher + `GET /api/v1/events` (SSE) com autorização por evento.
+2. PWA online-first (Service Worker só para assets públicos) e ESLint.
+3. Quando o Pacote MVP chegar: Fase 4 (comercial).

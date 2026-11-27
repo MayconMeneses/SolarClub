@@ -146,3 +146,13 @@ func TestLimiterWindowAndConcurrency(t *testing.T) {
 		t.Fatal("contagem concorrente perdeu tentativas (1001ª deveria ser recusada)")
 	}
 }
+
+// Custo de uma verificação Argon2id com os parâmetros de produção (referência para dimensionar concorrência).
+func BenchmarkVerify(b *testing.B) {
+	h, _ := NewHasher(1)
+	phc, _ := h.Hash(context.Background(), "uma frase longa de benchmark sintética")
+	b.ResetTimer()
+	for range b.N {
+		_, _ = h.Verify(context.Background(), "uma frase longa de benchmark sintética", phc)
+	}
+}
