@@ -114,6 +114,17 @@ type RoleAssignment struct {
 	CreatedAt       time.Time
 }
 
+type SecurityEvent struct {
+	ID         uuid.UUID
+	OccurredAt time.Time
+	EventType  string
+	Outcome    string
+	UserID     *uuid.UUID
+	SessionID  *uuid.UUID
+	ReasonCode *string
+	RequestID  *string
+}
+
 type Tenant struct {
 	ID        uuid.UUID
 	Name      string

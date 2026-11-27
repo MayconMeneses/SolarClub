@@ -1,116 +1,97 @@
-# Relatório de continuidade — sessão 2026-11-26
+# Relatório de continuidade — atualizado em 2026-11-26 (fim da Fase 2)
 
-> Não substitui os documentos oficiais, os ADRs nem os testes. Antes de retomar, inspecione o repositório real.
+> Não substitui os documentos oficiais, os ADRs nem os testes. Antes de retomar, inspecione o repositório real
+> (`git log --oneline`, `git status`) e rode `.\scripts\test-db.ps1`.
 
-## 1. Diagnóstico da Fase 0 (auditoria)
-
-### Documentos
+## 1. Situação dos documentos oficiais
 | Documento | Situação |
 |---|---|
-| Especificação Técnica v1.0 (PDF) | **Lido integralmente** (22 páginas, `Downloads/especificacao_tecnica_integradoras_solares_v1.pdf`). Não havia versão `.md`. |
+| Especificação Técnica v1.0 (PDF, `Downloads/`) | Lido integralmente (22 páginas) |
 | Pacote de Especificação do MVP v1.0 | **Ausente** |
-| `openapi_v1_initial_integradoras_solares.yaml` | **Ausente** |
-| Plano Diretor v6.0 | **Ausente** |
-| Relatório de Continuidade v7.0 | **Ausente** |
-| Relatório SolarClaim | **Ausente** |
+| `openapi_v1_initial_integradoras_solares.yaml` | **Ausente** (o contrato do repositório foi escrito a partir da Especificação §8; comparar quando chegar) |
+| Plano Diretor v6.0, Relatório de Continuidade v7.0, Relatório SolarClaim | **Ausentes** |
 
-Busca feita em Downloads, Área de Trabalho, Documentos e no perfil do usuário (profundidade 6, por nome).
-Decisão do proprietário (2026-11-26): seguir só o Release 0 → ADR 0005.
+Decisão do proprietário (2026-11-26): seguir só o Release 0 (ADR 0005). Fases 4–7 aguardam o Pacote MVP.
 
-### Conflitos identificados
-1. **Hierarquia × disponibilidade:** o Pacote MVP (posição 2) prevalece sobre a Especificação (posição 3), mas não
-   foi entregue. Impacto: CRM, propostas, projetos e matriz RBAC detalhada não podem ser modelados sem suposição.
-   Tratamento: ADR 0005.
-2. **Especificação §16:** "a arquitetura não deve virar código de produção antes de os módulos que iniciam o
-   desenvolvimento terem critérios de aceite claros". O Release 0 tem critérios na própria especificação (§13.4,
-   gate do Release 0); os módulos de negócio não. Tratamento: parar no Release 0.
-3. **Árvore de diretórios:** prompt × Especificação §3.2. Prevaleceu a Especificação (ADR 0002).
-4. **`auth_sessions.expires_at` (§10.4) × expiração por inatividade e absoluta (prompt §9.1):** dois prazos (ADR 0005, H2).
+## 2. O que existe
+**Fase 1 — dados** (commits `2013587`, `fff3bab`): migrations 00001–00006, RLS com papéis separados, FKs compostas,
+seeds RBAC, auditoria append-only, outbox, clientes provisórios, SQLC + `InTenantTx`, `cmd/migrate`.
 
-### Ferramentas
-- Disponíveis e usadas: Go 1.27.4 (toolchain baixado), Git 2.55, Python, PostgreSQL 18.7 portátil (instalado nesta
-  sessão, com autorização), advisor (consultado antes de começar).
-- Indisponíveis nesta sessão: context7 (MCP não conectou; versões conferidas no proxy do Go e em go.dev/postgresql.org),
-  shadcn MCP (timeout), `gh` CLI (não instalado), Docker Desktop (só o CLI, sem daemon), GitHub MCP sem repositório
-  remoto do projeto.
-- sqlc com cgo não linka com o TDM-GCC 10.3 instalado (`__stack_chk_fail`); usar `CGO_ENABLED=0 go tool sqlc`
-  (parser wasm). `go test -race` funciona com o mesmo gcc.
-- Skills: nenhuma skill foi carregada nesta sessão. As regras globais do proprietário (engenharia, validação
-  empírica) e o advisor (duas consultas: antes de começar e antes de concluir) orientaram o trabalho.
-  Busca de novas skills no GitHub: não feita. Recomendado carregar `database` e `security` na revisão da Fase 2.
+**Fase 2 — backend** (este ciclo):
+- Contrato `contracts/openapi/v1/openapi.yaml` (OAS 3.1.1): `/health/live`, `/health/ready`, `/api/v1/auth/{login,session,logout}`,
+  `/api/v1/tenants`, `/api/v1/tenants/current`, `/api/v1/tenants/{tenantId}/select`, `/api/v1/members`,
+  `/api/v1/members/{membershipId}/revoke`.
+- Tipos gerados (oapi-codegen v2.8.2) e conformidade verificada por teste (ADR 0006).
+- `cmd/api`: config validada por ambiente, slog JSON, Chi, timeouts de leitura, prazo por requisição, limite de corpo,
+  cabeçalhos de segurança, Problem Details, recuperação de pânico, shutdown gracioso.
+- Sessão `__Host-session`, CSRF (Origin + HMAC + JSON), Argon2id com semáforo, anti-enumeração, rate limit,
+  `security_events` (00007), autorização negando por padrão com negação auditada, revogação de membros (ADR 0007).
+- `cmd/bootstrap`: cria empresa sintética com Proprietário (senha só por variável de ambiente).
+- `internal/platform/testdb`: banco de teste compartilhado com advisory lock (pacotes não recriam o schema em paralelo).
 
-### Repositório
-Pasta vazia no início; sem Git, sem remoto. `git init` local feito nesta sessão (branch `main`). Nenhum push.
-
-## 2. O que foi entregue (Fase 1 — fundação de dados)
-- Migrations Goose 00001–00006: identidade, tenancy, sessões, RBAC, seeds, auditoria append-only, outbox,
-  par provisório customers/contacts e (00006) correção de segurança: a sessão só entrega o tenant se o membership
-  e o tenant continuarem ativos — achado da revisão final, antes disso um membro suspenso manteria acesso. FKs compostas, `UNIQUE (tenant_id, id)`, índices mínimos.
-- RLS em todas as tabelas (exceto o catálogo `permissions`), FORCE nas tabelas de empresa (exceções: ADR 0004).
-- Papéis `solar_owner` / `app_runtime` / `solar_app` (ADR 0003); funções `SECURITY DEFINER` para login e sessão.
-- SQLC + PGX v5 com código gerado em `db/generated/dbgen`; `database.InTenantTx` / `InUserTx` / `InAnonymousTx`.
-- `cmd/migrate` (up/down/status) com Goose via `pgx/v5/stdlib`.
-- 14 testes de integração de topo + 15 subtestes, contra PostgreSQL real com o papel de execução, em 4 arquivos por assunto.
-- Docs: ADR 0001–0005, ERD, matriz RBAC, runbook de banco/testes, README, CI (não executado).
-
-## 3. Evidências (comandos realmente executados)
+## 3. Evidências (comandos executados nesta sessão)
 | Gate | Resultado | Evidência |
 |---|---|---|
-| Migrations up em banco limpo, down até 0, up de novo | **PASS** | `TestMain` (`resetAndMigrate`) a cada execução |
-| Migrations em `solar_dev` via `go run ./cmd/migrate up` e `status` | **PASS** | 00001–00005 aplicadas; depois upgrade para 00006 sobre o banco já migrado (com seeds) |
-| Sessão perde o tenant quando o membership é suspenso ou não existe | **PASS** | `TestSessionDropsTenantWhenMembershipNotActive`; falha sem a 00006 (verificado) |
-| Renovação por inatividade não ultrapassa o prazo absoluto | **PASS** | `TestSessionIdleRenewalCannotExceedAbsoluteDeadline` (CHECK 23514) |
-| SQLC sem divergência e `sqlc vet` | **PASS** | `go tool sqlc generate` + `git diff --exit-code -- db/generated`; `go tool sqlc vet` |
-| Papel de execução sem superuser/BYPASSRLS/ownership | **PASS** | `TestRuntimeRoleIsNotPrivileged` |
-| RLS habilitada + FORCE onde exigido | **PASS** | `TestEveryTableHasRowLevelSecurity` |
-| Tenant A × B: ler, listar/exportar, alterar, excluir, gravar com tenant alheio, mover registro | **PASS** | `TestCrossTenantIsolation` |
-| FKs compostas bloqueiam referência entre tenants | **PASS** | subtestes de `TestCrossTenantIsolation` |
-| Job/rotina sem contexto não vê nem grava | **PASS** | `TestNoTenantContextSeesNothing` |
-| Conexão reciclada do pool não vaza tenant (mesmo PID) | **PASS** | `TestPooledConnectionDoesNotLeakTenant` |
-| Auditoria append-only (papel de execução e dono) | **PASS** | `TestAuditEventsAreAppendOnly` |
-| Hash de senha só pela função de login | **PASS** | `TestPasswordHashOnlyThroughLoginFunction` |
-| Sessão: escopo por usuário, expiração por inatividade, revogação | **PASS** | `TestSessionsAreScopedAndExpire` |
-| Catálogo de sistema somente leitura para o runtime | **PASS** | `TestSystemCatalogIsReadOnlyForRuntime` |
-| Vendedor sem custo/margem e sem gestão de membros | **PASS** | `TestEffectivePermissionsFollowSeedMatrix` |
-| Concorrência otimista (versão) | **PASS** | `TestOptimisticVersionRejectsStaleUpdate` |
-| Sensibilidade dos testes (mutação: política `USING (true)`) | **PASS** | 3 testes falharam como esperado; migration restaurada |
-| `gofmt`, `go vet`, `go test -race` | **PASS** | executados em 2026-11-26 |
+| Testes de banco da Fase 1 (isolamento A/B, pool, RLS, auditoria, sessão, RBAC) | **PASS** | `internal/platform/database` |
+| Renovação de sessão limitada ao prazo absoluto e no máximo 1 escrita/min | **PASS** | `TestTouchSessionCapsAtAbsoluteDeadline` |
+| Contrato é OAS 3.1.1 válido | **PASS** | `TestContractIsValidOpenAPI` |
+| Rotas do servidor = operações do contrato (nos dois sentidos) | **PASS** | `TestRoutesMatchContract` |
+| Toda resposta dos testes HTTP conforme o contrato | **PASS** | transporte validador; mutação no contrato gerou 9 violações (verificado) |
+| Login/sessão/logout; cookie com `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, sem `Domain` | **PASS** | `TestLoginSessionLogout` |
+| Cookie revogado reaproveitado → 401 | **PASS** | idem |
+| Mesma resposta para e-mail inexistente, senha errada, conta bloqueada | **PASS** | `TestLoginDoesNotRevealAccounts` |
+| Fixação de sessão | **PASS** | `TestLoginRejectsSessionFixation` |
+| Origem alheia, sem Origin, cross-site, CSRF ausente e CSRF de outra sessão → 403 | **PASS** | `TestCrossOriginAndCSRFRejected`, `TestLoginSessionLogout` |
+| Força bruta → 429 + `Retry-After` + evento de segurança | **PASS** | `TestLoginRateLimited` |
+| 413 corpo grande, 400 campo desconhecido (ex.: `tenant_id` forjado), 415, pânico → 500 genérico, cabeçalhos | **PASS** | `TestRequestHardening` |
+| Logs sem senha, token, CSRF ou e-mail | **PASS** | `TestLogsDoNotContainSecrets` + smoke do processo real |
+| Troca de empresa: alheia → 404; gira cookie e CSRF; cookie anterior morre | **PASS** | `TestSelectTenantRotatesSession` |
+| Vendedor sem `tenant.member.read` → 403 e negação auditada; paginação por cursor | **PASS** | `TestMembersRequirePermissionAndAuditDenial` |
+| Revogação: owner e a si mesmo → 409; outra empresa → 404; revogado perde a empresa na sessão | **PASS** | `TestRevokeMemberEndsTheirTenantAccess` |
+| Argon2id, parâmetros adulterados, semáforo, política de senha, CSRF, token, limiter concorrente | **PASS** | `internal/platform/authn` |
+| Config insegura recusada; `String()` sem segredo | **PASS** | `internal/platform/config` |
+| Shutdown gracioso não corta requisição em andamento | **PASS** | `TestRunShutsDownGracefully` |
+| Smoke do binário real (`cmd/api` + `cmd/bootstrap` + `curl`): health 200/200, login 200, senha errada 401, origem alheia 403 | **PASS** | executado contra `solar_dev` |
+| Migration 00007 sobre `solar_dev` já migrado | **PASS** | `go run ./cmd/migrate up` |
+| Código gerado sem diferença (sqlc, oapi-codegen), `gofmt`, `go vet`, `go test -race` | **PASS** | executados |
 | CI GitHub Actions | **NOT_RUN** | sem remoto |
-| Migrations sobre banco com dados de negócio anteriores | **NOT_RUN** | 00006 subiu sobre banco com seeds, mas sem dados de tenant; repetir quando houver migration que altere tabela de negócio |
-| Expiração absoluta por relógio (sessão viva até o prazo absoluto) | **NOT_RUN** | o CHECK impede renovação além do prazo; falta teste com relógio controlado |
-| Prestador externo em projeto não atribuído | **NOT_RUN** | não existem tabelas de projetos/tarefas (depende do Pacote MVP) |
-| Cliente final em instalação alheia | **NOT_RUN** | não existem tabelas de instalações (portal é P1) |
+| Shutdown gracioso do binário real por sinal | **NOT_RUN** | no Windows o `kill` do bash não entrega SIGTERM; coberto só pelo teste de unidade |
+| Prestador externo / cliente final em recurso alheio | **NOT_RUN** | não há tabelas de projetos/instalações |
+| Recuperação de senha, verificação de senha vazada, alertas ao usuário | **NOT_RUN** | dependem de provedores adiados (ADR 0007) |
 
-Comandos: `.\scripts\dev-db.ps1 init`, `.\scripts\test-db.ps1`, `go test -race -count=1 -v ./internal/platform/database/`,
-`CGO_ENABLED=0 go tool sqlc generate`, `go vet ./...`, `gofmt -l .`, `go run ./cmd/migrate up|status`.
+Defeito encontrado e corrigido no próprio harness: `httptest.Server.Client()` devolve sempre o mesmo cliente, e os
+"navegadores" de teste compartilhavam o cookie jar (falso positivo/negativo). Corrigido antes do resultado acima.
 
-## 4. Pendências e riscos
-- **Bloqueio de produto:** Pacote MVP e OpenAPI oficiais. Sem eles, Fases 4–7 não começam (ADR 0005).
-- Fase 2 precisa: tabela `security_events` (falhas de login sem tenant), função de claim do outbox entre tenants
-  para o worker, CSRF por sessão, rate limit, Argon2id (biblioteca a escolher em ADR), migrator do River.
-- `role_assignments.scope_id` polimórfico sem FK até existirem equipes/projetos.
-- RLS não protege contra aplicação comprometida (ADR 0003); autorização por grant no backend é obrigatória.
-- Checksum do zip do PostgreSQL não conferido contra fonte oficial (ADR 0002).
-- Risco comercial (demanda/preço) permanece documentado, não bloqueia engenharia (ADR-021).
+## 4. Skills, MCPs e ferramentas usados
+- Skills carregadas: `security` e `api-design` (antes da camada de autenticação). Advisor consultado antes da Fase 2.
+- MCPs: nenhum útil disponível para esta etapa (context7 e shadcn não conectaram; GitHub sem remoto do projeto).
+  Versões conferidas no proxy do Go, no README da tag v2.8.2 do oapi-codegen e no README do kin-openapi.
 
-## 5. Backlog imediato
-1. Fase 2: `cmd/api` com Chi, config, logging estruturado, health `/health/live` e `/health/ready`, shutdown gracioso.
-2. Sessão: login/logout/sessão com cookie `__Host-`, CSRF, Argon2id, rate limit, eventos de segurança.
-3. Autorização: avaliador de permissões (deny by default) sobre `ListEffectivePermissions` + auditoria de negação.
-4. Outbox → SSE e River (migrator próprio, worker separado).
-5. OpenAPI 3.1.1 inicial para auth/tenant/members (contract-first) e geradores (ADR de bootstrap).
-6. Teste de expiração absoluta com relógio controlado; teste de migration sobre dados de tenant existentes.
+## 5. Pendências e riscos
+- **Bloqueio de produto:** Pacote MVP e OpenAPI oficial.
+- River (migrator próprio + worker) e dispatcher do outbox → SSE: ainda não implementados.
+- Fluxos que dependem de e-mail (convite, recuperação de senha, alertas): adiados com o provedor.
+- Rate limit por processo; IP via `RemoteAddr` (ADR 0007).
+- `role_assignments.scope_id` sem FK até existirem equipes/projetos.
+- RLS não protege contra aplicação comprometida (ADR 0003).
+- TDM-GCC 10.3 não linka o sqlc com cgo; usar `CGO_ENABLED=0 go tool sqlc` (o `-race` funciona).
 
-## 6. Prompt de retomada
+## 6. Próximas etapas sugeridas
+1. **Fase 3 — frontend**: Vite + Vue 3 + TS, Router, Pinia, TanStack Query (sem persistência), Tailwind + shadcn-vue,
+   cliente tipado do contrato (`openapi-typescript`), tela de login, seleção de empresa, layout responsivo, Playwright.
+2. River + outbox dispatcher + `GET /api/v1/events` (SSE) com autorização por evento.
+3. Quando o Pacote MVP chegar: comparar com migrations/contrato e iniciar a Fase 4 (comercial).
+
+## 7. Prompt de retomada
 ```
 Retome o projeto da plataforma SaaS para integradoras solares em a pasta local do repositório.
 Use o PROMPT MASTER anterior como instrução principal. Antes de tudo:
-1) leia README.md, docs/CONTINUIDADE.md e docs/adr/0001..0005;
-2) rode `git log --oneline` e `git status`, depois `.\scripts\dev-db.ps1 start` e `.\scripts\test-db.ps1`
-   e confirme que todos os testes passam (REQUIRE_DB=1);
-3) verifique se chegaram o Pacote de Especificação do MVP e o OpenAPI oficial (procure .md/.yaml na pasta do
-   projeto e em Downloads). Se chegaram, compare com as migrations 00001–00006 e registre divergências em ADR
-   antes de modelar CRM/propostas/projetos.
-Próxima entrega: Fase 2 (fundação do backend) conforme a seção 5 do relatório de continuidade.
-Não edite migrations já aplicadas; crie migrations novas. Não faça push sem autorização explícita.
+1) leia README.md, docs/CONTINUIDADE.md e docs/adr/0001..0007;
+2) rode `git log --oneline` e `git status`, `.\scripts\dev-db.ps1 start` e `.\scripts\test-db.ps1`
+   e confirme que tudo passa (REQUIRE_DB=1);
+3) verifique se chegaram o Pacote de Especificação do MVP e o OpenAPI oficial (pasta do projeto e Downloads);
+   se chegaram, compare com migrations 00001–00007 e com contracts/openapi/v1/openapi.yaml e registre
+   divergências em ADR antes de modelar CRM/propostas/projetos.
+Próxima entrega: Fase 3 (fundação do frontend) ou River/SSE, conforme a seção 6.
+Não edite migrations já aplicadas; mudança de rota exige mudança no contrato. Não faça push sem autorização.
 ```

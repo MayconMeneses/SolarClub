@@ -196,3 +196,46 @@ func TestSessionIdleRenewalCannotExceedAbsoluteDeadline(t *testing.T) {
 	})
 	requireSQLState(t, err, "23514")
 }
+
+// A renovação usada pelo middleware (TouchSession) nunca passa do prazo absoluto e respeita o intervalo mínimo.
+func TestTouchSessionCapsAtAbsoluteDeadline(t *testing.T) {
+	requireDB(t)
+	a := newTenant(t, "Solar Renovação")
+	newSession(t, a.UserID, nil, time.Hour, 2*time.Hour)
+	owner, err := pgx.Connect(t.Context(), ownerURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer owner.Close(context.Background())
+	touch := func() (int64, time.Time, time.Time) {
+		var n int64
+		var idle, abs time.Time
+		err := database.InUserTx(t.Context(), appPool, a.UserID, func(ctx context.Context, q *dbgen.Queries, tx pgx.Tx) error {
+			var id uuid.UUID
+			if err := tx.QueryRow(ctx, "SELECT id FROM auth_sessions WHERE user_id = $1", a.UserID).Scan(&id); err != nil {
+				return err
+			}
+			var err error
+			if n, err = q.TouchSession(ctx, dbgen.TouchSessionParams{ID: id, IdleSeconds: 3600}); err != nil {
+				return err
+			}
+			return tx.QueryRow(ctx, "SELECT idle_expires_at, absolute_expires_at FROM auth_sessions WHERE id = $1", id).Scan(&idle, &abs)
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n, idle, abs
+	}
+	if n, _, _ := touch(); n != 0 {
+		t.Fatalf("sessão recém-criada não deveria ser regravada (intervalo mínimo de 60 s): %d", n)
+	}
+	// Faltam 10 minutos para o prazo absoluto e a última atividade foi há 2 minutos.
+	if _, err := owner.Exec(t.Context(), `UPDATE auth_sessions SET last_seen_at = now() - interval '2 minutes',
+		idle_expires_at = now() + interval '5 minutes', absolute_expires_at = now() + interval '10 minutes' WHERE user_id = $1`, a.UserID); err != nil {
+		t.Fatal(err)
+	}
+	n, idle, abs := touch()
+	if n != 1 || !idle.Equal(abs) {
+		t.Fatalf("renovação deveria parar no prazo absoluto: linhas=%d idle=%v abs=%v", n, idle, abs)
+	}
+}

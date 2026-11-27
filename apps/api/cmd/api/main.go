@@ -1,0 +1,62 @@
+// Processo HTTP da API. Configuração por ambiente (internal/platform/config); conecta como papel de execução.
+package main
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"net"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"integradoras/api/internal/app"
+	"integradoras/api/internal/platform/authn"
+	"integradoras/api/internal/platform/config"
+	"integradoras/api/internal/platform/httpserver"
+)
+
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, "api:", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	cfg, err := config.Load(nil)
+	if err != nil {
+		return fmt.Errorf("configuração inválida:\n%w", err)
+	}
+	var level slog.Level
+	_ = level.UnmarshalText([]byte(cfg.LogLevel))
+	log := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: level}))
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	pctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	pool, err := pgxpool.New(pctx, cfg.DatabaseURL)
+	cancel()
+	if err != nil {
+		return fmt.Errorf("pool do banco: %w", err)
+	}
+	defer pool.Close()
+
+	hasher, err := authn.NewHasher(cfg.HashConcurrency)
+	if err != nil {
+		return err
+	}
+	handler := app.NewRouter(app.Deps{Config: cfg, Pool: pool, Hasher: hasher, Log: log, Limits: app.DefaultLimits()})
+	ln, err := net.Listen("tcp", cfg.HTTPAddr)
+	if err != nil {
+		return err
+	}
+	log.Info("api iniciada", "config", cfg.String())
+	err = httpserver.Run(ctx, httpserver.NewServer(cfg.HTTPAddr, handler, log), ln, cfg.TLSCertFile, cfg.TLSKeyFile, cfg.ShutdownTimeout)
+	log.Info("api encerrada")
+	return err
+}

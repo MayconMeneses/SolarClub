@@ -1,0 +1,8 @@
+# Gera só os tipos (DTOs) do contrato. Handlers são escritos à mão sobre Chi; a conformidade
+# rota a rota e resposta a resposta é verificada nos testes (docs/adr/0006).
+package: apitypes
+output: types.gen.go
+generate:
+  models: true
+output-options:
+  skip-prune: false

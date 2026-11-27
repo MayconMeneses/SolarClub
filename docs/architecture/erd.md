@@ -1,6 +1,8 @@
 # ERD físico — Release 0 (fundação)
 
-Fonte da verdade: `apps/api/db/migrations/*.sql`. Este diagrama acompanha as migrations 00001–00005.
+Fonte da verdade: `apps/api/db/migrations/*.sql`. Este diagrama acompanha as migrations 00001–00007
+(00006 só altera a função `auth_resolve_session`; 00007 cria `security_events`, global, sem tenant, append-only,
+somente INSERT para o papel de execução).
 Convenções (Especificação Técnica §4.5–§4.6): UUID gerado no backend (UUIDv7), `timestamptz` em UTC,
 `tenant_id NOT NULL` + `UNIQUE (tenant_id, id)` em toda tabela de empresa, FKs compostas entre tabelas de empresa,
 estados como `text` com `CHECK`.
@@ -18,6 +20,7 @@ erDiagram
   tenants ||--o{ roles : "papéis customizados"
   tenants ||--o{ audit_events : "trilha"
   tenants ||--o{ outbox_events : "eventos"
+  users |o--o{ security_events : "login, logout, bloqueio"
   tenants ||--o{ customers : "PROVISÓRIO"
   customers ||--o{ contacts : "(tenant_id, customer_id)"
   tenant_memberships |o--o{ customers : "responsável (tenant_id, owner_membership_id)"
@@ -32,6 +35,7 @@ erDiagram
   role_assignments { uuid id PK; uuid tenant_id; uuid membership_id; uuid role_id FK; text scope_type; uuid scope_id; timestamptz expires_at; timestamptz revoked_at }
   audit_events { uuid id PK; uuid tenant_id FK; text actor_type; text action; text resource_type; text outcome; jsonb metadata }
   outbox_events { uuid id PK; uuid tenant_id FK; text event_type; uuid aggregate_id; jsonb payload; timestamptz published_at }
+  security_events { uuid id PK; text event_type; text outcome; uuid user_id; uuid session_id; text reason_code }
   customers { uuid id PK; uuid tenant_id FK; text kind; text display_name; int version }
   contacts { uuid id PK; uuid tenant_id; uuid customer_id; text name }
 ```

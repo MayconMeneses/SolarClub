@@ -39,10 +39,11 @@ jobs:
       - name: go vet
         run: go vet ./...
 
-      - name: SQLC sem diferença em relação ao código versionado
+      - name: Código gerado (SQLC e tipos OpenAPI) sem diferença em relação ao versionado
         run: |
           CGO_ENABLED=0 go tool sqlc generate
-          git diff --exit-code -- db/generated
+          go generate ./internal/httpapi/apitypes
+          git diff --exit-code -- db/generated internal/httpapi/apitypes
 
       - name: Papéis e banco de teste
         env:

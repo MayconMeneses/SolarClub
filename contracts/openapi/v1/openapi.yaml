@@ -1,0 +1,350 @@
+openapi: 3.1.1
+info:
+  title: Plataforma SaaS para integradoras solares — API
+  version: 0.2.0
+  summary: Contrato inicial (Fase 2) — identidade, sessão, tenant e membros.
+  description: |
+    Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
+    contra este arquivo nos testes (`apps/api/internal/httpapi`).
+
+    Regras gerais:
+    - Mesma origem: interface em `/`, API em `/api/v1`. Sessão por cookie opaco `__Host-session`.
+    - Métodos que alteram estado exigem `X-CSRF-Token` (recebido em SessionInfo) e `Content-Type: application/json`
+      quando houver corpo.
+    - Erros seguem Problem Details (RFC 9457), sem stack trace, SQL ou segredo.
+    - Fora deste contrato por decisão: redefinição de senha (depende de provedor de e-mail, adiado),
+      convite de membros (idem) e cadastro de empresa (feito por `cmd/bootstrap`, sem HTTP).
+servers:
+  - url: /
+security:
+  - sessionCookie: []
+tags:
+  - name: health
+  - name: auth
+  - name: tenants
+  - name: members
+
+paths:
+  /health/live:
+    get:
+      tags: [health]
+      operationId: healthLive
+      summary: Processo vivo
+      security: []
+      responses:
+        "200":
+          description: Vivo.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HealthStatus" }
+
+  /health/ready:
+    get:
+      tags: [health]
+      operationId: healthReady
+      summary: Dependências essenciais disponíveis
+      security: []
+      responses:
+        "200":
+          description: Pronto.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HealthStatus" }
+        "503":
+          description: Dependência indisponível (sem detalhes internos).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HealthStatus" }
+
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Entrar com e-mail e senha
+      description: |
+        Sempre cria uma sessão nova (nunca reaproveita cookie recebido). E-mail inexistente, senha errada e
+        conta bloqueada recebem a mesma resposta 401. Exige `Origin` da própria aplicação.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+      responses:
+        "200":
+          description: Sessão criada; cookie `__Host-session` enviado em `Set-Cookie`.
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionInfo" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+        "415": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+
+  /api/v1/auth/session:
+    get:
+      tags: [auth]
+      operationId: getSession
+      summary: Sessão atual, empresa ativa, permissões e token CSRF
+      responses:
+        "200":
+          description: Sessão válida.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionInfo" }
+        "401": { $ref: "#/components/responses/Problem" }
+
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Encerrar a sessão no servidor
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "204":
+          description: Sessão revogada e cookie removido.
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /api/v1/tenants:
+    get:
+      tags: [tenants]
+      operationId: listMyTenants
+      summary: Empresas em que o usuário tem membership ativo
+      responses:
+        "200":
+          description: Lista de empresas.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                additionalProperties: false
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/TenantSummary" }
+        "401": { $ref: "#/components/responses/Problem" }
+
+  /api/v1/tenants/current:
+    get:
+      tags: [tenants]
+      operationId: getCurrentTenant
+      summary: Empresa ativa da sessão
+      responses:
+        "200":
+          description: Empresa ativa.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tenant" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /api/v1/tenants/{tenantId}/select:
+    post:
+      tags: [tenants]
+      operationId: selectTenant
+      summary: Escolher a empresa ativa
+      description: Gira o token de sessão e o token CSRF. Empresa sem membership ativo responde 404.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - name: tenantId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Empresa selecionada; novo cookie em `Set-Cookie`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionInfo" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /api/v1/members:
+    get:
+      tags: [members]
+      operationId: listMembers
+      summary: Membros da empresa ativa
+      description: Exige a permissão `tenant.member.read`. Paginação por cursor, ordem estável por ID.
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: cursor
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Página de membros.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MemberPage" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+  /api/v1/members/{membershipId}/revoke:
+    post:
+      tags: [members]
+      operationId: revokeMember
+      summary: Revogar membro da empresa ativa
+      description: |
+        Exige `tenant.member.manage`. Revoga também as atribuições de papel. Não é possível revogar o próprio
+        membership nem um Proprietário.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - name: membershipId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Membro revogado.
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-session
+
+  parameters:
+    CsrfToken:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      description: Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+      schema: { type: string, minLength: 20, maxLength: 200 }
+
+  responses:
+    Problem:
+      description: Erro no formato Problem Details.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties:
+        status: { type: string, enum: [ok, unavailable] }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email: { type: string, minLength: 3, maxLength: 320 }
+        password: { type: string, minLength: 1, maxLength: 1024 }
+
+    SessionInfo:
+      type: object
+      required: [user, active_tenant, csrf_token, idle_expires_at, absolute_expires_at, permissions]
+      additionalProperties: false
+      properties:
+        user: { $ref: "#/components/schemas/SessionUser" }
+        active_tenant:
+          oneOf:
+            - { $ref: "#/components/schemas/TenantSummary" }
+            - { type: "null" }
+        csrf_token: { type: string }
+        idle_expires_at: { type: string, format: date-time }
+        absolute_expires_at: { type: string, format: date-time }
+        permissions:
+          type: array
+          description: Permissões efetivas na empresa ativa (vazio sem empresa ativa).
+          items: { $ref: "#/components/schemas/PermissionGrant" }
+
+    SessionUser:
+      type: object
+      required: [id, display_name]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        display_name: { type: string }
+
+    PermissionGrant:
+      type: object
+      required: [code, scope]
+      additionalProperties: false
+      properties:
+        code: { type: string }
+        scope: { type: string, enum: [self, team, project, tenant, shared_resource] }
+
+    TenantSummary:
+      type: object
+      required: [id, name, membership_id]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        membership_id: { type: string, format: uuid }
+
+    Tenant:
+      type: object
+      required: [id, name, status, timezone]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        status: { type: string, enum: [active, suspended, closed] }
+        timezone: { type: string }
+
+    Member:
+      type: object
+      required: [membership_id, user_id, display_name, email, status]
+      additionalProperties: false
+      properties:
+        membership_id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        display_name: { type: string }
+        email: { type: string }
+        status: { type: string, enum: [invited, active, suspended, revoked] }
+
+    MemberPage:
+      type: object
+      required: [items, next_cursor]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Member" }
+        next_cursor:
+          type: [string, "null"]
+          format: uuid
+
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        request_id: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, code]
+            additionalProperties: false
+            properties:
+              field: { type: string }
+              code: { type: string }
