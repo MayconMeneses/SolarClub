@@ -25,6 +25,13 @@ acontecem antes de o backend saber o tenant. Com RLS estrita, essas leituras dev
 - Inserção em `users` é permitida ao papel de execução (cadastro/convite criam identidade global); quem pode
   convidar é decidido pelo backend.
 
+## Complementos (2026-11-26, mesma sessão)
+- `auth_resolve_session` (migration 00006) devolve `active_tenant_id` só se o membership do usuário nesse tenant
+  e o tenant estiverem ativos; caso contrário a sessão segue válida, mas sem tenant. Sem isso, um membro suspenso
+  continuaria acessando a empresa até a sessão expirar.
+- As três funções são chamadas em `internal/platform/database/auth.go` (scan explícito), porque o SQLC 1.31.1 não
+  infere colunas de funções `RETURNS TABLE`.
+
 ## Consequências
 - Risco residual: as funções devolvem dados a qualquer sessão do papel de execução que conheça o e-mail
   (hash) ou o token (sessão). É o mínimo necessário para autenticar; rate limit e mensagens não enumeráveis

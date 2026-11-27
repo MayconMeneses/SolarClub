@@ -35,27 +35,32 @@ Decisão do proprietário (2026-11-26): seguir só o Release 0 → ADR 0005.
   remoto do projeto.
 - sqlc com cgo não linka com o TDM-GCC 10.3 instalado (`__stack_chk_fail`); usar `CGO_ENABLED=0 go tool sqlc`
   (parser wasm). `go test -race` funciona com o mesmo gcc.
-- Busca de novas skills no GitHub: não feita nesta sessão; as skills locais (database, security, testing-validation,
-  architecture) cobriram a Fase 1.
+- Skills: nenhuma skill foi carregada nesta sessão. As regras globais do proprietário (engenharia, validação
+  empírica) e o advisor (duas consultas: antes de começar e antes de concluir) orientaram o trabalho.
+  Busca de novas skills no GitHub: não feita. Recomendado carregar `database` e `security` na revisão da Fase 2.
 
 ### Repositório
 Pasta vazia no início; sem Git, sem remoto. `git init` local feito nesta sessão (branch `main`). Nenhum push.
 
 ## 2. O que foi entregue (Fase 1 — fundação de dados)
-- Migrations Goose 00001–00005: identidade, tenancy, sessões, RBAC, seeds, auditoria append-only, outbox,
-  par provisório customers/contacts. FKs compostas, `UNIQUE (tenant_id, id)`, índices mínimos.
+- Migrations Goose 00001–00006: identidade, tenancy, sessões, RBAC, seeds, auditoria append-only, outbox,
+  par provisório customers/contacts e (00006) correção de segurança: a sessão só entrega o tenant se o membership
+  e o tenant continuarem ativos — achado da revisão final, antes disso um membro suspenso manteria acesso. FKs compostas, `UNIQUE (tenant_id, id)`, índices mínimos.
 - RLS em todas as tabelas (exceto o catálogo `permissions`), FORCE nas tabelas de empresa (exceções: ADR 0004).
 - Papéis `solar_owner` / `app_runtime` / `solar_app` (ADR 0003); funções `SECURITY DEFINER` para login e sessão.
 - SQLC + PGX v5 com código gerado em `db/generated/dbgen`; `database.InTenantTx` / `InUserTx` / `InAnonymousTx`.
 - `cmd/migrate` (up/down/status) com Goose via `pgx/v5/stdlib`.
-- 13 testes de integração (27 casos com subtestes) contra PostgreSQL real com o papel de execução.
+- 14 testes de integração de topo + 15 subtestes, contra PostgreSQL real com o papel de execução, em 4 arquivos por assunto.
 - Docs: ADR 0001–0005, ERD, matriz RBAC, runbook de banco/testes, README, CI (não executado).
 
 ## 3. Evidências (comandos realmente executados)
 | Gate | Resultado | Evidência |
 |---|---|---|
 | Migrations up em banco limpo, down até 0, up de novo | **PASS** | `TestMain` (`resetAndMigrate`) a cada execução |
-| Migrations em `solar_dev` via `go run ./cmd/migrate up` e `status` | **PASS** | 5 migrations `applied` |
+| Migrations em `solar_dev` via `go run ./cmd/migrate up` e `status` | **PASS** | 00001–00005 aplicadas; depois upgrade para 00006 sobre o banco já migrado (com seeds) |
+| Sessão perde o tenant quando o membership é suspenso ou não existe | **PASS** | `TestSessionDropsTenantWhenMembershipNotActive`; falha sem a 00006 (verificado) |
+| Renovação por inatividade não ultrapassa o prazo absoluto | **PASS** | `TestSessionIdleRenewalCannotExceedAbsoluteDeadline` (CHECK 23514) |
+| SQLC sem divergência e `sqlc vet` | **PASS** | `go tool sqlc generate` + `git diff --exit-code -- db/generated`; `go tool sqlc vet` |
 | Papel de execução sem superuser/BYPASSRLS/ownership | **PASS** | `TestRuntimeRoleIsNotPrivileged` |
 | RLS habilitada + FORCE onde exigido | **PASS** | `TestEveryTableHasRowLevelSecurity` |
 | Tenant A × B: ler, listar/exportar, alterar, excluir, gravar com tenant alheio, mover registro | **PASS** | `TestCrossTenantIsolation` |
@@ -71,8 +76,10 @@ Pasta vazia no início; sem Git, sem remoto. `git init` local feito nesta sessã
 | Sensibilidade dos testes (mutação: política `USING (true)`) | **PASS** | 3 testes falharam como esperado; migration restaurada |
 | `gofmt`, `go vet`, `go test -race` | **PASS** | executados em 2026-11-26 |
 | CI GitHub Actions | **NOT_RUN** | sem remoto |
-| Migrations sobre banco com dados anteriores | **NOT_RUN** | ainda não há migration posterior a dados existentes |
-| Expiração absoluta de sessão | **NOT_RUN** | coberta só pela mesma função; falta teste dedicado |
+| Migrations sobre banco com dados de negócio anteriores | **NOT_RUN** | 00006 subiu sobre banco com seeds, mas sem dados de tenant; repetir quando houver migration que altere tabela de negócio |
+| Expiração absoluta por relógio (sessão viva até o prazo absoluto) | **NOT_RUN** | o CHECK impede renovação além do prazo; falta teste com relógio controlado |
+| Prestador externo em projeto não atribuído | **NOT_RUN** | não existem tabelas de projetos/tarefas (depende do Pacote MVP) |
+| Cliente final em instalação alheia | **NOT_RUN** | não existem tabelas de instalações (portal é P1) |
 
 Comandos: `.\scripts\dev-db.ps1 init`, `.\scripts\test-db.ps1`, `go test -race -count=1 -v ./internal/platform/database/`,
 `CGO_ENABLED=0 go tool sqlc generate`, `go vet ./...`, `gofmt -l .`, `go run ./cmd/migrate up|status`.
@@ -92,7 +99,7 @@ Comandos: `.\scripts\dev-db.ps1 init`, `.\scripts\test-db.ps1`, `go test -race -
 3. Autorização: avaliador de permissões (deny by default) sobre `ListEffectivePermissions` + auditoria de negação.
 4. Outbox → SSE e River (migrator próprio, worker separado).
 5. OpenAPI 3.1.1 inicial para auth/tenant/members (contract-first) e geradores (ADR de bootstrap).
-6. Teste dedicado de expiração absoluta; teste de migration sobre dados existentes quando houver 00006.
+6. Teste de expiração absoluta com relógio controlado; teste de migration sobre dados de tenant existentes.
 
 ## 6. Prompt de retomada
 ```
@@ -102,7 +109,7 @@ Use o PROMPT MASTER anterior como instrução principal. Antes de tudo:
 2) rode `git log --oneline` e `git status`, depois `.\scripts\dev-db.ps1 start` e `.\scripts\test-db.ps1`
    e confirme que todos os testes passam (REQUIRE_DB=1);
 3) verifique se chegaram o Pacote de Especificação do MVP e o OpenAPI oficial (procure .md/.yaml na pasta do
-   projeto e em Downloads). Se chegaram, compare com as migrations 00001–00005 e registre divergências em ADR
+   projeto e em Downloads). Se chegaram, compare com as migrations 00001–00006 e registre divergências em ADR
    antes de modelar CRM/propostas/projetos.
 Próxima entrega: Fase 2 (fundação do backend) conforme a seção 5 do relatório de continuidade.
 Não edite migrations já aplicadas; crie migrations novas. Não faça push sem autorização explícita.

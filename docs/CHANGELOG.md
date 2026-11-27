@@ -7,3 +7,5 @@
 - SQLC (pgx/v5) e `database.InTenantTx`; `cmd/migrate`.
 - Testes de integração de isolamento A/B, sessão, pool, auditoria e RBAC contra PostgreSQL 18.7.
 - ADRs 0001–0005, ERD, matriz RBAC, runbook, CI (não executado).
+- Migration 00006: sessão só entrega tenant com membership e tenant ativos (achado da revisão final), com testes.
+- Testes divididos por assunto (isolamento, autenticação, RBAC/auditoria).

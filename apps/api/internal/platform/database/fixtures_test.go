@@ -84,13 +84,13 @@ func newTenant(t *testing.T, name string) tenantFixture {
 }
 
 // newSession cria uma sessão para o usuário e devolve o hash do token (o token real nunca vai ao banco).
-func newSession(t *testing.T, userID uuid.UUID, idle, absolute time.Duration) []byte {
+func newSession(t *testing.T, userID uuid.UUID, activeTenant *uuid.UUID, idle, absolute time.Duration) []byte {
 	t.Helper()
 	token := newID(t).String() + newID(t).String()
 	sum := sha256.Sum256([]byte(token))
 	now := time.Now()
 	err := database.InUserTx(t.Context(), appPool, userID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
-		_, err := q.CreateSession(ctx, dbgen.CreateSessionParams{ID: newID(t), TokenHash: sum[:],
+		_, err := q.CreateSession(ctx, dbgen.CreateSessionParams{ID: newID(t), TokenHash: sum[:], ActiveTenantID: activeTenant,
 			IdleExpiresAt: now.Add(idle), AbsoluteExpiresAt: now.Add(absolute)})
 		return err
 	})
