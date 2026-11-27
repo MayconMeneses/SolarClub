@@ -1,0 +1,61 @@
+# CI do Release 0. Ainda não executado: o repositório não tem remoto configurado (ver docs/CONTINUIDADE.md).
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18.7
+        env:
+          POSTGRES_PASSWORD: ci-superuser-only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      OWNER_PW: ci-owner-${{ github.run_id }}
+      APP_PW: ci-app-${{ github.run_id }}
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+
+      - name: Formatação
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: SQLC sem diferença em relação ao código versionado
+        run: |
+          CGO_ENABLED=0 go tool sqlc generate
+          git diff --exit-code -- db/generated
+
+      - name: Papéis e banco de teste
+        env:
+          PGPASSWORD: ci-superuser-only
+        run: >
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1
+          -v owner_password="$OWNER_PW" -v app_password="$APP_PW"
+          -f ../../scripts/ci-bootstrap-db.sql
+
+      - name: Testes (migrations, RLS, isolamento A/B) com -race
+        env:
+          REQUIRE_DB: "1"
+        run: |
+          export TEST_DATABASE_OWNER_URL="postgres://solar_owner:${OWNER_PW}@localhost:5432/solar_test?sslmode=disable"
+          export TEST_DATABASE_APP_URL="postgres://solar_app:${APP_PW}@localhost:5432/solar_test?sslmode=disable"
+          go test -race -count=1 ./...

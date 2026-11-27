@@ -1,0 +1,45 @@
+# Banco local e testes de isolamento
+
+Somente dados sintéticos. Nada aqui serve para produção.
+
+## 1. Criar o banco local (uma vez)
+1. Baixe os binários oficiais do PostgreSQL 18.x para Windows (zip "binaries" da EDB) e extraia em
+   `%USERPROFILE%\.solar-dev\pgsql` (precisa existir `pgsql\bin\initdb.exe`). Fica fora do OneDrive de propósito.
+2. Rode:
+
+```powershell
+.\scripts\dev-db.ps1 init
+```
+
+Isso cria o cluster em `127.0.0.1:55432`, os papéis `solar_owner`, `app_runtime`, `solar_app` (ADR 0003),
+os bancos `solar_dev` e `solar_test`, e grava as URLs com senhas aleatórias em `%USERPROFILE%\.solar-dev\dev.env`.
+
+Depois de reiniciar o computador:
+
+```powershell
+.\scripts\dev-db.ps1 start
+```
+
+## 2. Rodar os testes de banco
+```powershell
+.\scripts\test-db.ps1
+```
+
+O script carrega `dev.env`, define `REQUIRE_DB=1` e roda `go test -race -count=1 ./...` em `apps/api`.
+Com `REQUIRE_DB=1`, banco ausente é **falha**, não skip. Sem essa variável, os testes de banco aparecem como
+SKIP (NOT_RUN), o que não é aprovação.
+
+O `TestMain` recria o schema `public` do banco `solar_test`, aplica as migrations, desce até a versão 0 e
+sobe de novo (prova de reversibilidade em banco limpo) antes de rodar os testes.
+
+## 3. Migrations em dev
+```powershell
+.\scripts\dev-db.ps1 env   # mostra onde está o dev.env
+```
+Com `DATABASE_OWNER_URL` definida: `go run ./cmd/migrate up|down|status` dentro de `apps/api`.
+
+## 4. Regenerar o código SQLC
+```powershell
+cd apps/api; go tool sqlc generate; go tool sqlc vet
+```
+CI deve falhar se `sqlc generate` produzir diff.

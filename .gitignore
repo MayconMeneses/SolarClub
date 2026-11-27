@@ -1,0 +1,22 @@
+# Segredos e ambientes locais: nunca versionar.
+.env
+.env.*
+*.pw
+dev.env
+
+# Build e dependências
+/apps/api/bin/
+node_modules/
+dist/
+coverage/
+*.test
+*.out
+
+# Editores e SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Extrações temporárias
+.spec_extract.txt

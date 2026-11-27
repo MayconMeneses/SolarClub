@@ -1,0 +1,40 @@
+# Plataforma SaaS para integradoras solares
+
+Nome comercial ainda não definido ("SolarClaim" é só codinome histórico). Monólito modular multi-tenant:
+Go (Chi, PGX v5, SQLC, Goose, River) + Vue 3 (Fase 3) + PostgreSQL com RLS.
+
+**Estado atual:** Fase 1 — fundação de dados do Release 0 (identidade, tenancy, RBAC, auditoria, outbox, RLS).
+Detalhes e próximos passos em [docs/CONTINUIDADE.md](docs/CONTINUIDADE.md).
+
+## Estrutura
+| Caminho | Conteúdo |
+|---|---|
+| `apps/api` | Módulo Go (`integradoras/api`) |
+| `apps/api/db/migrations` | Migrations Goose do schema de negócio (fonte da verdade do banco) |
+| `apps/api/db/queries` | SQL fonte do SQLC |
+| `apps/api/db/generated/dbgen` | Código gerado pelo SQLC — não editar |
+| `apps/api/internal/platform/database` | Transação com contexto de tenant (`InTenantTx`) e testes de isolamento |
+| `apps/api/cmd/migrate` | Comando controlado de migrations |
+| `contracts/openapi/v1` | Contrato OpenAPI (a criar; o arquivo oficial não foi entregue) |
+| `docs/adr` | Registro de decisões |
+| `docs/architecture` | ERD, matriz RBAC |
+| `docs/runbooks` | Procedimentos (banco local, testes) |
+| `scripts` | Bootstrap do banco local e execução de testes |
+
+## Começar
+Pré-requisitos: Go 1.27 (o toolchain 1.27.4 é baixado automaticamente) e PostgreSQL 18.x portátil.
+Passo a passo em [docs/runbooks/testes-banco.md](docs/runbooks/testes-banco.md).
+
+```powershell
+.\scripts\dev-db.ps1 init
+```
+
+```powershell
+.\scripts\test-db.ps1
+```
+
+## Regras que não podem ser quebradas
+- Tabela com `tenant_id` só é acessada por `database.InTenantTx`; o tenant vem da sessão, nunca do request.
+- A aplicação conecta como `solar_app` (sem superuser, sem BYPASSRLS, sem ser dono de tabela).
+- Migrations antigas já aplicadas não são editadas; mudanças vão em migration nova.
+- Sem dados reais de clientes: só dados sintéticos até os gates de segurança do Release 4.
