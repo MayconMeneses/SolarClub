@@ -132,7 +132,7 @@ não trava mais (pg_ctl sem espera + pg_isready).
 cookie); (2) vue-router grava `vue-router:scroll` no sessionStorage (só números) → aceito e verificado; (3) com 8
 workers o login passou de 5 s por disputa de CPU (API sozinha: 70 ms em série) → 3 workers.
 
-**Desvio aguardando aceite:** componentes próprios no padrão shadcn-vue em vez do CLI (ADR 0008).
+**Desvio decidido:** componentes próprios no padrão shadcn-vue em vez do CLI (ADR 0008; escolha delegada pelo proprietário em 2026-11-27).
 **Processo:** o commit `ad17950` entrou com 2 testes Vitest falhando (cadeia de comandos com `;`); corrigido em `0f36360`.
 
 **Pendente:** PWA (só assets públicos), ESLint, política de privacidade e termos (texto jurídico), status 404 real
