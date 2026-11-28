@@ -95,7 +95,7 @@ Defeitos encontrados e corrigidos neste ciclo:
 
 ## 7. Prompt de retomada
 ```
-Retome o projeto da plataforma SaaS para integradoras solares em a pasta local do repositório.
+Retome o projeto da plataforma SaaS para integradoras solares na pasta local do repositório.
 Use o PROMPT MASTER anterior como instrução principal. Antes de tudo:
 1) leia README.md, docs/CONTINUIDADE.md e docs/adr/0001..0012;
 2) rode `git log --oneline` e `git status`, `.\scripts\dev-db.ps1 start` e `.\scripts\test-db.ps1`
@@ -252,7 +252,8 @@ de dados).
   rota, só no Chromium; e o worker busca a navegação com `cache: 'no-store'`). Depois: PWA 24/24 nos 4 navegadores,
   Firefox 15/15 (a11y + comercial) e rodada completa final 63/63.
 - README com capturas de tela (`docs/images`, dados sintéticos) geradas por `e2e/readme-shots.spec.ts`.
-- Repositório: https://github.com/MayconMeneses/SolarClub (privado), branch `main`.
+- Repositório: https://github.com/MayconMeneses/SolarClub (público para consulta, todos os direitos reservados;
+  ver `LICENSE`), branch `main`. Commits com o e-mail privado do GitHub.
 
 ## 10. Próximas etapas sugeridas
 1. Quando o Pacote MVP chegar: comparar com o ADR 0011 (H4–H14) e migrar o comercial provisório.

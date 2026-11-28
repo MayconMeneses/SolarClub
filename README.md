@@ -86,3 +86,7 @@ cd apps\web; $env:E2E_README_SHOTS='1'; npm run e2e -- --project=chromium readme
 - Migrations já aplicadas não são editadas; mudança vai em migration nova. Rota nova exige mudança no contrato.
 - Sem dados reais de clientes: só dados sintéticos até os gates de segurança.
 - Nenhum segredo no repositório (`.env`, senhas e chaves ficam fora; ver `.gitignore`).
+
+## Licença
+Código público **apenas para consulta**. Todos os direitos reservados: não é permitido usar, copiar, modificar ou
+distribuir sem autorização por escrito do titular. Ver [LICENSE](LICENSE).
