@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 2026-11-28 — Timeline automática (ADR 0014, provisório)
+- Migration 00016: eventos da oportunidade gravados na mesma transação da ação (etapa, responsável, proposta criada,
+  enviada e aceita, projeto, documento enviado/verificado/recusado, tarefa criada/concluída).
+- `GET /api/v1/opportunities/{id}/timeline` junta eventos e atividades. Contrato 0.7.0.
+- Tela: painel "Histórico" na oportunidade. Achado pelo teste e corrigido: o aceite não registrava a mudança para
+  "Ganha".
+
 ## 2026-11-27 — Documentos (ADR 0013, provisório)
 - Fluxo da Especificação §9.3 atrás de interfaces: intenção, link de envio de uso único, conclusão com checksum,
   quarentena, verificação no worker (River), download curto e auditado. Armazenamento local e varredura de

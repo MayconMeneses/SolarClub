@@ -109,6 +109,19 @@ type OpportunityActivity struct {
 	CreatedAt          time.Time
 }
 
+type OpportunityEvent struct {
+	ID                uuid.UUID
+	TenantID          uuid.UUID
+	OpportunityID     uuid.UUID
+	Kind              string
+	ActorMembershipID *uuid.UUID
+	FromValue         *string
+	ToValue           *string
+	RefID             *uuid.UUID
+	RefLabel          *string
+	OccurredAt        time.Time
+}
+
 type OpportunityTask struct {
 	ID                      uuid.UUID
 	TenantID                uuid.UUID

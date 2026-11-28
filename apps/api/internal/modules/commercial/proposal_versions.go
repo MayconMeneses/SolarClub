@@ -3,6 +3,7 @@ package commercial
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -73,7 +74,7 @@ func (h *Handlers) saveProposalDraft(w http.ResponseWriter, r *http.Request) {
 	}
 	ev := audit.Event{Action: "proposal.version.save", ResourceType: "proposal", ResourceID: &id}
 	var out apitypes.ProposalVersion
-	err := h.withDraft(r, p, id, number, func(ctx context.Context, q *dbgen.Queries, v dbgen.PropLockVersionRow) error {
+	err := h.withDraft(r, p, id, number, func(ctx context.Context, q *dbgen.Queries, _ draftCtx, v dbgen.PropLockVersionRow) error {
 		if int(v.Revision) != req.Revision {
 			return conflictError{"version_conflict", "O rascunho foi alterado por outra pessoa. Recarregue e tente de novo."}
 		}
@@ -118,7 +119,7 @@ func (h *Handlers) sendProposalVersion(w http.ResponseWriter, r *http.Request) {
 	}
 	ev := audit.Event{Action: "proposal.version.send", ResourceType: "proposal", ResourceID: &id}
 	var out apitypes.ProposalVersion
-	err := h.withDraft(r, p, id, number, func(ctx context.Context, q *dbgen.Queries, v dbgen.PropLockVersionRow) error {
+	err := h.withDraft(r, p, id, number, func(ctx context.Context, q *dbgen.Queries, dc draftCtx, v dbgen.PropLockVersionRow) error {
 		lines, err := q.PropListLines(ctx, v.ID)
 		if err != nil {
 			return err
@@ -136,6 +137,10 @@ func (h *Handlers) sendProposalVersion(w http.ResponseWriter, r *http.Request) {
 		if err := q.PropSend(ctx, v.ID); err != nil {
 			return err
 		}
+		label := fmt.Sprintf("%s v%d", dc.prop.Code, v.Number)
+		if err := logEvent(ctx, q, dc.prop.OpportunityID, &dc.membership, timelineEvent{kind: "proposal_sent", refID: &dc.prop.ID, label: &label}); err != nil {
+			return err
+		}
 		if out, err = loadVersion(ctx, q, id, number); err != nil {
 			return err
 		}
@@ -144,10 +149,16 @@ func (h *Handlers) sendProposalVersion(w http.ResponseWriter, r *http.Request) {
 	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusOK, out) })
 }
 
+// draftCtx leva a proposta e quem age para dentro das operações sobre o rascunho.
+type draftCtx struct {
+	prop       dbgen.PropGetRow
+	membership uuid.UUID
+}
+
 // withDraft autoriza a escrita, confere alcance e oportunidade aberta e entrega a versão bloqueada, que precisa
 // estar em rascunho (H11).
 func (h *Handlers) withDraft(r *http.Request, p *authn.Principal, id uuid.UUID, number int32,
-	fn func(context.Context, *dbgen.Queries, dbgen.PropLockVersionRow) error) error {
+	fn func(context.Context, *dbgen.Queries, draftCtx, dbgen.PropLockVersionRow) error) error {
 	return database.InTenantTx(r.Context(), h.Pool, *p.TenantID, p.UserID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
 		a, err := authorize(ctx, q, "proposal.record.write")
 		if err != nil {
@@ -170,7 +181,7 @@ func (h *Handlers) withDraft(r *http.Request, p *authn.Principal, id uuid.UUID, 
 		if v.Status != "draft" {
 			return conflictError{"version_locked", "Versão enviada não pode ser alterada. Crie uma versão nova."}
 		}
-		return fn(ctx, q, v)
+		return fn(ctx, q, draftCtx{prop: prop, membership: a.membership}, v)
 	})
 }
 

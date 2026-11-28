@@ -327,6 +327,24 @@ func (e TenantStatus) Valid() bool {
 	}
 }
 
+// Defines values for TimelineItemSource.
+const (
+	TimelineItemSourceActivity TimelineItemSource = "activity"
+	TimelineItemSourceEvent    TimelineItemSource = "event"
+)
+
+// Valid indicates whether the value is a known member of the TimelineItemSource enum.
+func (e TimelineItemSource) Valid() bool {
+	switch e {
+	case TimelineItemSourceActivity:
+		return true
+	case TimelineItemSourceEvent:
+		return true
+	default:
+		return false
+	}
+}
+
 // Activity defines model for Activity.
 type Activity struct {
 	AuthorMembershipId openapi_types.UUID `json:"author_membership_id"`
@@ -775,6 +793,32 @@ type TenantSummary struct {
 	Id           openapi_types.UUID `json:"id"`
 	MembershipId openapi_types.UUID `json:"membership_id"`
 	Name         string             `json:"name"`
+}
+
+// TimelineItem defines model for TimelineItem.
+type TimelineItem struct {
+	ActorName *string            `json:"actor_name"`
+	Body      *string            `json:"body"`
+	FromValue *string            `json:"from_value"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Kind Atividade: note, call, meeting, visit, message. Evento: created, stage_changed, owner_changed,
+	// proposal_created, proposal_sent, proposal_accepted, project_created, document_added, document_verified,
+	// document_rejected, task_created, task_completed.
+	Kind       string              `json:"kind"`
+	OccurredAt time.Time           `json:"occurred_at"`
+	RefId      *openapi_types.UUID `json:"ref_id"`
+	RefLabel   *string             `json:"ref_label"`
+	Source     TimelineItemSource  `json:"source"`
+	ToValue    *string             `json:"to_value"`
+}
+
+// TimelineItemSource defines model for TimelineItem.Source.
+type TimelineItemSource string
+
+// TimelineList defines model for TimelineList.
+type TimelineList struct {
+	Items []TimelineItem `json:"items"`
 }
 
 // UploadIntent defines model for UploadIntent.

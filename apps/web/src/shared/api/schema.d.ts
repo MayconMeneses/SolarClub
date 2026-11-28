@@ -810,6 +810,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/opportunities/{opportunityId}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                opportunityId: components["parameters"]["OpportunityId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Timeline da oportunidade (eventos automáticos e atividades, mais recentes primeiro, até 300)
+         * @description Exige `opportunity.record.read` e alcance sobre a oportunidade (ADR 0014).
+         */
+        get: operations["getOpportunityTimeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1247,6 +1269,30 @@ export interface components {
             url: string;
             /** Format: date-time */
             expires_at: string;
+        };
+        TimelineItem: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            source: "event" | "activity";
+            /**
+             * @description Atividade: note, call, meeting, visit, message. Evento: created, stage_changed, owner_changed,
+             *     proposal_created, proposal_sent, proposal_accepted, project_created, document_added, document_verified,
+             *     document_rejected, task_created, task_completed.
+             */
+            kind: string;
+            /** Format: date-time */
+            occurred_at: string;
+            actor_name: string | null;
+            body: string | null;
+            from_value: string | null;
+            to_value: string | null;
+            /** Format: uuid */
+            ref_id: string | null;
+            ref_label: string | null;
+        };
+        TimelineList: {
+            items: components["schemas"]["TimelineItem"][];
         };
     };
     responses: {
@@ -2631,6 +2677,34 @@ export interface operations {
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getOpportunityTimeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                opportunityId: components["parameters"]["OpportunityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Timeline. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelineList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

@@ -113,6 +113,9 @@ func (h *Handlers) createOpportunity(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
+		if err := logEvent(ctx, q, id, &a.membership, timelineEvent{kind: "created"}); err != nil {
+			return err
+		}
 		return success(ctx, q, p, ev)
 	})
 	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusCreated, out) })
@@ -185,6 +188,20 @@ func (h *Handlers) updateOpportunity(w http.ResponseWriter, r *http.Request) {
 		}
 		if n != 1 {
 			return conflictError{"version_conflict", "A oportunidade foi alterada por outra pessoa. Recarregue e tente de novo."}
+		}
+		if params.Stage != cur.Stage {
+			if err := logEvent(ctx, q, id, &a.membership, timelineEvent{kind: "stage_changed", from: &cur.Stage, to: &params.Stage}); err != nil {
+				return err
+			}
+		}
+		if params.OwnerMembershipID != cur.OwnerMembershipID {
+			name, err := q.CrmMemberName(ctx, params.OwnerMembershipID)
+			if err != nil {
+				return err
+			}
+			if err := logEvent(ctx, q, id, &a.membership, timelineEvent{kind: "owner_changed", to: &name}); err != nil {
+				return err
+			}
 		}
 		o, err := q.CrmGetOpportunity(ctx, dbgen.CrmGetOpportunityParams{ID: id})
 		out = opportunityDTO(o)

@@ -271,3 +271,37 @@ func TestDocumentsIsolationAndStateGuard(t *testing.T) {
 		requireSQLState(t, err, "42501")
 	})
 }
+
+// Eventos da timeline (ADR 0014): só inclusão pela aplicação e invisíveis para outra empresa.
+func TestOpportunityEventsAppendOnly(t *testing.T) {
+	a := newTenant(t, "Evento A")
+	b := newTenant(t, "Evento B")
+	opp, evID := newID(t), newID(t)
+	if err := inTenant(t, a, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
+		if _, err := q.CrmCreateOpportunity(ctx, dbgen.CrmCreateOpportunityParams{ID: opp, CustomerID: a.CustomerID,
+			OwnerMembershipID: a.MembershipID, Title: "Opp"}); err != nil {
+			return err
+		}
+		return q.EventInsert(ctx, dbgen.EventInsertParams{ID: evID, OpportunityID: opp, Kind: "created", ActorMembershipID: &a.MembershipID})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, sql := range []string{"UPDATE opportunity_events SET kind = 'stage_changed' WHERE id = $1", "DELETE FROM opportunity_events WHERE id = $1"} {
+		err := inTenant(t, a, func(ctx context.Context, _ *dbgen.Queries, tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, sql, evID)
+			return err
+		})
+		requireSQLState(t, err, "42501")
+	}
+	err := inTenant(t, b, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
+		rows, err := q.Timeline(ctx, opp)
+		if len(rows) != 0 {
+			t.Errorf("B viu a timeline de A")
+		}
+		if err != nil {
+			return err
+		}
+		return q.EventInsert(ctx, dbgen.EventInsertParams{ID: newID(t), OpportunityID: opp, Kind: "created"})
+	})
+	requireSQLState(t, err, "23503")
+}

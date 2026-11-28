@@ -74,12 +74,18 @@ func VerifyDocument(ctx context.Context, pool *pgxpool.Pool, rt storage.Runtime,
 				return err
 			}
 			ev.Action, ev.Reason = "document.file.reject", reason
+			if err := docEvent(ctx, q, a, "document_rejected", &reason); err != nil {
+				return err
+			}
 			return audit.Record(ctx, q, ev)
 		}
 		if err := q.DocMarkVerified(ctx, a.DocumentID); err != nil {
 			return err
 		}
 		ev.Action = "document.file.verify"
+		if err := docEvent(ctx, q, a, "document_verified", nil); err != nil {
+			return err
+		}
 		return audit.Record(ctx, q, ev)
 	})
 }
@@ -112,4 +118,19 @@ func inspect(ctx context.Context, rt storage.Runtime, d dbgen.DocLockRow) (strin
 		return reason, nil
 	}
 	return "", nil
+}
+
+// docEvent registra o resultado da verificação na timeline; o autor é quem concluiu o envio (se ainda for membro).
+func docEvent(ctx context.Context, q *dbgen.Queries, a VerifyDocumentArgs, kind string, reason *string) error {
+	d, err := q.DocOpportunity(ctx, a.DocumentID)
+	if err != nil {
+		return err
+	}
+	var actor *uuid.UUID
+	if m, err := q.MembershipOfUser(ctx, a.ActorUserID); err == nil {
+		actor = &m
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	return logEvent(ctx, q, d.OpportunityID, actor, timelineEvent{kind: kind, refID: &a.DocumentID, label: &d.OriginalName, to: reason})
 }

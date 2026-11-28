@@ -96,6 +96,9 @@ func (h *Handlers) createProposal(w http.ResponseWriter, r *http.Request) {
 		if out, err = loadProposal(ctx, q, a, id); err != nil {
 			return err
 		}
+		if err := logEvent(ctx, q, oppID, &a.membership, timelineEvent{kind: "proposal_created", refID: &id, label: &out.Code}); err != nil {
+			return err
+		}
 		return success(ctx, q, p, ev)
 	})
 	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusCreated, out) })

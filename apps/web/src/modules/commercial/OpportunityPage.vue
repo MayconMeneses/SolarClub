@@ -62,6 +62,7 @@ const save = useMutation({
   onSuccess: (o) => {
     queryClient.setQueryData(['opportunity', props.id], o)
     void queryClient.invalidateQueries({ queryKey: ['opportunities'] })
+    void queryClient.invalidateQueries({ queryKey: ['timeline'] })
   },
 })
 function submit() {

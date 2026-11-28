@@ -32,6 +32,7 @@ function replaceTask(t: Task) {
 async function refresh() {
   await queryClient.invalidateQueries({ queryKey: ['tasks'] })
   await queryClient.invalidateQueries({ queryKey: ['commercial-exceptions'] })
+  await queryClient.invalidateQueries({ queryKey: ['timeline'] })
 }
 
 const title = ref('')

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { api, ApiError, call } from '@/shared/api/client'
 import type { components } from '@/shared/api/schema'
 import { useSession } from '@/shared/session/session'
@@ -42,6 +42,13 @@ const docs = useQuery({
   // Enquanto algum documento está em verificação no worker, a lista é conferida de novo a cada 2 s.
   refetchInterval: (q) => (q.state.data?.items.some((d) => d.status === 'uploaded' || d.status === 'quarantined') ? 2000 : false),
 })
+// Quando o worker muda o estado de um documento, o histórico da oportunidade também mudou.
+watch(
+  () => docs.data.value?.items.map((d) => d.status).join(','),
+  (now, before) => {
+    if (before !== undefined && now !== before) void queryClient.invalidateQueries({ queryKey: ['timeline'] })
+  },
+)
 const unavailable = computed(() => docs.error.value instanceof ApiError && docs.error.value.status === 503)
 const canUpload = computed(() => !!props.opportunityId && canWork('document.file.upload'))
 
@@ -83,6 +90,7 @@ const upload = useMutation({
     file.value = null
     if (input.value) input.value.value = ''
     await queryClient.invalidateQueries({ queryKey: ['documents'] })
+    await queryClient.invalidateQueries({ queryKey: ['timeline'] })
   },
 })
 const hashes = new WeakMap<File, string>()

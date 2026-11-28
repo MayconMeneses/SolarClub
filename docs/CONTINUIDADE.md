@@ -97,7 +97,7 @@ Defeitos encontrados e corrigidos neste ciclo:
 ```
 Retome o projeto da plataforma SaaS para integradoras solares na pasta local do repositório.
 Use o PROMPT MASTER anterior como instrução principal. Antes de tudo:
-1) leia README.md, docs/CONTINUIDADE.md e docs/adr/0001..0013;
+1) leia README.md, docs/CONTINUIDADE.md e docs/adr/0001..0014;
 2) rode `git log --oneline` e `git status`, `.\scripts\dev-db.ps1 start` e `.\scripts\test-db.ps1`
    e confirme que tudo passa (REQUIRE_DB=1);
 3) para jobs: `go run ./cmd/migrate river-up` e `go run ./cmd/worker` (ADR 0009);
@@ -270,13 +270,18 @@ mínimo zero e campo de arquivo limitado); rodada completa final 67/67. **Interm
 (em cerca de 10 rodadas) no WebKit, a outra aba da proprietária não mostrou "Revogado" em 10 s; o trace mostra o canal
 SSE aberto e nenhuma nova busca da lista, mas não grava o conteúdo do canal. Se repetir, registrar o tráfego do SSE
 (API com E2E_API_LOG=1) antes de mexer no teste.
-**Onde paramos (2026-11-28):** próxima pendência é a timeline com eventos automáticos (mudança de etapa, envio e aceite
-de proposta, documentos).
+**Timeline (2026-11-28, ADR 0014):** feita. `TestTimelineRecordsEveryStep` confere os 15 eventos na ordem do caminho
+completo; `TestOpportunityEventsAppendOnly` (banco); E2E confere documento, aceite, projeto e mudança para Ganha no
+histórico.
+E2E em 2026-11-28: Chromium, celular e WebKit passaram nas 2 rodadas completas. Firefox **não verificado hoje**: falhas
+em pontos diferentes a cada rodada (login parado em "Entrando…" por mais de 10 s, página presa em "Carregando…", erro
+interno do navegador de teste ao fechar abas), com a máquina em 1,1 GB livres de 7,9 GB (WSL ~1 GB e 28 servidores
+MCP abertos). Sozinho, o Firefox passou 16/17 (falha: login lento). Rodar de novo com memória livre.
 
 ## 10. Próximas etapas sugeridas
 1. Quando o Pacote MVP chegar: comparar com o ADR 0011 (H4–H14) e migrar o comercial provisório.
 2. Escolher o provedor de armazenamento (S3 compatível) e de antivírus para ligar documentos em produção
-   (ADR 0013, BLOCKED); eventos automáticos na timeline.
+   (ADR 0013, BLOCKED).
 3. Eventos comerciais no tempo real com filtro por posse.
 4. Despacho externo do outbox (`published_at`) quando houver integração (e-mail/WhatsApp adiados).
 

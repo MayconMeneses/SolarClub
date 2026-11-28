@@ -87,6 +87,9 @@ func (h *Handlers) createTask(w http.ResponseWriter, r *http.Request) {
 		if out, err = oneTask(ctx, q, oppID, id); err != nil {
 			return err
 		}
+		if err := logEvent(ctx, q, oppID, &a.membership, timelineEvent{kind: "task_created", refID: &id, label: &out.Title}); err != nil {
+			return err
+		}
 		return success(ctx, q, p, ev)
 	})
 	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusCreated, out) })
@@ -129,6 +132,9 @@ func (h *Handlers) completeTask(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if out, err = oneTask(ctx, q, oppID, taskID); err != nil {
+			return err
+		}
+		if err := logEvent(ctx, q, oppID, &a.membership, timelineEvent{kind: "task_completed", refID: &taskID, label: &out.Title}); err != nil {
 			return err
 		}
 		return success(ctx, q, p, ev)

@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.6.0
+  version: 0.7.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -1103,6 +1103,27 @@ paths:
         "503": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /api/v1/opportunities/{opportunityId}/timeline:
+    parameters:
+      - $ref: "#/components/parameters/OpportunityId"
+    get:
+      tags: [opportunities]
+      operationId: getOpportunityTimeline
+      summary: Timeline da oportunidade (eventos automáticos e atividades, mais recentes primeiro, até 300)
+      description: Exige `opportunity.record.read` e alcance sobre a oportunidade (ADR 0014).
+      responses:
+        "200":
+          description: Timeline.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TimelineList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
 components:
   securitySchemes:
     sessionCookie:
@@ -1665,3 +1686,29 @@ components:
       properties:
         url: { type: string }
         expires_at: { type: string, format: date-time }
+    TimelineItem:
+      type: object
+      required: [id, source, kind, occurred_at, actor_name, body, from_value, to_value, ref_id, ref_label]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        source: { type: string, enum: [event, activity] }
+        kind:
+          type: string
+          description: |
+            Atividade: note, call, meeting, visit, message. Evento: created, stage_changed, owner_changed,
+            proposal_created, proposal_sent, proposal_accepted, project_created, document_added, document_verified,
+            document_rejected, task_created, task_completed.
+        occurred_at: { type: string, format: date-time }
+        actor_name: { type: [string, "null"] }
+        body: { type: [string, "null"] }
+        from_value: { type: [string, "null"] }
+        to_value: { type: [string, "null"] }
+        ref_id: { type: [string, "null"], format: uuid }
+        ref_label: { type: [string, "null"] }
+    TimelineList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/TimelineItem" } }

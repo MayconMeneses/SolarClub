@@ -21,6 +21,7 @@ func (h *Handlers) Mount(r chi.Router, requireSession func(http.Handler) http.Ha
 		r.Get("/opportunities/{opportunityId}", h.getOpportunity)
 		r.Patch("/opportunities/{opportunityId}", h.updateOpportunity)
 		r.Get("/opportunities/{opportunityId}/activities", h.listActivities)
+		r.Get("/opportunities/{opportunityId}/timeline", h.getTimeline)
 		r.Post("/opportunities/{opportunityId}/activities", h.createActivity)
 		r.Get("/opportunities/{opportunityId}/proposals", h.listProposals)
 		r.Post("/opportunities/{opportunityId}/proposals", h.createProposal)

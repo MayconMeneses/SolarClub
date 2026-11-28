@@ -84,6 +84,13 @@ func (h *Handlers) acceptProposalVersion(w http.ResponseWriter, r *http.Request)
 		if out, err = loadProject(ctx, q, a, projectID); err != nil {
 			return err
 		}
+		label := fmt.Sprintf("%s v%d", prop.Code, v.Number)
+		if err := logEvent(ctx, q, prop.OpportunityID, &a.membership, timelineEvent{kind: "proposal_accepted", refID: &prop.ID, label: &label}); err != nil {
+			return err
+		}
+		if err := logEvent(ctx, q, prop.OpportunityID, &a.membership, timelineEvent{kind: "project_created", refID: &projectID, label: &out.Code}); err != nil {
+			return err
+		}
 		if err := success(ctx, q, p, ev); err != nil {
 			return err
 		}
@@ -97,6 +104,10 @@ func createProject(ctx context.Context, q *dbgen.Queries, a access, prop dbgen.P
 		return uuid.Nil, err
 	}
 	if err := q.CrmMarkWon(ctx, prop.OpportunityID); err != nil {
+		return uuid.Nil, err
+	}
+	won := "won"
+	if err := logEvent(ctx, q, prop.OpportunityID, &a.membership, timelineEvent{kind: "stage_changed", from: &prop.OpportunityStage, to: &won}); err != nil {
 		return uuid.Nil, err
 	}
 	n, err := q.NextCounter(ctx, "project")

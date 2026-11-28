@@ -171,6 +171,12 @@ test('venda aceita vira projeto com a mesma versão, itens e valores', async ({ 
   await page.getByRole('link', { name: 'Oportunidades' }).click()
   await page.getByRole('link', { name: new RegExp(`Usina E2E ${tag}`) }).click()
   await expect(page.getByTestId('opportunity-stage')).toHaveText('Ganha')
+  // Histórico automático (ADR 0014): mudança para Ganha, aceite e projeto, além da atividade registrada à mão.
+  const history = page.getByTestId('activities-list')
+  await expect(history).toContainText('Etapa: Lead → Ganha')
+  await expect(history).toContainText(/Aceite registrado: P-\d{6,} v1/)
+  await expect(history).toContainText(/Projeto PRJ-\d{6,} criado/)
+  await expect(history).toContainText('Primeira visita técnica combinada')
 
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, baseURL: testInfo.project.use.baseURL })
   const owner = await ctx.newPage()
@@ -253,6 +259,9 @@ test('documento: envio, verificação no worker, download e o mesmo documento no
   await expect(list.getByText(`conta-${tag}.pdf`)).toBeVisible()
   // O worker verifica em segundo plano; a tela confere sozinha até ficar disponível.
   await expect(list.getByTestId('document-status-verified')).toBeVisible({ timeout: 30_000 })
+  // O histórico mostra o envio e a verificação feitos pelo worker.
+  await expect(page.getByTestId('activities-list')).toContainText(`Documento disponível: conta-${tag}.pdf`, { timeout: 15_000 })
+  await expect(page.getByTestId('activities-list')).toContainText(`Documento enviado: conta-${tag}.pdf`)
   await axe(page, 'oportunidade com documento', testInfo.project.name)
 
   // Arquivo que diz ser PDF mas não é: recusado pela verificação.

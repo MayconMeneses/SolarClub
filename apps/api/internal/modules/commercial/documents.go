@@ -170,7 +170,8 @@ func (h *Handlers) completeDocumentUpload(w http.ResponseWriter, r *http.Request
 		if err != nil {
 			return err
 		}
-		if _, err := reachDocument(ctx, q, a, id); err != nil {
+		doc, err := reachDocument(ctx, q, a, id)
+		if err != nil {
 			return err
 		}
 		d, err := q.DocLock(ctx, id)
@@ -191,6 +192,9 @@ func (h *Handlers) completeDocumentUpload(w http.ResponseWriter, r *http.Request
 					return err
 				}
 				if _, err := h.Jobs.InsertTx(ctx, tx, VerifyDocumentArgs{TenantID: *p.TenantID, DocumentID: id, ActorUserID: p.UserID}, nil); err != nil {
+					return err
+				}
+				if err := logEvent(ctx, q, doc.OpportunityID, &a.membership, timelineEvent{kind: "document_added", refID: &id, label: &doc.OriginalName}); err != nil {
 					return err
 				}
 			}
