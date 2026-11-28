@@ -147,7 +147,7 @@ func (q *Queries) ListAuditEvents(ctx context.Context, maxRows int32) ([]ListAud
 }
 
 const listOutboxAfter = `-- name: ListOutboxAfter :many
-SELECT seq, event_type, aggregate_id, created_at
+SELECT seq, event_type, aggregate_id, payload, created_at
 FROM outbox_events
 WHERE tenant_id = app_current_tenant() AND seq > $1::bigint
 ORDER BY seq
@@ -163,6 +163,7 @@ type ListOutboxAfterRow struct {
 	Seq         *int64
 	EventType   string
 	AggregateID uuid.UUID
+	Payload     []byte
 	CreatedAt   time.Time
 }
 
@@ -179,6 +180,7 @@ func (q *Queries) ListOutboxAfter(ctx context.Context, arg ListOutboxAfterParams
 			&i.Seq,
 			&i.EventType,
 			&i.AggregateID,
+			&i.Payload,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err

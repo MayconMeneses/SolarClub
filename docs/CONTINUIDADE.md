@@ -97,7 +97,7 @@ Defeitos encontrados e corrigidos neste ciclo:
 ```
 Retome o projeto da plataforma SaaS para integradoras solares na pasta local do repositório.
 Use o PROMPT MASTER anterior como instrução principal. Antes de tudo:
-1) leia README.md, docs/CONTINUIDADE.md e docs/adr/0001..0014;
+1) leia README.md, docs/CONTINUIDADE.md e docs/adr/0001..0015;
 2) rode `git log --oneline` e `git status`, `.\scripts\dev-db.ps1 start` e `.\scripts\test-db.ps1`
    e confirme que tudo passa (REQUIRE_DB=1);
 3) para jobs: `go run ./cmd/migrate river-up` e `go run ./cmd/worker` (ADR 0009);
@@ -283,6 +283,5 @@ MCP abertos). Sozinho, o Firefox passou 16/17 (falha: login lento). Reverificado
 1. Quando o Pacote MVP chegar: comparar com o ADR 0011 (H4–H14) e migrar o comercial provisório.
 2. Escolher o provedor de armazenamento (S3 compatível) e de antivírus para ligar documentos em produção
    (ADR 0013, BLOCKED).
-3. Eventos comerciais no tempo real com filtro por posse.
-4. Despacho externo do outbox (`published_at`) quando houver integração (e-mail/WhatsApp adiados).
+3. Despacho externo do outbox (`published_at`) quando houver integração (e-mail/WhatsApp adiados).
 

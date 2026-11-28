@@ -1,5 +1,10 @@
 # Histórico de mudanças
 
+## 2026-11-28 — Tempo real do comercial (ADR 0015)
+- `opportunity.changed` no outbox junto com cada evento da timeline e cada atividade; o SSE entrega ao vendedor só
+  os avisos das oportunidades dele (responsável gravado no payload interno, que não sai para o navegador).
+- A tela da oportunidade, as listas, as tarefas, os documentos e as pendências se atualizam sozinhos.
+
 ## 2026-11-28 — Limpeza de documentos abandonados
 - Migration 00017 e job periódico no worker: intenções de envio vencidas viram `expired`; envios não concluídos há
   mais de 1 dia viram `rejected` (`not_completed`), com o arquivo apagado e o registro no histórico. A função

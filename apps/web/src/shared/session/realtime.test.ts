@@ -65,6 +65,15 @@ describe('tempo real', () => {
     expect(spy).not.toHaveBeenCalled()
   })
 
+  it('opportunity.changed recarrega as consultas comerciais, não as de membros nem a sessão', () => {
+    const { spy } = setup(true)
+    FakeEventSource.instances[0]!.emit('opportunity.changed')
+    const keys = spy.mock.calls.map((c) => JSON.stringify((c[0] as { queryKey: unknown }).queryKey))
+    expect(keys).toEqual(expect.arrayContaining(['["opportunities"]', '["opportunity"]', '["timeline"]', '["commercial-exceptions"]']))
+    expect(keys).not.toContain('["members"]')
+    expect(keys).not.toContain('["session"]')
+  })
+
   it('stream fechado de vez recarrega a sessão; erro transitório não', () => {
     const { spy } = setup(true)
     const es = FakeEventSource.instances[0]!

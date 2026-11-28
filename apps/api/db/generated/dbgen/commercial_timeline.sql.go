@@ -12,6 +12,17 @@ import (
 	"github.com/google/uuid"
 )
 
+const crmOpportunityOwner = `-- name: CrmOpportunityOwner :one
+SELECT owner_membership_id FROM opportunities WHERE tenant_id = app_current_tenant() AND id = $1
+`
+
+func (q *Queries) CrmOpportunityOwner(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, crmOpportunityOwner, id)
+	var owner_membership_id uuid.UUID
+	err := row.Scan(&owner_membership_id)
+	return owner_membership_id, err
+}
+
 const docOpportunity = `-- name: DocOpportunity :one
 SELECT opportunity_id, original_name FROM documents WHERE tenant_id = app_current_tenant() AND id = $1
 `

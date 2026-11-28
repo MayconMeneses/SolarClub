@@ -2,6 +2,7 @@ package commercial
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -25,8 +26,27 @@ type timelineEvent struct {
 }
 
 func logEvent(ctx context.Context, q *dbgen.Queries, oppID uuid.UUID, actor *uuid.UUID, e timelineEvent) error {
-	return q.EventInsert(ctx, dbgen.EventInsertParams{ID: mustV7(), OpportunityID: oppID, Kind: e.kind, ActorMembershipID: actor,
-		FromValue: e.from, ToValue: e.to, RefID: e.refID, RefLabel: e.label})
+	if err := q.EventInsert(ctx, dbgen.EventInsertParams{ID: mustV7(), OpportunityID: oppID, Kind: e.kind, ActorMembershipID: actor,
+		FromValue: e.from, ToValue: e.to, RefID: e.refID, RefLabel: e.label}); err != nil {
+		return err
+	}
+	return notifyOpportunity(ctx, q, oppID)
+}
+
+// notifyOpportunity grava o aviso de tempo real na mesma transação (ADR 0015). O payload interno leva o
+// responsável atual, para o SSE entregar ao vendedor só o que é dele; o navegador recebe apenas tipo e ID.
+func notifyOpportunity(ctx context.Context, q *dbgen.Queries, oppID uuid.UUID) error {
+	owner, err := q.CrmOpportunityOwner(ctx, oppID)
+	if err != nil {
+		return err
+	}
+	payload, err := json.Marshal(map[string]uuid.UUID{"owner_membership_id": owner})
+	if err != nil {
+		return err
+	}
+	_, err = q.InsertOutboxEvent(ctx, dbgen.InsertOutboxEventParams{ID: mustV7(), EventType: "opportunity.changed",
+		AggregateType: "opportunity", AggregateID: oppID, Payload: payload})
+	return err
 }
 
 func (h *Handlers) getTimeline(w http.ResponseWriter, r *http.Request) {

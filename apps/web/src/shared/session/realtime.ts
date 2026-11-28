@@ -8,6 +8,18 @@ import { sessionKey } from './session'
  */
 export const invalidations: Record<string, QueryKey[]> = {
   'tenant.member.revoked': [['members']],
+  // ADR 0015: o servidor só manda ao vendedor os avisos das oportunidades dele. Só as consultas abertas na tela
+  // são buscadas de novo; as demais ficam marcadas como desatualizadas.
+  'opportunity.changed': [
+    ['opportunities'],
+    ['opportunity'],
+    ['timeline'],
+    ['tasks'],
+    ['documents'],
+    ['proposals'],
+    ['commercial-exceptions'],
+    ['projects'],
+  ],
 }
 
 export function useRealtime(enabled: Ref<boolean>): void {

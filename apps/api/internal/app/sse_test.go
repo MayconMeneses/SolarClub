@@ -12,6 +12,7 @@ import (
 
 type sseEvent struct {
 	ID, Type string
+	Raw      string // linha data: como chegou (para conferir que nada além do previsto sai no evento)
 	Data     struct {
 		Seq         int64  `json:"seq"`
 		Type        string `json:"type"`
@@ -62,7 +63,8 @@ func (c *client) openStream(lastEventID string) *sseConn {
 			case strings.HasPrefix(line, "event: "):
 				ev.Type = strings.TrimPrefix(line, "event: ")
 			case strings.HasPrefix(line, "data: "):
-				_ = json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &ev.Data)
+				ev.Raw = strings.TrimPrefix(line, "data: ")
+				_ = json.Unmarshal([]byte(ev.Raw), &ev.Data)
 			}
 		}
 	}()

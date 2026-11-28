@@ -92,6 +92,9 @@ func (h *Handlers) createActivity(w http.ResponseWriter, r *http.Request) {
 		if out.AuthorName, err = q.CrmMemberName(ctx, a.membership); err != nil {
 			return err
 		}
+		if err := notifyOpportunity(ctx, q, oppID); err != nil {
+			return err
+		}
 		return success(ctx, q, p, ev)
 	})
 	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusCreated, out) })

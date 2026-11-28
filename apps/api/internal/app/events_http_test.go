@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -234,5 +235,43 @@ func TestStreamDoesNotRenewIdleTimeout(t *testing.T) {
 	read(&after)
 	if !after.Equal(before) {
 		t.Fatalf("stream renovou a inatividade: %s → %s", before, after)
+	}
+}
+
+// opportunity.changed (ADR 0015): proprietária (escopo de empresa) recebe todos; o vendedor só os das oportunidades
+// dele; o colega não recebe os do outro; nada do responsável sai no evento.
+func TestStreamOpportunityChangedRespectsOwnership(t *testing.T) {
+	s := newServer(t, app.DefaultLimits())
+	f := newTenant(t, "Solar SSE Comercial")
+	owner, seller, other := s.newClient(), s.newClient(), s.newClient()
+	owner.login(f.OwnerEmail, ownerPassword)
+	seller.login(f.SellerEmail, sellerPassword)
+	other.login(f.Seller2Email, sellerPassword)
+	ownerStream, sellerStream, otherStream := owner.openStream(""), seller.openStream(""), other.openStream("")
+
+	res, body := seller.do(http.MethodPost, "/api/v1/customers", map[string]any{"kind": "person", "display_name": "Cliente SSE"})
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("cliente: %d %s", res.StatusCode, body)
+	}
+	var cust struct{ Id string }
+	mustJSON(t, body, &cust)
+	res, body = seller.do(http.MethodPost, "/api/v1/opportunities", map[string]any{"customer_id": cust.Id, "title": "Lead SSE"})
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("oportunidade: %d %s", res.StatusCode, body)
+	}
+	var opp struct{ Id string }
+	mustJSON(t, body, &opp)
+
+	for name, st := range map[string]*sseConn{"proprietária": ownerStream, "vendedor": sellerStream} {
+		ev, ok := st.next(t, 3*time.Second)
+		if !ok || ev.Type != "opportunity.changed" || ev.Data.AggregateID != opp.Id {
+			t.Fatalf("%s deveria receber opportunity.changed de %s: %+v (recebido=%v)", name, opp.Id, ev, ok)
+		}
+		if strings.Contains(ev.Raw, f.SellerMember.String()) || strings.Contains(ev.Raw, "owner") {
+			t.Fatalf("evento expôs o responsável: %s", ev.Raw)
+		}
+	}
+	if ev, ok := otherStream.next(t, time.Second); ok {
+		t.Fatalf("colega recebeu aviso de oportunidade alheia: %+v", ev)
 	}
 }

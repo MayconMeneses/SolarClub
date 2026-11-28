@@ -20,7 +20,7 @@ RETURNING id, created_at;
 SELECT COALESCE(max(seq), 0)::bigint AS seq FROM outbox_events WHERE tenant_id = app_current_tenant();
 
 -- name: ListOutboxAfter :many
-SELECT seq, event_type, aggregate_id, created_at
+SELECT seq, event_type, aggregate_id, payload, created_at
 FROM outbox_events
 WHERE tenant_id = app_current_tenant() AND seq > @after_seq::bigint
 ORDER BY seq

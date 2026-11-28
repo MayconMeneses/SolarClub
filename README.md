@@ -32,7 +32,8 @@ As imagens são geradas pelo teste `apps/web/e2e/readme-shots.spec.ts` (ver "Atu
 - **Permissões:** negar por padrão; o vendedor vê só os próprios clientes, oportunidades, propostas e projetos.
 - **Comercial (provisório):** clientes e contatos, leads/oportunidades com etapa, responsável e próxima ação,
   histórico automático (etapas, propostas, documentos, tarefas) junto com as atividades, tarefas, painel de pendências, propostas com versões que não mudam depois de enviadas (garantido pelo
-  banco) e aceite que cria o projeto com os mesmos itens e valores.
+  banco) e aceite que cria o projeto com os mesmos itens e valores. Tudo se atualiza em tempo real, e cada vendedor
+  recebe só os avisos das oportunidades dele.
 - **App instalável (PWA)** sem guardar dados da empresa no aparelho; acessível (axe WCAG A/AA) e sem rolagem
   lateral de 320 a 1920 px.
 
@@ -58,7 +59,7 @@ Tailwind, Reka UI) · OpenAPI 3.1 (contract-first) · SSE · Playwright e Vitest
 | `apps/api/internal/platform/*` | Autenticação, autorização, auditoria, banco, eventos (SSE), jobs, HTTP |
 | `apps/web` | Frontend Vue 3 (`src/modules/*` por assunto, `e2e/` com Playwright) |
 | `contracts/openapi/v1/openapi.yaml` | Contrato da API (tipos Go e TS gerados a partir dele) |
-| `docs/adr` | Decisões de arquitetura (0001–0014) |
+| `docs/adr` | Decisões de arquitetura (0001–0015) |
 | `docs/architecture` | ERD, matriz de permissões, checklist |
 | `docs/CONTINUIDADE.md` | Estado detalhado, evidências e próximos passos |
 | `scripts` | Banco local e execução de testes |

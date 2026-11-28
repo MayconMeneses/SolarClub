@@ -304,3 +304,32 @@ test('documento: envio, verificação no worker, download e o mesmo documento no
   await expect(page.getByTestId('documents-list').getByTestId('document-status-verified')).toBeVisible()
   await widths(page, 'projeto com documentos', testInfo.project.name)
 })
+
+test('tempo real: mudança feita pela proprietária aparece sozinha na tela do vendedor', async ({ page, browser }, testInfo) => {
+  test.setTimeout(['webkit', 'firefox'].includes(testInfo.project.name) ? 120_000 : 60_000)
+  const tag = `${testInfo.project.name}-${Date.now().toString(36)}`
+  await login(page, seed.sellerA)
+  await page.getByRole('link', { name: 'Clientes' }).click()
+  await page.getByLabel('Nome do cliente').fill(`Cliente Tempo Real ${tag}`)
+  await page.getByRole('button', { name: 'Cadastrar cliente' }).click()
+  await page.getByLabel('Título do lead').fill(`Lead Tempo Real ${tag}`)
+  await page.getByRole('button', { name: 'Cadastrar lead' }).click()
+  await expect(page.getByTestId('opportunity-stage')).toHaveText('Lead')
+  const oppUrl = page.url()
+
+  const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = testInfo.project.use
+  const ctx = await browser.newContext({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL: testInfo.project.use.baseURL, ignoreHTTPSErrors: true })
+  const owner = await ctx.newPage()
+  await login(owner, seed.ownerA)
+  await owner.getByRole('button', { name: seed.tenantAName }).click()
+  await expect(owner.getByRole('heading', { level: 1, name: seed.tenantAName })).toBeVisible()
+  await owner.goto(oppUrl)
+  await owner.getByLabel('Etapa').selectOption({ label: 'Qualificada' })
+  await owner.getByRole('button', { name: 'Salvar alterações' }).click()
+  await expect(owner.getByTestId('opportunity-stage')).toHaveText('Qualificada')
+
+  // Sem recarregar: o aviso opportunity.changed chega pelo SSE e a tela busca os dados de novo.
+  await expect(page.getByTestId('opportunity-stage')).toHaveText('Qualificada', { timeout: 15_000 })
+  await expect(page.getByTestId('activities-list')).toContainText('Etapa: Lead → Qualificada')
+  await ctx.close()
+})

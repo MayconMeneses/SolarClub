@@ -21,10 +21,42 @@ import (
 	"integradoras/api/internal/platform/httpserver"
 )
 
-// visibility diz qual permissão (escopo empresa) é exigida para receber cada tipo de evento.
-// Tipo fora do mapa nunca é enviado: negar por padrão.
-var visibility = map[string]string{
-	"tenant.member.revoked": "tenant.member.read",
+// visibility diz qual permissão é exigida para receber cada tipo de evento. Tipo fora do mapa nunca é enviado:
+// negar por padrão. owned=true: quem tem só escopo "self" recebe apenas eventos cujo payload interno traz o
+// próprio membership em owner_membership_id (ADR 0015); escopo de empresa recebe todos.
+type rule struct {
+	perm  string
+	owned bool
+}
+
+var visibility = map[string]rule{
+	"tenant.member.revoked": {perm: "tenant.member.read"},
+	"opportunity.changed":   {perm: "opportunity.record.read", owned: true},
+}
+
+// ownerOf lê o responsável gravado no payload interno do outbox (nunca enviado ao navegador).
+func ownerOf(payload []byte) uuid.UUID {
+	var p struct {
+		Owner uuid.UUID `json:"owner_membership_id"`
+	}
+	_ = json.Unmarshal(payload, &p)
+	return p.Owner
+}
+
+// visible aplica a regra do tipo às permissões efetivas de quem está conectado.
+func visible(g authorization.Grants, eventType string, payload []byte) bool {
+	r, known := visibility[eventType]
+	if !known {
+		return false
+	}
+	switch s := g.ScopeOf(r.perm); {
+	case s >= authorization.ScopeTenant:
+		return true
+	case s == authorization.ScopeSelf && r.owned:
+		owner := ownerOf(payload)
+		return owner != uuid.Nil && owner == g.MembershipID
+	}
+	return false
 }
 
 // Stream é o handler de GET /api/v1/events. Montado depois de authn.RequireSession e SEM o prazo por requisição.
@@ -166,8 +198,7 @@ func (s *Stream) deliver(ctx context.Context, rc *http.ResponseController, w htt
 				continue
 			}
 			cursor = *row.Seq
-			perm, known := visibility[row.EventType]
-			if !known || !grants.Allows(perm, authorization.ScopeTenant) {
+			if !visible(grants, row.EventType, row.Payload) {
 				continue
 			}
 			data, _ := json.Marshal(eventData{Seq: cursor, Type: row.EventType, AggregateID: row.AggregateID, OccurredAt: row.CreatedAt.UTC()})
