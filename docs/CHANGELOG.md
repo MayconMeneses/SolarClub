@@ -1,5 +1,10 @@
 # Histórico de mudanças
 
+## 2026-11-28 — Limpeza de documentos abandonados
+- Migration 00017 e job periódico no worker: intenções de envio vencidas viram `expired`; envios não concluídos há
+  mais de 1 dia viram `rejected` (`not_completed`), com o arquivo apagado e o registro no histórico. A função
+  percorre as empresas sem desligar o RLS e recusa cortes curtos demais.
+
 ## 2026-11-28 — Timeline automática (ADR 0014, provisório)
 - Migration 00016: eventos da oportunidade gravados na mesma transação da ação (etapa, responsável, proposta criada,
   enviada e aceita, projeto, documento enviado/verificado/recusado, tarefa criada/concluída).

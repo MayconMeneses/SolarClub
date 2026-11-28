@@ -39,6 +39,8 @@ provedor de armazenamento compatível com S3 e o de antivírus dependem da escol
 - Driver S3 real (bucket privado, bloqueio de acesso público, URL pré-assinada do provedor). Ao ligar, o domínio
   do bucket entra no `connect-src` da CSP.
 - Antivírus real no worker.
-- Limpeza física: intenções vencidas não aparecem nem têm arquivo; arquivos enviados e nunca concluídos ficam
-  guardados até existir uma rotina de limpeza (exige função que contorne o RLS forçado com segurança).
+- ~~Limpeza física~~ — feita em 2026-11-28 (migration 00017): job periódico do worker (a cada hora) chama
+  `documents_expire_stale`, que percorre as empresas ativando o contexto de cada uma (o RLS continua valendo);
+  intenção vencida há mais de 1 hora vira `expired`, envio não concluído há mais de 1 dia vira `rejected`
+  (`not_completed`) com o arquivo apagado e o registro no histórico. Cortes mais curtos são recusados pelo banco.
 - Retenção e exclusão de documentos (a conta de luz tem nome, endereço e às vezes CPF): decisão do proprietário.

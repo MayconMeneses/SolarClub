@@ -52,6 +52,8 @@ type WorkerOptions struct {
 	SessionRetention  time.Duration
 	Logger            *slog.Logger
 	Extra             []Extra
+	// ExtraPeriodic: jobs periódicos definidos nos módulos (ex.: limpeza de documentos abandonados).
+	ExtraPeriodic []*river.PeriodicJob
 }
 
 // NewWorkerClient cria o cliente que processa a fila padrão e agenda os jobs periódicos.
@@ -70,11 +72,11 @@ func NewWorkerClient(pool *pgxpool.Pool, opt WorkerOptions) (*Client, error) {
 		Logger:  opt.Logger,
 		Queues:  map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: opt.MaxWorkers}},
 		Workers: registry(pool, &opt, opt.Extra),
-		PeriodicJobs: []*river.PeriodicJob{
+		PeriodicJobs: append([]*river.PeriodicJob{
 			river.NewPeriodicJob(river.PeriodicInterval(opt.SessionPurgeEvery),
 				func() (river.JobArgs, *river.InsertOpts) { return SessionPurgeArgs{}, nil },
 				&river.PeriodicJobOpts{RunOnStart: true}),
-		},
+		}, opt.ExtraPeriodic...),
 	})
 }
 

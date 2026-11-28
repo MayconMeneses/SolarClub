@@ -44,6 +44,7 @@ func (w *VerifyDocumentWorker) Work(ctx context.Context, job *river.Job[VerifyDo
 func RegisterWorkers(pool *pgxpool.Pool, rt storage.Runtime, log *slog.Logger) func(*river.Workers) {
 	return func(ws *river.Workers) {
 		river.AddWorker(ws, &VerifyDocumentWorker{Pool: pool, Storage: rt, Log: log})
+		river.AddWorker(ws, &CleanupDocumentsWorker{Pool: pool, Storage: rt, Log: log})
 	}
 }
 

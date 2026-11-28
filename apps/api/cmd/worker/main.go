@@ -44,7 +44,7 @@ func run() error {
 		return fmt.Errorf("configuração de documentos inválida:\n%w", err)
 	}
 	client, err := jobs.NewWorkerClient(pool, jobs.WorkerOptions{Logger: log,
-		Extra: []jobs.Extra{commercial.RegisterWorkers(pool, docs, log)}})
+		Extra: []jobs.Extra{commercial.RegisterWorkers(pool, docs, log)}, ExtraPeriodic: commercial.PeriodicJobs()})
 	if err != nil {
 		return err
 	}

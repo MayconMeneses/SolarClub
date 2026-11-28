@@ -263,7 +263,7 @@ de dados).
 | Banco | PASS | `TestDocumentsIsolationAndStateGuard` (RLS, chave presa à empresa, estados só avançam, sem DELETE). |
 | Fail closed em produção | PASS | `TestLoadRuntimeFailsClosedInProduction`. |
 | Driver S3 e antivírus reais | BLOCKED | Escolha do provedor (hospedagem). |
-| Limpeza física de arquivos enviados e nunca concluídos | NOT_RUN | Pendência registrada no ADR 0013. |
+| Limpeza física de arquivos enviados e nunca concluídos | PASS | Migration 00017 e job periódico; `TestCleanupAbandonedDocuments` (duas empresas, só os abandonados mudam, arquivo apagado, histórico, repetir é seguro; mutação sem apagar detectada) e `TestCleanupRefusesShortCutoffs`. |
 
 E2E: duas rodadas acharam a oportunidade mais larga que o celular com o painel de documentos (corrigido: grid com
 mínimo zero e campo de arquivo limitado); rodada completa final 67/67. **Intermitente sem causa conhecida:** uma vez
