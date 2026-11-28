@@ -1,5 +1,14 @@
 # Histórico de mudanças
 
+## 2026-11-27 — Documentos (ADR 0013, provisório)
+- Fluxo da Especificação §9.3 atrás de interfaces: intenção, link de envio de uso único, conclusão com checksum,
+  quarentena, verificação no worker (River), download curto e auditado. Armazenamento local e varredura de
+  desenvolvimento; produção recusa os dois. S3 e antivírus reais: BLOCKED na escolha do provedor.
+- Migration 00015, contrato 0.6.0, painel de documentos na oportunidade e no projeto (mesmos documentos, H20).
+- E2E sobe o worker e o armazenamento local; teste do caminho completo nos 4 navegadores.
+- Achados e corrigidos: oportunidade mais larga que o celular com o painel de documentos; nome de download genérico no Safari (cabeçalho sem nome ASCII); no Windows,
+  `filepath.Base("/")` devolvia uma barra invertida e o nome era aceito.
+
 ## 2026-11-27 — Tarefas e painel de pendências (ADR 0012, provisório)
 - Migration 00014: tarefas da oportunidade (concluir é definitivo, garantido por gatilho).
 - API: tarefas (`/opportunities/{id}/tasks`, concluir) e `GET /api/v1/commercial/exceptions` (próxima ação

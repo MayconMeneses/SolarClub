@@ -10,6 +10,8 @@ const byCode: Record<string, string> = {
   version_not_sent: 'Só uma versão enviada pode ser aceita.',
   proposal_expired: 'A validade desta versão venceu. Crie e envie uma versão nova.',
   task_done: 'Esta tarefa já foi concluída.',
+  document_not_ready: 'O documento ainda está em verificação.',
+  upload_missing: 'O arquivo ainda não foi enviado.',
 }
 
 const byField: Record<string, string> = {
@@ -28,6 +30,7 @@ export function commercialError(err: unknown, fallback = 'Não foi possível sal
   if (err.status === 0) return 'Sem conexão com o servidor. Verifique a internet e tente de novo.'
   if (err.status === 403) return 'Você não tem permissão para esta ação.'
   if (err.status === 404) return 'Registro não encontrado ou fora do seu acesso.'
+  if (err.status === 503) return 'Documentos ainda não estão disponíveis neste ambiente.'
   const known = byCode[err.code]
   if (known) return known
   const field = err.status === 422 && err.field ? byField[err.field] : undefined

@@ -1,0 +1,175 @@
+<script setup lang="ts">
+import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { computed, ref } from 'vue'
+import { api, ApiError, call } from '@/shared/api/client'
+import type { components } from '@/shared/api/schema'
+import { useSession } from '@/shared/session/session'
+import { useSessionStore } from '@/shared/session/store'
+import UiAlert from '@/shared/ui/UiAlert.vue'
+import UiButton from '@/shared/ui/UiButton.vue'
+import UiSelect from '@/shared/ui/UiSelect.vue'
+import { commercialError } from './errors'
+import { formatDateTime } from './format'
+
+// Documentos (ADR 0013). O arquivo só existe na memória da página até o servidor confirmar; nada vai para o
+// armazenamento do navegador nem para o cache do service worker (Especificação §7.4).
+type Doc = components['schemas']['Document']
+type Kind = components['schemas']['DocumentKind']
+type ContentType = components['schemas']['DocumentContentType']
+const props = defineProps<{ opportunityId?: string; projectId?: string }>()
+const { canWork } = useSession()
+const store = useSessionStore()
+const queryClient = useQueryClient()
+
+const kindLabel: Record<Kind, string> = { energy_bill: 'Conta de luz', site_photo: 'Foto do local', contract: 'Contrato', other: 'Outro' }
+const statusLabel: Record<Doc['status'], string> = {
+  pending: 'Aguardando envio',
+  uploaded: 'Recebido',
+  quarantined: 'Em verificação',
+  verified: 'Disponível',
+  rejected: 'Recusado',
+}
+const allowed: Record<string, ContentType> = { 'application/pdf': 'application/pdf', 'image/jpeg': 'image/jpeg', 'image/png': 'image/png' }
+const maxBytes = 20 * 1024 * 1024
+
+const key = computed(() => ['documents', props.opportunityId ?? props.projectId])
+const docs = useQuery({
+  queryKey: key,
+  queryFn: () =>
+    props.projectId
+      ? call(() => api.GET('/api/v1/projects/{projectId}/documents', { params: { path: { projectId: props.projectId! } } }))
+      : call(() => api.GET('/api/v1/opportunities/{opportunityId}/documents', { params: { path: { opportunityId: props.opportunityId! } } })),
+  // Enquanto algum documento está em verificação no worker, a lista é conferida de novo a cada 2 s.
+  refetchInterval: (q) => (q.state.data?.items.some((d) => d.status === 'uploaded' || d.status === 'quarantined') ? 2000 : false),
+})
+const unavailable = computed(() => docs.error.value instanceof ApiError && docs.error.value.status === 503)
+const canUpload = computed(() => !!props.opportunityId && canWork('document.file.upload'))
+
+const kindOptions = (Object.keys(kindLabel) as Kind[]).map((value) => ({ value, label: kindLabel[value] }))
+const kind = ref<Kind>('energy_bill')
+const file = ref<File | null>(null)
+const input = ref<HTMLInputElement | null>(null)
+const problem = ref('')
+
+async function sha256Hex(f: File): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', await f.arrayBuffer())
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+const upload = useMutation({
+  mutationFn: async (f: File) => {
+    const contentType = allowed[f.type]!
+    const intent = await call(() =>
+      api.POST('/api/v1/opportunities/{opportunityId}/documents/upload-intents', {
+        params: { path: { opportunityId: props.opportunityId! }, header: store.csrfHeader() },
+        body: { kind: kind.value, original_name: f.name, content_type: contentType, size: f.size },
+      }),
+    )
+    let res: Response
+    try {
+      res = await fetch(intent.upload_url, { method: 'PUT', body: f, headers: { 'Content-Type': contentType }, credentials: 'omit' })
+    } catch {
+      throw new ApiError(0, 'network', 'Sem conexão com o servidor.')
+    }
+    if (!res.ok) throw new ApiError(res.status, 'upload_failed', 'Envio recusado.')
+    return call(() =>
+      api.POST('/api/v1/documents/{documentId}/complete', {
+        params: { path: { documentId: intent.document.id }, header: store.csrfHeader() },
+        body: { sha256: hashes.get(f) ?? '' },
+      }),
+    )
+  },
+  onSuccess: async () => {
+    file.value = null
+    if (input.value) input.value.value = ''
+    await queryClient.invalidateQueries({ queryKey: ['documents'] })
+  },
+})
+const hashes = new WeakMap<File, string>()
+async function submit() {
+  const f = file.value
+  problem.value = ''
+  if (!f) {
+    problem.value = 'Escolha um arquivo.'
+    return
+  }
+  if (!allowed[f.type]) {
+    problem.value = 'Use PDF, JPG ou PNG.'
+    return
+  }
+  if (f.size === 0 || f.size > maxBytes) {
+    problem.value = 'O arquivo precisa ter até 20 MB.'
+    return
+  }
+  hashes.set(f, await sha256Hex(f))
+  upload.mutate(f)
+}
+
+const download = useMutation({
+  mutationFn: (d: Doc) =>
+    call(() => api.POST('/api/v1/documents/{documentId}/download-url', { params: { path: { documentId: d.id }, header: store.csrfHeader() } })),
+  // O link vale 1 minuto e baixa como anexo; a página não sai do lugar.
+  onSuccess: (link) => window.location.assign(link.url),
+})
+const uploadError = computed(() => {
+  const e = upload.error.value
+  if (e instanceof ApiError && e.code === 'checksum_mismatch') return 'O arquivo chegou diferente do enviado. Envie de novo.'
+  if (e instanceof ApiError && e.status === 415) return 'O tipo do arquivo não confere com a extensão.'
+  return commercialError(e, 'Não foi possível enviar agora. Tente de novo.')
+})
+</script>
+
+<template>
+  <div>
+    <h2 class="text-lg font-semibold text-ink">Documentos</h2>
+    <p v-if="projectId" class="text-sm text-ink-muted">Os mesmos da oportunidade que originou o projeto.</p>
+    <UiAlert v-if="unavailable" tone="info" class="mt-2">Documentos ainda não estão disponíveis neste ambiente.</UiAlert>
+    <template v-else>
+      <p v-if="docs.isPending.value" class="mt-2 text-ink-muted" role="status">Carregando documentos…</p>
+      <p v-else-if="docs.data.value?.items.length === 0" class="mt-2 text-ink-muted">Nenhum documento.</p>
+      <ul v-else class="mt-2 divide-y divide-border rounded-lg border border-border bg-surface" data-testid="documents-list">
+        <li v-for="d in docs.data.value?.items" :key="d.id" class="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
+          <span class="min-w-0 flex-1">
+            <span class="block break-all text-ink">{{ d.original_name }}</span>
+            <span class="block text-sm text-ink-muted">
+              {{ kindLabel[d.kind] }} · {{ d.uploaded_by_name }} · {{ formatDateTime(d.created_at) }} ·
+              <span :data-testid="`document-status-${d.status}`">{{ statusLabel[d.status] }}</span>
+              <template v-if="d.status === 'rejected'"> (motivo: {{ d.reject_reason }})</template>
+            </span>
+          </span>
+          <UiButton
+            v-if="d.status === 'verified' && canWork('document.file.download')"
+            size="sm"
+            variant="secondary"
+            class="w-fit"
+            :aria-label="`Baixar ${d.original_name}`"
+            :loading="download.isPending.value && download.variables.value?.id === d.id"
+            @click="download.mutate(d)"
+          >
+            Baixar
+          </UiButton>
+        </li>
+      </ul>
+      <UiAlert v-if="download.isError.value" tone="danger" class="mt-2">{{ commercialError(download.error.value, 'Não foi possível baixar agora.') }}</UiAlert>
+      <form v-if="canUpload" class="mt-4 grid gap-3 rounded-lg border border-border bg-surface p-4" novalidate @submit.prevent="submit">
+        <div class="grid gap-3 sm:grid-cols-[12rem_minmax(0,1fr)]">
+          <UiSelect v-model="kind" label="Tipo de documento" :options="kindOptions" />
+          <div class="flex flex-col gap-1.5">
+            <label for="document-file" class="text-sm font-medium text-ink">Arquivo (PDF, JPG ou PNG, até 20 MB)</label>
+            <input
+              id="document-file"
+              ref="input"
+              type="file"
+              accept="application/pdf,image/jpeg,image/png"
+              class="w-full min-w-0 text-[15px] text-ink file:mr-3 file:rounded-md file:border file:border-border-strong file:bg-surface file:px-3 file:py-2"
+              @change="file = ($event.target as HTMLInputElement).files?.[0] ?? null"
+            />
+          </div>
+        </div>
+        <UiAlert v-if="problem" tone="danger">{{ problem }}</UiAlert>
+        <UiAlert v-else-if="upload.isError.value" tone="danger">{{ uploadError }}</UiAlert>
+        <UiButton type="submit" variant="secondary" class="w-fit" :loading="upload.isPending.value">Enviar documento</UiButton>
+      </form>
+    </template>
+  </div>
+</template>

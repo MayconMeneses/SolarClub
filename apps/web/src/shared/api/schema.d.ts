@@ -656,6 +656,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/opportunities/{opportunityId}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                opportunityId: components["parameters"]["OpportunityId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Documentos da oportunidade (sem os de envio expirado)
+         * @description Exige `document.file.read` e alcance sobre a oportunidade (ADR 0013).
+         */
+        get: operations["listOpportunityDocuments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/opportunities/{opportunityId}/documents/upload-intents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                opportunityId: components["parameters"]["OpportunityId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pedir um link de envio (uso único, curta duração)
+         * @description Exige `document.file.upload` e alcance sobre a oportunidade. Só PDF, JPEG e PNG, até o limite configurado.
+         *     O `upload_url` é uma credencial temporária: não deve ir para log nem ser compartilhado.
+         */
+        post: operations["createUploadIntent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/storage/uploads/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enviar o arquivo (faz o papel do bucket no armazenamento local)
+         * @description Sem sessão: o link é a credencial. Corpo é o arquivo, com o `Content-Type` declarado na intenção. Tamanho tem
+         *     de ser igual ao declarado. Link inválido ou vencido → 403; já enviado → 409.
+         */
+        put: operations["uploadDocumentContent"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{documentId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Concluir o envio com o checksum (vai para quarentena e verificação)
+         * @description Exige `document.file.upload`. SHA-256 diferente do calculado pelo servidor → documento recusado e 422.
+         *     Repetir depois de concluído devolve o estado atual.
+         */
+        post: operations["completeDocumentUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{documentId}/download-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pedir link de download (curto e auditado)
+         * @description Exige `document.file.download`. Só documento verificado (409 `document_not_ready`).
+         */
+        post: operations["createDownloadUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/storage/downloads/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        /** Baixar o arquivo (anexo, sem cache) */
+        get: operations["downloadDocumentContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Documentos do projeto (os da oportunidade de origem, ADR 0013)
+         * @description Exige `document.file.read` e alcance sobre o projeto.
+         */
+        get: operations["listProjectDocuments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1047,6 +1201,53 @@ export interface components {
         CommercialExceptionList: {
             items: components["schemas"]["CommercialException"][];
         };
+        /** @enum {string} */
+        DocumentKind: "energy_bill" | "site_photo" | "contract" | "other";
+        /** @enum {string} */
+        DocumentContentType: "application/pdf" | "image/jpeg" | "image/png";
+        Document: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            opportunity_id: string;
+            kind: components["schemas"]["DocumentKind"];
+            original_name: string;
+            content_type: components["schemas"]["DocumentContentType"];
+            /** Format: int64 */
+            size: number;
+            /** @enum {string} */
+            status: "pending" | "uploaded" | "quarantined" | "verified" | "rejected";
+            reject_reason: string | null;
+            uploaded_by_name: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            verified_at: string | null;
+        };
+        DocumentList: {
+            items: components["schemas"]["Document"][];
+        };
+        UploadIntentCreate: {
+            kind: components["schemas"]["DocumentKind"];
+            original_name: string;
+            content_type: components["schemas"]["DocumentContentType"];
+            /** Format: int64 */
+            size: number;
+        };
+        UploadIntent: {
+            document: components["schemas"]["Document"];
+            upload_url: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        DocumentComplete: {
+            sha256: string;
+        };
+        DownloadUrl: {
+            url: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
     };
     responses: {
         /** @description Erro no formato Problem Details. */
@@ -1066,6 +1267,7 @@ export interface components {
         OpportunityId: string;
         ProposalId: string;
         VersionNumber: number;
+        DocumentId: string;
         /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
         CsrfToken: string;
     };
@@ -2203,6 +2405,232 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listOpportunityDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                opportunityId: components["parameters"]["OpportunityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Documentos. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createUploadIntent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                opportunityId: components["parameters"]["OpportunityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadIntentCreate"];
+            };
+        };
+        responses: {
+            /** @description Documento pendente e link de envio. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadIntent"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    uploadDocumentContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/pdf": string;
+                "image/jpeg": string;
+                "image/png": string;
+            };
+        };
+        responses: {
+            /** @description Arquivo recebido; falta concluir com o checksum. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            415: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    completeDocumentUpload: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentComplete"];
+            };
+        };
+        responses: {
+            /** @description Documento em quarentena (ou estado atual, se já concluído). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createDownloadUrl: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Link temporário. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadUrl"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    downloadDocumentContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Arquivo, com Content-Disposition attachment e Cache-Control no-store. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProjectDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Documentos. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

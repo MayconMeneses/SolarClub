@@ -20,6 +20,7 @@ Atualizar a cada módulo novo.
 | Contatos do cliente | `contacts` (nome; e-mail e telefone opcionais) | Falar com o cliente | Sem exclusão implementada | 00005, ADR 0011 |
 | Oportunidades e atividades | `opportunities`, `opportunity_activities` (texto livre: pode conter dado pessoal digitado) | Acompanhar a venda | Atividades só de inclusão (não se apagam pela aplicação) | 00011 |
 | Tarefas | `opportunity_tasks` (título em texto livre, prazo, responsável) | Organizar o acompanhamento da venda | Sem exclusão pela aplicação; concluída não muda | 00014 |
+| Documentos (arquivos) | Armazenamento de objetos + `documents` (nome do arquivo, tipo, tamanho, hash) | Conta de luz, fotos do local, contrato: tipicamente com **nome, endereço e às vezes CPF** | Sem exclusão implementada; recusados têm o arquivo apagado | 00015, ADR 0013 |
 | Propostas e projetos | `proposals`, `proposal_versions`, `proposal_lines`, `projects`, `project_items` (itens e valores; observações em texto livre) | Proposta comercial e projeto vendido | Versão enviada e projeto imutáveis pela aplicação | 00012, 00013 |
 
 **Não coletado:** analytics, cookies de terceiros, rastreadores, localização, dados no armazenamento do navegador

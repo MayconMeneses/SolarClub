@@ -51,6 +51,10 @@ test('capturas do README', async ({ page }, testInfo) => {
   await page.getByLabel('Prazo (opcional)').fill(isoInDays(-1))
   await page.getByRole('button', { name: 'Criar tarefa' }).click()
   await expect(page.getByTestId('tasks-list')).toContainText('Confirmar orientação do telhado')
+  await page.getByLabel('Arquivo (PDF, JPG ou PNG, até 20 MB)').setInputFiles({ name: 'conta-de-luz-exemplo.pdf', mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4\n% documento sintetico\n%%EOF\n') })
+  await page.getByRole('button', { name: 'Enviar documento' }).click()
+  await expect(page.getByTestId('documents-list').getByTestId('document-status-verified')).toBeVisible({ timeout: 30_000 })
   await shot(page, '03-oportunidade')
 
   await page.getByLabel('Título da nova proposta').fill('Proposta 12 kWp')

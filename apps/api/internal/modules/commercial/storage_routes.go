@@ -153,7 +153,8 @@ func (h *Handlers) downloadDocumentContent(w http.ResponseWriter, r *http.Reques
 	defer body.Close()
 	hd := w.Header()
 	hd.Set("Content-Type", d.ContentType) // sempre o tipo da lista permitida, nunca adivinhado
-	hd.Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"documento\"; filename*=UTF-8''%s", url.PathEscape(d.OriginalName)))
+	// Nome em ASCII para navegadores que ignoram filename* (Safari) e o nome real em UTF-8 (RFC 5987).
+	hd.Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"; filename*=UTF-8''%s", asciiName(d.OriginalName), url.PathEscape(d.OriginalName)))
 	hd.Set("Cache-Control", "no-store")
 	hd.Set("X-Content-Type-Options", "nosniff")
 	if d.Size != nil {
@@ -161,4 +162,16 @@ func (h *Handlers) downloadDocumentContent(w http.ResponseWriter, r *http.Reques
 	}
 	w.WriteHeader(http.StatusOK)
 	_, _ = io.Copy(w, body)
+}
+
+// asciiName troca o que não for letra, número, ponto, hífen, sublinhado ou espaço ASCII por "_" (sem aspas,
+// barras ou quebras de linha no cabeçalho).
+func asciiName(name string) string {
+	out := []rune(name)
+	for i, r := range out {
+		if !(r < 128 && (r == '.' || r == '-' || r == '_' || r == ' ' || (r >= '0' && r <= '9') || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z'))) {
+			out[i] = '_'
+		}
+	}
+	return string(out)
 }

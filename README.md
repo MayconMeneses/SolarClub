@@ -36,7 +36,11 @@ As imagens são geradas pelo teste `apps/web/e2e/readme-shots.spec.ts` (ver "Atu
 - **App instalável (PWA)** sem guardar dados da empresa no aparelho; acessível (axe WCAG A/AA) e sem rolagem
   lateral de 320 a 1920 px.
 
-Ainda não: documentos (falta decidir o armazenamento de arquivos), engenharia, campo, financeiro e pós-venda.
+- **Documentos:** envio com link de uso único, conferência de checksum e do tipo real, quarentena e verificação no
+  worker, download curto; o projeto mostra os documentos da venda. Hoje com armazenamento local; S3 e antivírus de
+  verdade dependem da escolha do provedor.
+
+Ainda não: engenharia, campo, financeiro e pós-venda.
 Política de privacidade e termos dependem do proprietário.
 
 ## Tecnologia
@@ -54,7 +58,7 @@ Tailwind, Reka UI) · OpenAPI 3.1 (contract-first) · SSE · Playwright e Vitest
 | `apps/api/internal/platform/*` | Autenticação, autorização, auditoria, banco, eventos (SSE), jobs, HTTP |
 | `apps/web` | Frontend Vue 3 (`src/modules/*` por assunto, `e2e/` com Playwright) |
 | `contracts/openapi/v1/openapi.yaml` | Contrato da API (tipos Go e TS gerados a partir dele) |
-| `docs/adr` | Decisões de arquitetura (0001–0012) |
+| `docs/adr` | Decisões de arquitetura (0001–0013) |
 | `docs/architecture` | ERD, matriz de permissões, checklist |
 | `docs/CONTINUIDADE.md` | Estado detalhado, evidências e próximos passos |
 | `scripts` | Banco local e execução de testes |

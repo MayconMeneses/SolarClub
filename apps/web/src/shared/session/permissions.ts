@@ -19,6 +19,8 @@ const labels: Record<string, string> = {
   'proposal.record.write': 'Criar e enviar propostas',
   'proposal.acceptance.record': 'Registrar aceite de proposta',
   'project.record.read': 'Ver projetos',
+  'document.file.read': 'Ver documentos',
+  'document.file.upload': 'Enviar documentos',
 }
 
 export function permissionLabel(code: string): string {

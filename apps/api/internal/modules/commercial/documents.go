@@ -6,7 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/http"
-	"path/filepath"
+	"path"
 	"strings"
 	"time"
 	"unicode"
@@ -255,7 +255,8 @@ func reachDocument(ctx context.Context, q *dbgen.Queries, a access, id uuid.UUID
 
 // safeFileName guarda só um nome de exibição: sem pastas, sem caracteres de controle. Nunca vira caminho.
 func safeFileName(name string) (string, error) {
-	name = filepath.Base(strings.ReplaceAll(name, "\\", "/"))
+	// path.Base (só "/"), não filepath.Base: no Windows filepath.Base("/") devolve uma barra invertida (achado no teste).
+	name = path.Base(strings.ReplaceAll(name, "\\", "/"))
 	name = strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) || r == '"' {
 			return -1
@@ -263,7 +264,7 @@ func safeFileName(name string) (string, error) {
 		return r
 	}, name)
 	name = strings.TrimSpace(name)
-	if name == "" || name == "." || name == "/" || len([]rune(name)) > 200 {
+	if strings.Trim(name, "./ ") == "" || len([]rune(name)) > 200 {
 		return "", invalidError{"original_name", "invalid"}
 	}
 	return name, nil

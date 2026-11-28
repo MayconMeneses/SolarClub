@@ -97,7 +97,7 @@ Defeitos encontrados e corrigidos neste ciclo:
 ```
 Retome o projeto da plataforma SaaS para integradoras solares na pasta local do repositório.
 Use o PROMPT MASTER anterior como instrução principal. Antes de tudo:
-1) leia README.md, docs/CONTINUIDADE.md e docs/adr/0001..0012;
+1) leia README.md, docs/CONTINUIDADE.md e docs/adr/0001..0013;
 2) rode `git log --oneline` e `git status`, `.\scripts\dev-db.ps1 start` e `.\scripts\test-db.ps1`
    e confirme que tudo passa (REQUIRE_DB=1);
 3) para jobs: `go run ./cmd/migrate river-up` e `go run ./cmd/worker` (ADR 0009);
@@ -255,10 +255,28 @@ de dados).
 - Repositório: https://github.com/MayconMeneses/SolarClub (público para consulta, todos os direitos reservados;
   ver `LICENSE`), branch `main`. Commits com o e-mail privado do GitHub.
 
+## 14. Documentos — 2026-11-27 (ADR 0013, provisório)
+| Gate | Estado | Evidência |
+|---|---|---|
+| Gate do Release 1 (versão, itens, **documentos** e valores) | PASS no ambiente local | `TestProjectShowsOpportunityDocuments` (Go) e E2E "documento: envio, verificação no worker, download e o mesmo documento no projeto" (4 navegadores). |
+| Fluxo §9.3 (link de uso único, checksum, quarentena, verificação, download) | PASS | `TestDocumentUploadVerifyDownload`: SVG e tamanho acima do limite recusados, tipo divergente 415, maior que o declarado 413, link adulterado 403, reenvio 409, checksum errado recusado, EICAR e PDF falso recusados, download anexo `no-store`, links fora do log, colega 404, engenharia 403. Mutação (download sem verificação) detectada. |
+| Banco | PASS | `TestDocumentsIsolationAndStateGuard` (RLS, chave presa à empresa, estados só avançam, sem DELETE). |
+| Fail closed em produção | PASS | `TestLoadRuntimeFailsClosedInProduction`. |
+| Driver S3 e antivírus reais | BLOCKED | Escolha do provedor (hospedagem). |
+| Limpeza física de arquivos enviados e nunca concluídos | NOT_RUN | Pendência registrada no ADR 0013. |
+
+E2E: duas rodadas acharam a oportunidade mais larga que o celular com o painel de documentos (corrigido: grid com
+mínimo zero e campo de arquivo limitado); rodada completa final 67/67. **Intermitente sem causa conhecida:** uma vez
+(em cerca de 10 rodadas) no WebKit, a outra aba da proprietária não mostrou "Revogado" em 10 s; o trace mostra o canal
+SSE aberto e nenhuma nova busca da lista, mas não grava o conteúdo do canal. Se repetir, registrar o tráfego do SSE
+(API com E2E_API_LOG=1) antes de mexer no teste.
+**Onde paramos (2026-11-28):** próxima pendência é a timeline com eventos automáticos (mudança de etapa, envio e aceite
+de proposta, documentos).
+
 ## 10. Próximas etapas sugeridas
 1. Quando o Pacote MVP chegar: comparar com o ADR 0011 (H4–H14) e migrar o comercial provisório.
-2. Completar o Release 1: documentos (exige decidir o armazenamento de arquivos) e eventos automáticos na timeline;
-   só então o gate "venda aprovada vira projeto mantendo documentos" pode passar por inteiro.
+2. Escolher o provedor de armazenamento (S3 compatível) e de antivírus para ligar documentos em produção
+   (ADR 0013, BLOCKED); eventos automáticos na timeline.
 3. Eventos comerciais no tempo real com filtro por posse.
 4. Despacho externo do outbox (`published_at`) quando houver integração (e-mail/WhatsApp adiados).
 

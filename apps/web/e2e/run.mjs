@@ -3,7 +3,7 @@
 //
 //   npm run e2e            todos os navegadores (WebKit numa passada separada)
 //   npm run e2e -- --project=chromium
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
@@ -23,11 +23,15 @@ const devEnv = Object.fromEntries(
 )
 const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', ...opts })
 
-const apiBin = join(api, 'bin', process.platform === 'win32' ? 'api.exe' : 'api')
-console.log('[e2e] compilando a API…')
+const exe = process.platform === 'win32' ? '.exe' : ''
+const apiBin = join(api, 'bin', `api${exe}`)
+const workerBin = join(api, 'bin', `worker${exe}`)
+console.log('[e2e] compilando a API e o worker…')
 run('go', ['build', '-o', apiBin, './cmd/api'], { cwd: api })
-console.log('[e2e] migrations em solar_dev…')
+run('go', ['build', '-o', workerBin, './cmd/worker'], { cwd: api })
+console.log('[e2e] migrations em solar_dev (schema e River)…')
 run('go', ['run', './cmd/migrate', 'up'], { cwd: api, env: { ...process.env, DATABASE_OWNER_URL: devEnv.DATABASE_OWNER_URL } })
+run('go', ['run', './cmd/migrate', 'river-up'], { cwd: api, env: { ...process.env, DATABASE_OWNER_URL: devEnv.DATABASE_OWNER_URL } })
 
 // Senha sintética gerada por execução; vai só para o ambiente dos processos de teste.
 const password = `frase e2e ${randomBytes(12).toString('hex')}`
@@ -61,7 +65,17 @@ const env = {
   LOGIN_LIMIT_PER_IP: '1000',
   LOGIN_LIMIT_PER_EMAIL: '200',
   LOG_LEVEL: process.env.E2E_API_LOG ? 'info' : 'warn',
+  // Documentos (ADR 0013): armazenamento local numa pasta temporária por execução, chave de assinatura aleatória e
+  // varredura de desenvolvimento (a configuração recusa as duas em produção).
+  APP_ENV: 'test',
+  STORAGE_DRIVER: 'local',
+  STORAGE_LOCAL_DIR: mkdtempSync(join(tmpdir(), 'solar-e2e-storage-')),
+  STORAGE_SIGNING_KEY: randomBytes(32).toString('base64'),
+  DOCUMENT_SCANNER: 'dev',
 }
+// Worker do River (verificação de documentos) durante toda a execução.
+console.log('[e2e] iniciando o worker…')
+const worker = spawn(workerBin, [], { env, stdio: process.env.E2E_API_LOG ? 'inherit' : 'ignore' })
 // Sem --project: duas passadas. O WebKit para Windows fecha sozinho sob carga junto com os outros navegadores
 // ("Page closed" no meio do teste); isolado passou 11/11. Com --project, uma passada só, como pedido.
 const args = process.argv.slice(2)
@@ -82,5 +96,7 @@ for (const pass of passes) {
   })
   if ((res.status ?? 1) !== 0) status = res.status ?? 1
 }
+worker.kill()
 rmSync(tlsDir, { recursive: true, force: true })
+rmSync(env.STORAGE_LOCAL_DIR, { recursive: true, force: true })
 process.exit(status)

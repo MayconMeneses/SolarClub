@@ -9,7 +9,8 @@ Fonte da verdade: `apps/api/db/migrations/*.sql`. Este diagrama acompanha as mig
 - 00010 endurece `auth_purge_sessions`: corte precisa ser de pelo menos 1 dia atrás;
 - 00011–00013 (Fase 4 **provisória**, ADR 0011): oportunidades e atividades, contador por empresa, propostas com
   versões e itens imutáveis depois de enviados (gatilhos), projetos com cópia dos itens do aceite;
-- 00014 (ADR 0012, provisória): tarefas da oportunidade; concluída é imutável (gatilho).
+- 00014 (ADR 0012, provisória): tarefas da oportunidade; concluída é imutável (gatilho);
+- 00015 (ADR 0013, provisória): documentos da oportunidade; estados só avançam (gatilho), chave empresa/documento (CHECK).
 Convenções (Especificação Técnica §4.5–§4.6): UUID gerado no backend (UUIDv7), `timestamptz` em UTC,
 `tenant_id NOT NULL` + `UNIQUE (tenant_id, id)` em toda tabela de empresa, FKs compostas entre tabelas de empresa,
 estados como `text` com `CHECK`.
@@ -42,6 +43,7 @@ erDiagram
   projects ||--o{ project_items : "cópia dos itens"
   tenants ||--o{ tenant_counters : "P- e PRJ-"
   opportunities ||--o{ opportunity_tasks : "concluída não reabre"
+  opportunities ||--o{ documents : "projeto mostra os da oportunidade"
 
   tenants { uuid id PK; text name; text status; text timezone }
   users { uuid id PK; text email_normalized UK; text display_name; text password_hash "fora do GRANT SELECT"; text status }
@@ -64,6 +66,7 @@ erDiagram
   projects { uuid id PK; uuid tenant_id; text code; uuid proposal_version_id; bigint total_cents }
   project_items { uuid id PK; uuid tenant_id; uuid project_id; int position; bigint total_cents }
   tenant_counters { uuid tenant_id PK; text name PK; bigint last_value }
+  documents { uuid id PK; uuid tenant_id; uuid opportunity_id; text kind; text content_type; bigint size; bytea sha256; text storage_key; text status }
   opportunity_tasks { uuid id PK; uuid tenant_id; uuid opportunity_id; text title; date due_date; uuid assignee_membership_id; text status }
 ```
 

@@ -233,3 +233,65 @@ test('tarefa atrasada aparece nas pendências do Início e sai ao ser concluída
   await expect(page.getByRole('heading', { name: 'Pendências comerciais' })).toBeVisible()
   await expect(page.getByText(`Pedir conta de luz ${tag}`)).toHaveCount(0)
 })
+
+test('documento: envio, verificação no worker, download e o mesmo documento no projeto', async ({ page }, testInfo) => {
+  test.setTimeout(['webkit', 'firefox'].includes(testInfo.project.name) ? 180_000 : 90_000)
+  const tag = `${testInfo.project.name}-${Date.now().toString(36)}`
+  await login(page, seed.sellerA)
+  await page.getByRole('link', { name: 'Clientes' }).click()
+  await page.getByLabel('Nome do cliente').fill(`Cliente Documento ${tag}`)
+  await page.getByRole('button', { name: 'Cadastrar cliente' }).click()
+  await page.getByLabel('Título do lead').fill(`Lead Documento ${tag}`)
+  await page.getByRole('button', { name: 'Cadastrar lead' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: `Lead Documento ${tag}` })).toBeVisible()
+
+  // PDF sintético gerado no teste (nunca uma conta de luz real).
+  const pdf = Buffer.from(`%PDF-1.4\n% conta de luz sintetica ${tag}\n%%EOF\n`)
+  await page.getByLabel('Arquivo (PDF, JPG ou PNG, até 20 MB)').setInputFiles({ name: `conta-${tag}.pdf`, mimeType: 'application/pdf', buffer: pdf })
+  await page.getByRole('button', { name: 'Enviar documento' }).click()
+  const list = page.getByTestId('documents-list')
+  await expect(list.getByText(`conta-${tag}.pdf`)).toBeVisible()
+  // O worker verifica em segundo plano; a tela confere sozinha até ficar disponível.
+  await expect(list.getByTestId('document-status-verified')).toBeVisible({ timeout: 30_000 })
+  await axe(page, 'oportunidade com documento', testInfo.project.name)
+
+  // Arquivo que diz ser PDF mas não é: recusado pela verificação.
+  await page.getByLabel('Arquivo (PDF, JPG ou PNG, até 20 MB)').setInputFiles({ name: `falso-${tag}.pdf`, mimeType: 'application/pdf',
+    buffer: Buffer.from('<html><script>alert(1)</script></html>') })
+  await page.getByRole('button', { name: 'Enviar documento' }).click()
+  await expect(list.getByTestId('document-status-rejected')).toBeVisible({ timeout: 30_000 })
+  await expect(list).toContainText('type_mismatch')
+  await expect(list.getByRole('button', { name: `Baixar falso-${tag}.pdf` })).toHaveCount(0)
+
+  const download = page.waitForEvent('download')
+  await list.getByRole('button', { name: `Baixar conta-${tag}.pdf` }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe(`conta-${tag}.pdf`)
+  const path = await file.path()
+  expect(readFileSync(path).equals(pdf)).toBe(true)
+  // Nada do documento no cache do navegador nem no armazenamento local.
+  const cached = await page.evaluate(async () => {
+    const out: string[] = []
+    for (const name of await caches.keys()) for (const req of await (await caches.open(name)).keys()) out.push(req.url)
+    return { cached: out.filter((u) => u.includes('/api/')), local: localStorage.length, idb: (await indexedDB.databases()).length }
+  })
+  expect(cached).toEqual({ cached: [], local: 0, idb: 0 })
+
+  // Gate do Release 1: vende e o projeto mostra o mesmo documento.
+  await page.getByLabel('Título da nova proposta').fill('Proposta com documento')
+  await page.getByRole('button', { name: 'Criar proposta' }).click()
+  await page.getByRole('button', { name: 'Adicionar item' }).click()
+  await page.getByLabel('Descrição do item 1').fill('Kit')
+  await page.getByLabel('Quantidade do item 1').fill('1')
+  await page.getByLabel('Unidade do item 1').fill('un')
+  await page.getByLabel('Preço unitário do item 1').fill('1.000,00')
+  await page.getByLabel('Válida até').fill(isoInDays(10))
+  await page.getByRole('button', { name: 'Enviar versão' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Enviar versão' }).click()
+  await page.getByRole('button', { name: 'Registrar aceite do cliente' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Registrar aceite' }).click()
+  await expect(page.getByTestId('project-title')).toBeVisible()
+  await expect(page.getByTestId('documents-list').getByText(`conta-${tag}.pdf`)).toBeVisible()
+  await expect(page.getByTestId('documents-list').getByTestId('document-status-verified')).toBeVisible()
+  await widths(page, 'projeto com documentos', testInfo.project.name)
+})

@@ -11,6 +11,7 @@ import UiTextField from '@/shared/ui/UiTextField.vue'
 import ActivitiesPanel from './ActivitiesPanel.vue'
 import ProposalsPanel from './ProposalsPanel.vue'
 import TasksPanel from './TasksPanel.vue'
+import DocumentsPanel from './DocumentsPanel.vue'
 import { commercialError } from './errors'
 import { centsToInput, formatCents, formatDateTime, parseMoney, stageLabel } from './format'
 
@@ -110,9 +111,10 @@ function submit() {
         <UiButton type="submit" class="w-fit" :loading="save.isPending.value">Salvar alterações</UiButton>
       </form>
 
-      <div class="mt-8 grid gap-8 lg:grid-cols-2">
+      <div class="mt-8 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <ProposalsPanel v-if="canWork('proposal.record.read')" :opportunity-id="id" :closed="closed" />
         <TasksPanel :opportunity-id="id" :closed="closed" />
+        <DocumentsPanel v-if="canWork('document.file.read')" :opportunity-id="id" />
         <ActivitiesPanel :opportunity-id="id" />
       </div>
     </template>

@@ -18,7 +18,9 @@ Escopos: `self` (registros atribuídos ao próprio usuário), `team`, `project`,
 | customer.record.write | tenant | tenant | tenant | self | | | | | | | |
 | project.cost.read | tenant | tenant | | | | | | | tenant | | |
 | proposal.discount.approve | tenant | tenant | team | | | | | | | | |
-| document.file.download | tenant | tenant | | | | | | | | | |
+| document.file.download | tenant | tenant | tenant | self | | | | | | | |
+| document.file.read | tenant | tenant | tenant | self | project | | | | | | |
+| document.file.upload | tenant | tenant | tenant | self | | | | | | | |
 | ticket.record.assign | tenant | tenant | | | | | | | | tenant | |
 | project.contractor.invite | tenant | tenant | | | | project | | | | | |
 | opportunity.record.read | tenant | tenant | tenant | self | | | | | | | |

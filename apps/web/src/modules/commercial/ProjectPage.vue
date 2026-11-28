@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/vue-query'
 import { api, call } from '@/shared/api/client'
 import { useSession } from '@/shared/session/session'
 import UiAlert from '@/shared/ui/UiAlert.vue'
+import DocumentsPanel from './DocumentsPanel.vue'
 import { commercialError } from './errors'
 import { formatCents, formatDateTime, formatQuantity } from './format'
 
@@ -59,6 +60,7 @@ const project = useQuery({
           </tfoot>
         </table>
       </div>
+      <DocumentsPanel v-if="canWork('document.file.read')" class="mt-8" :project-id="id" />
     </template>
   </section>
 </template>
