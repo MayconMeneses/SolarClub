@@ -276,7 +276,8 @@ histórico.
 E2E em 2026-11-28: Chromium, celular e WebKit passaram nas 2 rodadas completas. Firefox **não verificado hoje**: falhas
 em pontos diferentes a cada rodada (login parado em "Entrando…" por mais de 10 s, página presa em "Carregando…", erro
 interno do navegador de teste ao fechar abas), com a máquina em 1,1 GB livres de 7,9 GB (WSL ~1 GB e 28 servidores
-MCP abertos). Sozinho, o Firefox passou 16/17 (falha: login lento). Rodar de novo com memória livre.
+MCP abertos). Sozinho, o Firefox passou 16/17 (falha: login lento). Reverificado com um processo por vez
+(`npm run e2e -- --project=firefox --workers=1`, 0,7 GB livres): **17/17 passaram** — as falhas eram falta de memória.
 
 ## 10. Próximas etapas sugeridas
 1. Quando o Pacote MVP chegar: comparar com o ADR 0011 (H4–H14) e migrar o comercial provisório.
