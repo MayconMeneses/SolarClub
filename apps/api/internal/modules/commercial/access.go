@@ -21,12 +21,16 @@ import (
 	"integradoras/api/internal/platform/authn"
 	"integradoras/api/internal/platform/authorization"
 	"integradoras/api/internal/platform/httpserver"
+	"integradoras/api/internal/platform/jobs"
+	"integradoras/api/internal/platform/storage"
 )
 
 // Handlers concentra as dependências explícitas do módulo; não há estado global.
 type Handlers struct {
-	Pool *pgxpool.Pool
-	Log  *slog.Logger
+	Pool    *pgxpool.Pool
+	Log     *slog.Logger
+	Storage storage.Runtime // documentos (ADR 0013); Enabled=false → rotas de documento respondem 503
+	Jobs    *jobs.Client    // insere o job de verificação na mesma transação
 }
 
 var (

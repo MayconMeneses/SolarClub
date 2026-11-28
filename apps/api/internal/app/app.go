@@ -17,6 +17,8 @@ import (
 	"integradoras/api/internal/platform/config"
 	"integradoras/api/internal/platform/events"
 	"integradoras/api/internal/platform/httpserver"
+	"integradoras/api/internal/platform/jobs"
+	"integradoras/api/internal/platform/storage"
 )
 
 // Limits deixa os testes reduzirem janelas sem mudar o código de produção.
@@ -45,6 +47,9 @@ type Deps struct {
 	// Hub de eventos (um por processo) e canal fechado no shutdown, para os streams SSE terminarem.
 	Hub      *events.Hub
 	Stopping <-chan struct{}
+	// Documentos (ADR 0013): armazenamento e cliente River só de inserção (job de verificação).
+	Storage storage.Runtime
+	Jobs    *jobs.Client
 }
 
 // NewRouter devolve o handler completo. extra permite aos testes montar rotas de diagnóstico.
@@ -59,6 +64,7 @@ func NewRouter(d Deps, extra ...func(chi.Router)) http.Handler {
 		Log:             d.Log,
 	}
 
+	cm := &commercial.Handlers{Pool: d.Pool, Log: d.Log, Storage: d.Storage, Jobs: d.Jobs}
 	r := chi.NewRouter()
 	r.Use(httpserver.WithRequestID, httpserver.Recover(d.Log), httpserver.AccessLog(d.Log), httpserver.SecurityHeaders)
 	r.NotFound(func(w http.ResponseWriter, r *http.Request) { httpserver.NotFound(w, r) })
@@ -86,11 +92,14 @@ func NewRouter(d Deps, extra ...func(chi.Router)) http.Handler {
 		r.Group(func(r chi.Router) {
 			r.Use(httpserver.Deadline(d.Limits.RequestDeadline), httpserver.LimitBody(d.Limits.RequestBodyMax))
 			ids.Mount(r, requireSession)
-			(&commercial.Handlers{Pool: d.Pool, Log: d.Log}).Mount(r, requireSession)
+			cm.Mount(r, requireSession)
 			for _, f := range extra {
 				f(r)
 			}
 		})
+		// Envio e download de arquivos: sem sessão (o link assinado é a credencial), sem o limite de corpo e o prazo
+		// das rotas comuns (o limite é o tamanho declarado na intenção).
+		r.Group(func(r chi.Router) { cm.MountStorage(r) })
 		// Stream SSE: conexão longa, sem o prazo das rotas comuns; termina com a sessão, o cliente ou o shutdown.
 		r.Group(func(r chi.Router) {
 			r.Use(authn.RequireSessionNoRenew(d.Pool, csrf, d.Log))

@@ -81,6 +81,78 @@ func (e CustomerKind) Valid() bool {
 	}
 }
 
+// Defines values for DocumentStatus.
+const (
+	Pending     DocumentStatus = "pending"
+	Quarantined DocumentStatus = "quarantined"
+	Rejected    DocumentStatus = "rejected"
+	Uploaded    DocumentStatus = "uploaded"
+	Verified    DocumentStatus = "verified"
+)
+
+// Valid indicates whether the value is a known member of the DocumentStatus enum.
+func (e DocumentStatus) Valid() bool {
+	switch e {
+	case Pending:
+		return true
+	case Quarantined:
+		return true
+	case Rejected:
+		return true
+	case Uploaded:
+		return true
+	case Verified:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DocumentContentType.
+const (
+	Applicationpdf DocumentContentType = "application/pdf"
+	Imagejpeg      DocumentContentType = "image/jpeg"
+	Imagepng       DocumentContentType = "image/png"
+)
+
+// Valid indicates whether the value is a known member of the DocumentContentType enum.
+func (e DocumentContentType) Valid() bool {
+	switch e {
+	case Applicationpdf:
+		return true
+	case Imagejpeg:
+		return true
+	case Imagepng:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DocumentKind.
+const (
+	Contract   DocumentKind = "contract"
+	EnergyBill DocumentKind = "energy_bill"
+	Other      DocumentKind = "other"
+	SitePhoto  DocumentKind = "site_photo"
+)
+
+// Valid indicates whether the value is a known member of the DocumentKind enum.
+func (e DocumentKind) Valid() bool {
+	switch e {
+	case Contract:
+		return true
+	case EnergyBill:
+		return true
+	case Other:
+		return true
+	case SitePhoto:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthStatusStatus.
 const (
 	Ok          HealthStatusStatus = "ok"
@@ -357,6 +429,46 @@ type CustomerUpdate struct {
 	Kind              CustomerKind        `json:"kind"`
 	OwnerMembershipId *openapi_types.UUID `json:"owner_membership_id"`
 	Version           int                 `json:"version"`
+}
+
+// Document defines model for Document.
+type Document struct {
+	ContentType    DocumentContentType `json:"content_type"`
+	CreatedAt      time.Time           `json:"created_at"`
+	Id             openapi_types.UUID  `json:"id"`
+	Kind           DocumentKind        `json:"kind"`
+	OpportunityId  openapi_types.UUID  `json:"opportunity_id"`
+	OriginalName   string              `json:"original_name"`
+	RejectReason   *string             `json:"reject_reason"`
+	Size           int64               `json:"size"`
+	Status         DocumentStatus      `json:"status"`
+	UploadedByName string              `json:"uploaded_by_name"`
+	VerifiedAt     *time.Time          `json:"verified_at"`
+}
+
+// DocumentStatus defines model for Document.Status.
+type DocumentStatus string
+
+// DocumentComplete defines model for DocumentComplete.
+type DocumentComplete struct {
+	Sha256 string `json:"sha256"`
+}
+
+// DocumentContentType defines model for DocumentContentType.
+type DocumentContentType string
+
+// DocumentKind defines model for DocumentKind.
+type DocumentKind string
+
+// DocumentList defines model for DocumentList.
+type DocumentList struct {
+	Items []Document `json:"items"`
+}
+
+// DownloadUrl defines model for DownloadUrl.
+type DownloadUrl struct {
+	ExpiresAt time.Time `json:"expires_at"`
+	Url       string    `json:"url"`
 }
 
 // HealthStatus defines model for HealthStatus.
@@ -665,6 +777,21 @@ type TenantSummary struct {
 	Name         string             `json:"name"`
 }
 
+// UploadIntent defines model for UploadIntent.
+type UploadIntent struct {
+	Document  Document  `json:"document"`
+	ExpiresAt time.Time `json:"expires_at"`
+	UploadUrl string    `json:"upload_url"`
+}
+
+// UploadIntentCreate defines model for UploadIntentCreate.
+type UploadIntentCreate struct {
+	ContentType  DocumentContentType `json:"content_type"`
+	Kind         DocumentKind        `json:"kind"`
+	OriginalName string              `json:"original_name"`
+	Size         int64               `json:"size"`
+}
+
 // CsrfToken defines model for CsrfToken.
 type CsrfToken = string
 
@@ -673,6 +800,9 @@ type Cursor = openapi_types.UUID
 
 // CustomerId defines model for CustomerId.
 type CustomerId = openapi_types.UUID
+
+// DocumentId defines model for DocumentId.
+type DocumentId = openapi_types.UUID
 
 // Limit defines model for Limit.
 type Limit = int
@@ -716,6 +846,18 @@ type CreateContactParams struct {
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
 
+// CompleteDocumentUploadParams defines parameters for CompleteDocumentUpload.
+type CompleteDocumentUploadParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// CreateDownloadUrlParams defines parameters for CreateDownloadUrl.
+type CreateDownloadUrlParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
 // StreamEventsParams defines parameters for StreamEvents.
 type StreamEventsParams struct {
 	LastEventID *string `json:"Last-Event-ID,omitempty"`
@@ -755,6 +897,12 @@ type UpdateOpportunityParams struct {
 
 // CreateActivityParams defines parameters for CreateActivity.
 type CreateActivityParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// CreateUploadIntentParams defines parameters for CreateUploadIntent.
+type CreateUploadIntentParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
@@ -825,6 +973,9 @@ type UpdateCustomerJSONRequestBody = CustomerUpdate
 // CreateContactJSONRequestBody defines body for CreateContact for application/json ContentType.
 type CreateContactJSONRequestBody = ContactCreate
 
+// CompleteDocumentUploadJSONRequestBody defines body for CompleteDocumentUpload for application/json ContentType.
+type CompleteDocumentUploadJSONRequestBody = DocumentComplete
+
 // CreateOpportunityJSONRequestBody defines body for CreateOpportunity for application/json ContentType.
 type CreateOpportunityJSONRequestBody = OpportunityCreate
 
@@ -833,6 +984,9 @@ type UpdateOpportunityJSONRequestBody = OpportunityUpdate
 
 // CreateActivityJSONRequestBody defines body for CreateActivity for application/json ContentType.
 type CreateActivityJSONRequestBody = ActivityCreate
+
+// CreateUploadIntentJSONRequestBody defines body for CreateUploadIntent for application/json ContentType.
+type CreateUploadIntentJSONRequestBody = UploadIntentCreate
 
 // CreateProposalJSONRequestBody defines body for CreateProposal for application/json ContentType.
 type CreateProposalJSONRequestBody = ProposalCreate

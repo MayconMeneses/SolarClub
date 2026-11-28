@@ -35,9 +35,14 @@ func Migrate(ctx context.Context, ownerPool *pgxpool.Pool, direction rivermigrat
 	return m.Migrate(ctx, direction, opts)
 }
 
-// NewInsertOnlyClient serve para a API: só insere jobs (sem filas, sem processar).
-func NewInsertOnlyClient(pool *pgxpool.Pool) (*Client, error) {
-	return river.NewClient(riverpgxv5.New(pool), &river.Config{Schema: Schema, Workers: registry(pool, nil)})
+// Extra registra workers definidos nos módulos (ex.: verificação de documentos), sem o pacote de plataforma
+// depender deles.
+type Extra func(*river.Workers)
+
+// NewInsertOnlyClient serve para a API: só insere jobs (sem filas, sem processar). Os módulos registram os mesmos
+// workers que o processo worker, para o River reconhecer os tipos de job ao inserir.
+func NewInsertOnlyClient(pool *pgxpool.Pool, extra ...Extra) (*Client, error) {
+	return river.NewClient(riverpgxv5.New(pool), &river.Config{Schema: Schema, Workers: registry(pool, nil, extra)})
 }
 
 // WorkerOptions ajusta o processo worker.
@@ -46,6 +51,7 @@ type WorkerOptions struct {
 	SessionPurgeEvery time.Duration
 	SessionRetention  time.Duration
 	Logger            *slog.Logger
+	Extra             []Extra
 }
 
 // NewWorkerClient cria o cliente que processa a fila padrão e agenda os jobs periódicos.
@@ -63,7 +69,7 @@ func NewWorkerClient(pool *pgxpool.Pool, opt WorkerOptions) (*Client, error) {
 		Schema:  Schema,
 		Logger:  opt.Logger,
 		Queues:  map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: opt.MaxWorkers}},
-		Workers: registry(pool, &opt),
+		Workers: registry(pool, &opt, opt.Extra),
 		PeriodicJobs: []*river.PeriodicJob{
 			river.NewPeriodicJob(river.PeriodicInterval(opt.SessionPurgeEvery),
 				func() (river.JobArgs, *river.InsertOpts) { return SessionPurgeArgs{}, nil },
@@ -72,7 +78,7 @@ func NewWorkerClient(pool *pgxpool.Pool, opt WorkerOptions) (*Client, error) {
 	})
 }
 
-func registry(pool *pgxpool.Pool, opt *WorkerOptions) *river.Workers {
+func registry(pool *pgxpool.Pool, opt *WorkerOptions, extra []Extra) *river.Workers {
 	w := river.NewWorkers()
 	retention := 30 * 24 * time.Hour
 	var log *slog.Logger
@@ -83,5 +89,8 @@ func registry(pool *pgxpool.Pool, opt *WorkerOptions) *river.Workers {
 		log = slog.New(slog.DiscardHandler)
 	}
 	river.AddWorker(w, &SessionPurgeWorker{Pool: pool, Retention: retention, Log: log})
+	for _, add := range extra {
+		add(w)
+	}
 	return w
 }

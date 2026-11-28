@@ -1,0 +1,164 @@
+package commercial
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
+	"net/http"
+	"net/url"
+	"strconv"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
+
+	"integradoras/api/db/generated/dbgen"
+	"integradoras/api/internal/platform/audit"
+	"integradoras/api/internal/platform/authorization"
+	"integradoras/api/internal/platform/database"
+	"integradoras/api/internal/platform/httpserver"
+	"integradoras/api/internal/platform/storage"
+)
+
+// Rotas que fazem o papel do bucket no armazenamento local (ADR 0013). Não usam sessão: o link assinado é a
+// credencial, como numa URL pré-assinada. Mesmo assim a permissão da pessoa que pediu o link é conferida de novo
+// (acesso revogado depois do pedido não envia nem baixa). Montadas fora do limite de corpo e do prazo das rotas
+// comuns: o limite é o tamanho declarado na intenção.
+
+// MountStorage registra as rotas de envio e download.
+func (h *Handlers) MountStorage(r chi.Router) {
+	r.Put("/storage/uploads/{token}", h.uploadDocumentContent)
+	r.Get("/storage/downloads/{token}", h.downloadDocumentContent)
+}
+
+var errBadLink = errors.New("commercial: link inválido")
+
+func (h *Handlers) linkClaims(w http.ResponseWriter, r *http.Request, purpose storage.Purpose) (storage.Claims, bool) {
+	if h.documentsOff(w, r) {
+		return storage.Claims{}, false
+	}
+	c, err := h.Storage.Signer.Verify(chi.URLParam(r, "token"), purpose, time.Now())
+	if err != nil {
+		httpserver.WriteProblem(w, r, http.StatusForbidden, "invalid_link", "Link inválido ou vencido. Peça um novo.")
+		return c, false
+	}
+	return c, true
+}
+
+// stillAllowed refaz a autorização de quem pediu o link, no alcance dela.
+func stillAllowed(ctx context.Context, q *dbgen.Queries, code string) (access, error) {
+	a, err := authorize(ctx, q, code)
+	if errors.Is(err, errDenied) || errors.Is(err, authorization.ErrNoActiveMembership) {
+		return a, errBadLink
+	}
+	return a, err
+}
+
+func (h *Handlers) uploadDocumentContent(w http.ResponseWriter, r *http.Request) {
+	c, ok := h.linkClaims(w, r, storage.PurposeUpload)
+	if !ok {
+		return
+	}
+	var status int
+	var code, title string
+	err := database.InTenantTx(r.Context(), h.Pool, c.TenantID, c.UserID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
+		a, err := stillAllowed(ctx, q, "document.file.upload")
+		if err != nil {
+			return err
+		}
+		if _, err := reachDocument(ctx, q, a, c.DocumentID); err != nil {
+			return errBadLink
+		}
+		d, err := q.DocLock(ctx, c.DocumentID)
+		if err != nil {
+			return err
+		}
+		mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		switch {
+		case d.Status != "pending":
+			status, code, title = http.StatusConflict, "already_uploaded", "Este arquivo já foi enviado"
+			return nil
+		case time.Now().After(d.UploadExpiresAt):
+			return errBadLink
+		case mt != d.ContentType:
+			status, code, title = http.StatusUnsupportedMediaType, "content_type_mismatch", "Tipo do arquivo diferente do informado"
+			return nil
+		}
+		n, sum, err := h.Storage.Store.Put(ctx, d.StorageKey, r.Body, d.DeclaredSize)
+		switch {
+		case errors.Is(err, storage.ErrTooLarge):
+			status, code, title = http.StatusRequestEntityTooLarge, "payload_too_large", "Arquivo maior que o informado"
+			return nil
+		case errors.Is(err, storage.ErrExists):
+			status, code, title = http.StatusConflict, "already_uploaded", "Este arquivo já foi enviado"
+			return nil
+		case err != nil:
+			return err
+		case n != d.DeclaredSize:
+			if derr := h.Storage.Store.Delete(ctx, d.StorageKey); derr != nil {
+				return derr
+			}
+			status, code, title = http.StatusUnprocessableEntity, "size_mismatch", "Tamanho do arquivo diferente do informado"
+			return nil
+		}
+		if err := q.DocMarkUploaded(ctx, dbgen.DocMarkUploadedParams{Size: &n, Sha256: sum[:], ID: c.DocumentID}); err != nil {
+			_ = h.Storage.Store.Delete(ctx, d.StorageKey) // a transação vai ser desfeita: não deixa objeto órfão
+			return err
+		}
+		return audit.Record(ctx, q, audit.Event{ActorUserID: c.UserID, Action: "document.file.upload", ResourceType: "document",
+			ResourceID: &c.DocumentID, Outcome: "success", RequestID: httpserver.RequestID(ctx)})
+	})
+	switch {
+	case errors.Is(err, errBadLink):
+		httpserver.WriteProblem(w, r, http.StatusForbidden, "invalid_link", "Link inválido ou vencido. Peça um novo.")
+	case err != nil:
+		h.Log.ErrorContext(r.Context(), "receber documento", "request_id", httpserver.RequestID(r.Context()), "err", err)
+		httpserver.Internal(w, r)
+	case status != 0:
+		httpserver.WriteProblem(w, r, status, code, title)
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (h *Handlers) downloadDocumentContent(w http.ResponseWriter, r *http.Request) {
+	c, ok := h.linkClaims(w, r, storage.PurposeDownload)
+	if !ok {
+		return
+	}
+	var d dbgen.DocGetRow
+	var body io.ReadCloser
+	err := database.InTenantTx(r.Context(), h.Pool, c.TenantID, c.UserID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
+		a, err := stillAllowed(ctx, q, "document.file.download")
+		if err != nil {
+			return err
+		}
+		if d, err = reachDocument(ctx, q, a, c.DocumentID); err != nil || d.Status != "verified" {
+			return errBadLink
+		}
+		body, err = h.Storage.Store.Open(ctx, d.StorageKey)
+		return err
+	})
+	if errors.Is(err, errBadLink) {
+		httpserver.WriteProblem(w, r, http.StatusForbidden, "invalid_link", "Link inválido ou vencido. Peça um novo.")
+		return
+	}
+	if err != nil {
+		h.Log.ErrorContext(r.Context(), "baixar documento", "request_id", httpserver.RequestID(r.Context()), "err", err)
+		httpserver.Internal(w, r)
+		return
+	}
+	defer body.Close()
+	hd := w.Header()
+	hd.Set("Content-Type", d.ContentType) // sempre o tipo da lista permitida, nunca adivinhado
+	hd.Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"documento\"; filename*=UTF-8''%s", url.PathEscape(d.OriginalName)))
+	hd.Set("Cache-Control", "no-store")
+	hd.Set("X-Content-Type-Options", "nosniff")
+	if d.Size != nil {
+		hd.Set("Content-Length", strconv.FormatInt(*d.Size, 10))
+	}
+	w.WriteHeader(http.StatusOK)
+	_, _ = io.Copy(w, body)
+}

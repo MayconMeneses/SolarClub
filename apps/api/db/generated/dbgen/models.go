@@ -61,6 +61,26 @@ type Customer struct {
 	UpdatedAt         time.Time
 }
 
+type Document struct {
+	ID                     uuid.UUID
+	TenantID               uuid.UUID
+	OpportunityID          uuid.UUID
+	Kind                   string
+	OriginalName           string
+	ContentType            string
+	DeclaredSize           int64
+	Size                   *int64
+	Sha256                 []byte
+	StorageKey             string
+	Status                 string
+	RejectReason           *string
+	UploadedByMembershipID uuid.UUID
+	UploadExpiresAt        time.Time
+	CreatedAt              time.Time
+	UploadedAt             *time.Time
+	VerifiedAt             *time.Time
+}
+
 type Opportunity struct {
 	ID                  uuid.UUID
 	TenantID            uuid.UUID

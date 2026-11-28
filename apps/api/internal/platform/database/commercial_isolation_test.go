@@ -220,3 +220,54 @@ func TestOpportunityTaskImmutableWhenDone(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Documentos (ADR 0013): RLS entre empresas, chave presa à empresa e estados que só avançam, como app_runtime.
+func TestDocumentsIsolationAndStateGuard(t *testing.T) {
+	a := newTenant(t, "Documento A")
+	b := newTenant(t, "Documento B")
+	opp, doc := newID(t), newID(t)
+	if err := inTenant(t, a, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
+		if _, err := q.CrmCreateOpportunity(ctx, dbgen.CrmCreateOpportunityParams{ID: opp, CustomerID: a.CustomerID,
+			OwnerMembershipID: a.MembershipID, Title: "Opp"}); err != nil {
+			return err
+		}
+		return q.DocCreate(ctx, dbgen.DocCreateParams{ID: doc, OpportunityID: opp, Kind: "other", OriginalName: "x.pdf",
+			ContentType: "application/pdf", DeclaredSize: 10, StorageKey: a.TenantID.String() + "/" + doc.String(),
+			UploadedByMembershipID: a.MembershipID, UploadExpiresAt: time.Now().Add(time.Minute)})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	t.Run("chave fora do padrão empresa/documento é recusada", func(t *testing.T) {
+		err := inTenant(t, a, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
+			id := newID(t)
+			return q.DocCreate(ctx, dbgen.DocCreateParams{ID: id, OpportunityID: opp, Kind: "other", OriginalName: "x.pdf",
+				ContentType: "application/pdf", DeclaredSize: 10, StorageKey: b.TenantID.String() + "/" + id.String(),
+				UploadedByMembershipID: a.MembershipID, UploadExpiresAt: time.Now()})
+		})
+		requireSQLState(t, err, "23514")
+	})
+	t.Run("pular a verificação é recusado", func(t *testing.T) {
+		err := inTenant(t, a, func(ctx context.Context, _ *dbgen.Queries, tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, "UPDATE documents SET status = 'verified', verified_at = now(), size = 10, sha256 = decode(repeat('00', 32), 'hex'), uploaded_at = now() WHERE id = $1", doc)
+			return err
+		})
+		requireSQLState(t, err, "23514")
+	})
+	t.Run("B não vê documento de A", func(t *testing.T) {
+		if err := inTenant(t, b, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
+			if _, err := q.DocGet(ctx, dbgen.DocGetParams{ID: doc}); !errors.Is(err, pgx.ErrNoRows) {
+				t.Errorf("B leu documento de A: %v", err)
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	t.Run("aplicação não apaga documento", func(t *testing.T) {
+		err := inTenant(t, a, func(ctx context.Context, _ *dbgen.Queries, tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, "DELETE FROM documents WHERE id = $1", doc)
+			return err
+		})
+		requireSQLState(t, err, "42501")
+	})
+}

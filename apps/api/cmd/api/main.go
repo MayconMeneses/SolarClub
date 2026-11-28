@@ -14,10 +14,13 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"integradoras/api/internal/app"
+	"integradoras/api/internal/modules/commercial"
 	"integradoras/api/internal/platform/authn"
 	"integradoras/api/internal/platform/config"
 	"integradoras/api/internal/platform/events"
 	"integradoras/api/internal/platform/httpserver"
+	"integradoras/api/internal/platform/jobs"
+	"integradoras/api/internal/platform/storage"
 )
 
 func main() {
@@ -31,6 +34,10 @@ func run() error {
 	cfg, err := config.Load(nil)
 	if err != nil {
 		return fmt.Errorf("configuração inválida:\n%w", err)
+	}
+	docs, err := storage.LoadRuntime(os.Getenv)
+	if err != nil {
+		return fmt.Errorf("configuração de documentos inválida:\n%w", err)
 	}
 	var level slog.Level
 	_ = level.UnmarshalText([]byte(cfg.LogLevel))
@@ -56,7 +63,12 @@ func run() error {
 	hub := events.NewHub(log)
 	go hub.Run(ctx, cfg.DatabaseURL)
 	stopping := make(chan struct{})
-	handler := app.NewRouter(app.Deps{Config: cfg, Pool: pool, Hasher: hasher, Log: log, Limits: limits, Hub: hub, Stopping: stopping})
+	jobsClient, err := jobs.NewInsertOnlyClient(pool, commercial.RegisterWorkers(pool, docs, log))
+	if err != nil {
+		return err
+	}
+	handler := app.NewRouter(app.Deps{Config: cfg, Pool: pool, Hasher: hasher, Log: log, Limits: limits, Hub: hub, Stopping: stopping,
+		Storage: docs, Jobs: jobsClient})
 	ln, err := net.Listen("tcp", cfg.HTTPAddr)
 	if err != nil {
 		return err

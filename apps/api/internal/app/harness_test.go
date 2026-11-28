@@ -25,10 +25,13 @@ import (
 
 	"integradoras/api/internal/app"
 	"integradoras/api/internal/httpapi/apitypes"
+	"integradoras/api/internal/modules/commercial"
 	"integradoras/api/internal/modules/identity"
 	"integradoras/api/internal/platform/authn"
 	"integradoras/api/internal/platform/config"
 	"integradoras/api/internal/platform/events"
+	"integradoras/api/internal/platform/jobs"
+	"integradoras/api/internal/platform/storage"
 	"integradoras/api/internal/platform/testdb"
 )
 
@@ -65,6 +68,7 @@ type server struct {
 	spec     *openapi3.T
 	router   routers.Router
 	stopping chan struct{}
+	docs     storage.Runtime
 }
 
 func newServer(t *testing.T, limits app.Limits, extra ...func(chi.Router)) *server {
@@ -88,8 +92,14 @@ func newServer(t *testing.T, limits app.Limits, extra ...func(chi.Router)) *serv
 	s.stopping = stopping
 	s.srv.Config.RegisterOnShutdown(func() { close(stopping) })
 	t.Cleanup(stopHub)
+	s.docs = storage.Runtime{Enabled: true, Store: storage.Local{Dir: t.TempDir()}, Scanner: storage.DevScanner{},
+		Signer: storage.NewSigner([]byte("chave-de-assinatura-de-teste-32b!")), MaxSize: 1 << 20}
+	jobsClient, err := jobs.NewInsertOnlyClient(env.AppPool, commercial.RegisterWorkers(env.AppPool, s.docs, log))
+	if err != nil {
+		t.Fatal(err)
+	}
 	s.srv.Config.Handler = app.NewRouter(app.Deps{Config: cfg, Pool: env.AppPool, Hasher: hasher, Log: log, Limits: limits,
-		Hub: hub, Stopping: stopping}, extra...)
+		Hub: hub, Stopping: stopping, Storage: s.docs, Jobs: jobsClient}, extra...)
 	s.loadSpec()
 	return s
 }
@@ -153,7 +163,8 @@ func (ct *contractTransport) RoundTrip(req *http.Request) (*http.Response, error
 		RequestValidationInput: &openapi3filter.RequestValidationInput{Request: req, PathParams: params, Route: route,
 			Options: &openapi3filter.Options{AuthenticationFunc: openapi3filter.NoopAuthenticationFunc}},
 		Status: res.StatusCode, Header: res.Header, Body: io.NopCloser(bytes.NewReader(body)),
-		Options: &openapi3filter.Options{IncludeResponseStatus: true},
+		// Arquivos (download) não têm decodificador no validador: confere status e tipo, não o corpo binário.
+		Options: &openapi3filter.Options{IncludeResponseStatus: true, ExcludeResponseBody: strings.HasPrefix(req.URL.Path, "/api/v1/storage/")},
 	}
 	if verr := openapi3filter.ValidateResponse(req.Context(), in); verr != nil {
 		ct.s.t.Errorf("resposta fora do contrato em %s %s (%d): %v\ncorpo: %s", req.Method, req.URL.Path, res.StatusCode, verr, body)

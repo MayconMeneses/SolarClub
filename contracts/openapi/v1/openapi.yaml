@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.5.0
+  version: 0.6.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -28,6 +28,7 @@ tags:
   - name: opportunities
   - name: proposals
   - name: projects
+  - name: documents
 
 paths:
   /health/live:
@@ -912,6 +913,196 @@ paths:
         "409": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /api/v1/opportunities/{opportunityId}/documents:
+    parameters:
+      - $ref: "#/components/parameters/OpportunityId"
+    get:
+      tags: [documents]
+      operationId: listOpportunityDocuments
+      summary: Documentos da oportunidade (sem os de envio expirado)
+      description: Exige `document.file.read` e alcance sobre a oportunidade (ADR 0013).
+      responses:
+        "200":
+          description: Documentos.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/opportunities/{opportunityId}/documents/upload-intents:
+    parameters:
+      - $ref: "#/components/parameters/OpportunityId"
+    post:
+      tags: [documents]
+      operationId: createUploadIntent
+      summary: Pedir um link de envio (uso único, curta duração)
+      description: |
+        Exige `document.file.upload` e alcance sobre a oportunidade. Só PDF, JPEG e PNG, até o limite configurado.
+        O `upload_url` é uma credencial temporária: não deve ir para log nem ser compartilhado.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UploadIntentCreate" }
+      responses:
+        "201":
+          description: Documento pendente e link de envio.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UploadIntent" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/storage/uploads/{token}:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema: { type: string, minLength: 40, maxLength: 200 }
+    put:
+      tags: [documents]
+      operationId: uploadDocumentContent
+      summary: Enviar o arquivo (faz o papel do bucket no armazenamento local)
+      description: |
+        Sem sessão: o link é a credencial. Corpo é o arquivo, com o `Content-Type` declarado na intenção. Tamanho tem
+        de ser igual ao declarado. Link inválido ou vencido → 403; já enviado → 409.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/pdf: { schema: { type: string, format: binary } }
+          image/jpeg: { schema: { type: string, format: binary } }
+          image/png: { schema: { type: string, format: binary } }
+      responses:
+        "204":
+          description: Arquivo recebido; falta concluir com o checksum.
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+        "415": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/documents/{documentId}/complete:
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+    post:
+      tags: [documents]
+      operationId: completeDocumentUpload
+      summary: Concluir o envio com o checksum (vai para quarentena e verificação)
+      description: |
+        Exige `document.file.upload`. SHA-256 diferente do calculado pelo servidor → documento recusado e 422.
+        Repetir depois de concluído devolve o estado atual.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DocumentComplete" }
+      responses:
+        "200":
+          description: Documento em quarentena (ou estado atual, se já concluído).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Document" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/documents/{documentId}/download-url:
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+    post:
+      tags: [documents]
+      operationId: createDownloadUrl
+      summary: Pedir link de download (curto e auditado)
+      description: Exige `document.file.download`. Só documento verificado (409 `document_not_ready`).
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: Link temporário.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DownloadUrl" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/storage/downloads/{token}:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema: { type: string, minLength: 40, maxLength: 200 }
+    get:
+      tags: [documents]
+      operationId: downloadDocumentContent
+      summary: Baixar o arquivo (anexo, sem cache)
+      security: []
+      responses:
+        "200":
+          description: "Arquivo, com Content-Disposition attachment e Cache-Control no-store."
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/documents:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [documents]
+      operationId: listProjectDocuments
+      summary: Documentos do projeto (os da oportunidade de origem, ADR 0013)
+      description: Exige `document.file.read` e alcance sobre o projeto.
+      responses:
+        "200":
+          description: Documentos.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
 components:
   securitySchemes:
     sessionCookie:
@@ -948,6 +1139,11 @@ components:
       in: path
       required: true
       schema: { type: integer, minimum: 1 }
+    DocumentId:
+      name: documentId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     CsrfToken:
       name: X-CSRF-Token
       in: header
@@ -1414,3 +1610,58 @@ components:
       additionalProperties: false
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/CommercialException" } }
+    DocumentKind: { type: string, enum: [energy_bill, site_photo, contract, other] }
+    DocumentContentType: { type: string, enum: [application/pdf, image/jpeg, image/png] }
+    Document:
+      type: object
+      required: [id, opportunity_id, kind, original_name, content_type, size, status, reject_reason, uploaded_by_name,
+        created_at, verified_at]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        opportunity_id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/DocumentKind" }
+        original_name: { type: string }
+        content_type: { $ref: "#/components/schemas/DocumentContentType" }
+        size: { type: integer, format: int64 }
+        status: { type: string, enum: [pending, uploaded, quarantined, verified, rejected] }
+        reject_reason: { type: [string, "null"] }
+        uploaded_by_name: { type: string }
+        created_at: { type: string, format: date-time }
+        verified_at: { type: [string, "null"], format: date-time }
+    DocumentList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Document" } }
+    UploadIntentCreate:
+      type: object
+      required: [kind, original_name, content_type, size]
+      additionalProperties: false
+      properties:
+        kind: { $ref: "#/components/schemas/DocumentKind" }
+        original_name: { type: string, minLength: 1, maxLength: 200 }
+        content_type: { $ref: "#/components/schemas/DocumentContentType" }
+        size: { type: integer, format: int64, minimum: 1 }
+    UploadIntent:
+      type: object
+      required: [document, upload_url, expires_at]
+      additionalProperties: false
+      properties:
+        document: { $ref: "#/components/schemas/Document" }
+        upload_url: { type: string }
+        expires_at: { type: string, format: date-time }
+    DocumentComplete:
+      type: object
+      required: [sha256]
+      additionalProperties: false
+      properties:
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+    DownloadUrl:
+      type: object
+      required: [url, expires_at]
+      additionalProperties: false
+      properties:
+        url: { type: string }
+        expires_at: { type: string, format: date-time }

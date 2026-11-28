@@ -13,7 +13,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"integradoras/api/internal/modules/commercial"
 	"integradoras/api/internal/platform/jobs"
+	"integradoras/api/internal/platform/storage"
 )
 
 func main() {
@@ -37,7 +39,12 @@ func run() error {
 		return err
 	}
 	defer pool.Close()
-	client, err := jobs.NewWorkerClient(pool, jobs.WorkerOptions{Logger: log})
+	docs, err := storage.LoadRuntime(os.Getenv)
+	if err != nil {
+		return fmt.Errorf("configuração de documentos inválida:\n%w", err)
+	}
+	client, err := jobs.NewWorkerClient(pool, jobs.WorkerOptions{Logger: log,
+		Extra: []jobs.Extra{commercial.RegisterWorkers(pool, docs, log)}})
 	if err != nil {
 		return err
 	}
