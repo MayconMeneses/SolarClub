@@ -161,12 +161,13 @@ func TestAcceptanceCreatesProjectOnce(t *testing.T) {
 		t.Fatalf("esperava um projeto só: %+v", results)
 	}
 	prj := results[0].project
-	if prj.TotalCents != sent.TotalCents || prj.ProposalVersionNumber != 1 || prj.ProposalCode != prop.Code || len(prj.Items) != len(sent.Lines) {
+	if prj.TotalCents == nil || *prj.TotalCents != sent.TotalCents || prj.ProposalVersionNumber != 1 || prj.ProposalCode != prop.Code || len(prj.Items) != len(sent.Lines) {
 		t.Fatalf("projeto não copia a versão: %+v / %+v", prj, sent)
 	}
 	for i, it := range prj.Items {
 		l := sent.Lines[i]
-		if it.Description != l.Description || it.Quantity != l.Quantity || it.UnitPriceCents != l.UnitPriceCents || it.TotalCents != l.TotalCents {
+		if it.Description != l.Description || it.Quantity != l.Quantity || it.UnitPriceCents == nil || *it.UnitPriceCents != l.UnitPriceCents ||
+			it.TotalCents == nil || *it.TotalCents != l.TotalCents {
 			t.Fatalf("item %d diferente: %+v / %+v", i, it, l)
 		}
 	}
@@ -198,7 +199,15 @@ func TestAcceptanceCreatesProjectOnce(t *testing.T) {
 	eng := s.newClient()
 	eng.login(f.EngineerEmail, sellerPassword)
 	res, body = eng.do(http.MethodGet, "/api/v1/projects", nil)
-	expectStatus(t, "engenharia lista projetos", res, body, http.StatusForbidden)
+	// ADR 0016: engenharia (escopo de projeto) lista só os projetos em que está vinculada; sem vínculo, nenhum.
+	expectStatus(t, "engenharia lista projetos", res, body, http.StatusOK)
+	var engPage apitypes.ProjectPage
+	mustJSON(t, body, &engPage)
+	if len(engPage.Items) != 0 {
+		t.Fatalf("engenharia sem vínculo viu projetos: %s", body)
+	}
+	res, body = eng.do(http.MethodGet, "/api/v1/projects/"+prj.Id.String(), nil)
+	expectStatus(t, "engenharia sem vínculo abre projeto", res, body, http.StatusNotFound)
 	owner := s.newClient()
 	owner.login(f.OwnerEmail, ownerPassword)
 	var page apitypes.ProjectPage

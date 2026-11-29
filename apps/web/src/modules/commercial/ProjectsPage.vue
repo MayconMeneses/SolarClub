@@ -7,8 +7,9 @@ import UiAlert from '@/shared/ui/UiAlert.vue'
 import UiButton from '@/shared/ui/UiButton.vue'
 import { formatCents } from './format'
 
-const { canWork } = useSession()
-const allowed = computed(() => canWork('project.record.read'))
+const { can } = useSession()
+// Empresa, vendedor (pela venda) e escopo de projeto (vínculo) listam projetos; o servidor filtra (ADR 0016).
+const allowed = computed(() => can('project.record.read', 'self'))
 const list = useInfiniteQuery({
   queryKey: ['projects'],
   enabled: allowed,

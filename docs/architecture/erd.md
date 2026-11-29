@@ -11,7 +11,9 @@ Fonte da verdade: `apps/api/db/migrations/*.sql`. Este diagrama acompanha as mig
   versões e itens imutáveis depois de enviados (gatilhos), projetos com cópia dos itens do aceite;
 - 00014 (ADR 0012, provisória): tarefas da oportunidade; concluída é imutável (gatilho);
 - 00015 (ADR 0013, provisória): documentos da oportunidade; estados só avançam (gatilho), chave empresa/documento (CHECK);
-- 00016 (ADR 0014, provisória): eventos da timeline da oportunidade, só inclusão.
+- 00016 (ADR 0014, provisória): eventos da timeline da oportunidade, só inclusão;
+- 00017: função de limpeza de documentos abandonados;
+- 00018 (ADR 0016, provisória): vínculo de pessoas ao projeto (`project_members`).
 Convenções (Especificação Técnica §4.5–§4.6): UUID gerado no backend (UUIDv7), `timestamptz` em UTC,
 `tenant_id NOT NULL` + `UNIQUE (tenant_id, id)` em toda tabela de empresa, FKs compostas entre tabelas de empresa,
 estados como `text` com `CHECK`.
@@ -46,6 +48,7 @@ erDiagram
   opportunities ||--o{ opportunity_tasks : "concluída não reabre"
   opportunities ||--o{ documents : "projeto mostra os da oportunidade"
   opportunities ||--o{ opportunity_events : "timeline, só inclusão"
+  projects ||--o{ project_members : "acesso da engenharia e do campo"
 
   tenants { uuid id PK; text name; text status; text timezone }
   users { uuid id PK; text email_normalized UK; text display_name; text password_hash "fora do GRANT SELECT"; text status }

@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 2026-11-28 — Release 2 provisório, fatia 1: vínculo ao projeto (ADR 0016)
+- Migration 00018 (`project_members`) e permissão `project.member.manage` (proprietário, administrador, gestor
+  comercial). Engenharia, coordenação e técnico (escopo de projeto) passam a ver os projetos em que estão
+  vinculados, sem valores; o comercial continua fechado para eles. Contrato 0.8.0.
+- Tela: "Equipe do projeto" para vincular e desvincular; menu Projetos para a engenharia; itens sem preço no
+  acesso técnico. Seed do E2E ganha "Eva Engenharia".
+
 ## 2026-11-28 — Tempo real do comercial (ADR 0015)
 - `opportunity.changed` no outbox junto com cada evento da timeline e cada atividade; o SSE entrega ao vendedor só
   os avisos das oportunidades dele (responsável gravado no payload interno, que não sai para o navegador).

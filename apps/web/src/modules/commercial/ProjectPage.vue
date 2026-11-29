@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
+import { computed } from 'vue'
 import { api, call } from '@/shared/api/client'
 import { useSession } from '@/shared/session/session'
 import UiAlert from '@/shared/ui/UiAlert.vue'
 import DocumentsPanel from './DocumentsPanel.vue'
+import ProjectMembersPanel from './ProjectMembersPanel.vue'
 import { commercialError } from './errors'
 import { formatCents, formatDateTime, formatQuantity } from './format'
 
 const props = defineProps<{ id: string }>()
 const { canWork } = useSession()
+// Escopo de projeto (engenharia, campo) recebe o projeto sem valores (ADR 0016 H25).
+const hasValues = computed(() => project.data.value?.total_cents != null)
 const project = useQuery({
   queryKey: ['project', () => props.id],
   queryFn: () => call(() => api.GET('/api/v1/projects/{projectId}', { params: { path: { projectId: props.id } } })),
@@ -39,8 +43,8 @@ const project = useQuery({
               <th scope="col" class="px-4 py-2 font-medium">Item</th>
               <th scope="col" class="px-4 py-2 text-right font-medium">Qtd.</th>
               <th scope="col" class="px-4 py-2 font-medium">Un.</th>
-              <th scope="col" class="px-4 py-2 text-right font-medium">Preço unit.</th>
-              <th scope="col" class="px-4 py-2 text-right font-medium">Total</th>
+              <th v-if="hasValues" scope="col" class="px-4 py-2 text-right font-medium">Preço unit.</th>
+              <th v-if="hasValues" scope="col" class="px-4 py-2 text-right font-medium">Total</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-border" data-testid="project-items">
@@ -48,11 +52,11 @@ const project = useQuery({
               <td class="px-4 py-2 text-ink">{{ it.description }}</td>
               <td class="px-4 py-2 text-right tabular-nums">{{ formatQuantity(it.quantity) }}</td>
               <td class="px-4 py-2">{{ it.unit }}</td>
-              <td class="px-4 py-2 text-right tabular-nums">{{ formatCents(it.unit_price_cents) }}</td>
-              <td class="px-4 py-2 text-right tabular-nums">{{ formatCents(it.total_cents) }}</td>
+              <td v-if="hasValues" class="px-4 py-2 text-right tabular-nums">{{ formatCents(it.unit_price_cents) }}</td>
+              <td v-if="hasValues" class="px-4 py-2 text-right tabular-nums">{{ formatCents(it.total_cents) }}</td>
             </tr>
           </tbody>
-          <tfoot class="border-t border-border">
+          <tfoot v-if="hasValues" class="border-t border-border">
             <tr>
               <th scope="row" colspan="4" class="px-4 py-2 text-right font-medium">Total</th>
               <td class="px-4 py-2 text-right font-semibold tabular-nums" data-testid="project-total">{{ formatCents(project.data.value.total_cents) }}</td>
@@ -60,7 +64,11 @@ const project = useQuery({
           </tfoot>
         </table>
       </div>
-      <DocumentsPanel v-if="canWork('document.file.read')" class="mt-8" :project-id="id" />
+      <p v-if="!hasValues" class="mt-2 text-sm text-ink-muted" data-testid="no-values">Valores visíveis só para o comercial e o financeiro.</p>
+      <div class="mt-8 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <ProjectMembersPanel :project-id="id" />
+        <DocumentsPanel v-if="canWork('document.file.read')" :project-id="id" />
+      </div>
     </template>
   </section>
 </template>

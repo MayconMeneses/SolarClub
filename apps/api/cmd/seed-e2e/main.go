@@ -25,6 +25,7 @@ type output struct {
 	TenantB     string            `json:"tenantB"`
 	OwnerA      string            `json:"ownerA"`
 	SellerA     string            `json:"sellerA"`
+	EngineerA   string            `json:"engineerA"`
 	OwnerB      string            `json:"ownerB"`
 	Rita        map[string]string `json:"rita"` // projeto do Playwright → e-mail
 	TenantAName string            `json:"tenantAName"`
@@ -55,11 +56,12 @@ func run() error {
 		return err
 	}
 	tag := uuid.NewString()[:8]
-	out := output{OwnerA: "owner-a-" + tag + "@exemplo.test", SellerA: "vendedor-a-" + tag + "@exemplo.test",
+	out := output{OwnerA: "owner-a-" + tag + "@exemplo.test", SellerA: "vendedor-a-" + tag + "@exemplo.test", EngineerA: "engenharia-a-" + tag + "@exemplo.test",
 		OwnerB: "owner-b-" + tag + "@exemplo.test", Rita: map[string]string{}, TenantAName: "Solar Alfa " + tag, TenantBName: "Solar Beta " + tag}
 	members := []identity.NewMember{
 		{Email: out.OwnerA, DisplayName: "Ana Proprietária", Password: password, RoleKey: "owner"},
 		{Email: out.SellerA, DisplayName: "Vitor Vendedor", Password: password, RoleKey: "seller"},
+		{Email: out.EngineerA, DisplayName: "Eva Engenharia", Password: password, RoleKey: "engineering"},
 	}
 	for _, project := range []string{"chromium", "firefox", "webkit", "mobile"} {
 		out.Rita[project] = "rita-" + project + "-" + tag + "@exemplo.test"

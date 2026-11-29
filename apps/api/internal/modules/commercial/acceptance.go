@@ -57,7 +57,7 @@ func (h *Handlers) acceptProposalVersion(w http.ResponseWriter, r *http.Request)
 				return err
 			}
 			status = http.StatusOK
-			out, err = loadProject(ctx, q, a, projectID)
+			out, err = loadProject(ctx, q, a.owner(), nil, false, projectID)
 			return err
 		}
 		if v.Status != "sent" {
@@ -81,7 +81,7 @@ func (h *Handlers) acceptProposalVersion(w http.ResponseWriter, r *http.Request)
 		if err != nil {
 			return err
 		}
-		if out, err = loadProject(ctx, q, a, projectID); err != nil {
+		if out, err = loadProject(ctx, q, a.owner(), nil, false, projectID); err != nil {
 			return err
 		}
 		label := fmt.Sprintf("%s v%d", prop.Code, v.Number)
@@ -127,89 +127,4 @@ func createProject(ctx context.Context, q *dbgen.Queries, a access, prop dbgen.P
 	_, err = q.InsertOutboxEvent(ctx, dbgen.InsertOutboxEventParams{ID: mustV7(), EventType: "project.created",
 		AggregateType: "project", AggregateID: projectID, Payload: []byte(`{}`)})
 	return projectID, err
-}
-
-func (h *Handlers) listProjects(w http.ResponseWriter, r *http.Request) {
-	p, ok := requireTenant(w, r)
-	if !ok {
-		return
-	}
-	limit, after, ok := page(w, r)
-	if !ok {
-		return
-	}
-	ev := audit.Event{Action: "project.record.list", ResourceType: "project"}
-	out := apitypes.ProjectPage{Items: []apitypes.Project{}}
-	err := database.InTenantTx(r.Context(), h.Pool, *p.TenantID, p.UserID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
-		a, err := authorize(ctx, q, "project.record.read")
-		if err != nil {
-			return err
-		}
-		rows, err := q.PrjList(ctx, dbgen.PrjListParams{Owner: a.owner(), AfterID: after, PageSize: int32(limit + 1)})
-		if err != nil {
-			return err
-		}
-		if len(rows) > limit {
-			rows = rows[:limit]
-			next := rows[limit-1].ID
-			out.NextCursor = &next
-		}
-		for _, j := range rows {
-			out.Items = append(out.Items, projectDTO(dbgen.PrjGetRow(j), nil))
-		}
-		return nil
-	})
-	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusOK, out) })
-}
-
-func (h *Handlers) getProject(w http.ResponseWriter, r *http.Request) {
-	p, ok := requireTenant(w, r)
-	if !ok {
-		return
-	}
-	id, ok := pathUUID(w, r, "projectId")
-	if !ok {
-		return
-	}
-	ev := audit.Event{Action: "project.record.read", ResourceType: "project", ResourceID: &id}
-	var out apitypes.Project
-	err := database.InTenantTx(r.Context(), h.Pool, *p.TenantID, p.UserID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
-		a, err := authorize(ctx, q, "project.record.read")
-		if err != nil {
-			return err
-		}
-		out, err = loadProject(ctx, q, a, id)
-		return err
-	})
-	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusOK, out) })
-}
-
-func loadProject(ctx context.Context, q *dbgen.Queries, a access, id uuid.UUID) (apitypes.Project, error) {
-	j, err := q.PrjGet(ctx, dbgen.PrjGetParams{ID: id, Owner: a.owner()})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return apitypes.Project{}, errNotFound
-	}
-	if err != nil {
-		return apitypes.Project{}, err
-	}
-	rows, err := q.PrjListItems(ctx, id)
-	if err != nil {
-		return apitypes.Project{}, err
-	}
-	items := make([]apitypes.ProjectItem, 0, len(rows))
-	for _, it := range rows {
-		items = append(items, apitypes.ProjectItem{Position: int(it.Position), Description: it.Description, Quantity: it.Quantity,
-			Unit: it.Unit, UnitPriceCents: it.UnitPriceCents, TotalCents: it.TotalCents})
-	}
-	return projectDTO(j, items), nil
-}
-
-func projectDTO(j dbgen.PrjGetRow, items []apitypes.ProjectItem) apitypes.Project {
-	if items == nil {
-		items = []apitypes.ProjectItem{}
-	}
-	return apitypes.Project{Id: j.ID, Code: j.Code, Name: j.Name, Status: apitypes.ProjectStatus(j.Status),
-		CustomerId: j.CustomerID, CustomerName: j.CustomerName, OpportunityId: j.OpportunityID, ProposalId: j.ProposalID,
-		ProposalCode: j.ProposalCode, ProposalVersionNumber: int(j.ProposalVersionNumber), TotalCents: j.TotalCents,
-		Items: items, CreatedAt: j.CreatedAt}
 }

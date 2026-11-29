@@ -23,6 +23,32 @@ func (q *Queries) CrmMarkWon(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const prjAddMember = `-- name: PrjAddMember :execrows
+INSERT INTO project_members (id, tenant_id, project_id, membership_id, added_by_membership_id)
+VALUES ($1, app_current_tenant(), $2, $3, $4)
+ON CONFLICT (tenant_id, project_id, membership_id) DO NOTHING
+`
+
+type PrjAddMemberParams struct {
+	ID                  uuid.UUID
+	ProjectID           uuid.UUID
+	MembershipID        uuid.UUID
+	AddedByMembershipID uuid.UUID
+}
+
+func (q *Queries) PrjAddMember(ctx context.Context, arg PrjAddMemberParams) (int64, error) {
+	result, err := q.db.Exec(ctx, prjAddMember,
+		arg.ID,
+		arg.ProjectID,
+		arg.MembershipID,
+		arg.AddedByMembershipID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const prjCopyItems = `-- name: PrjCopyItems :exec
 INSERT INTO project_items (id, tenant_id, project_id, position, description, quantity, unit, unit_price_cents, total_cents)
 SELECT gen_random_uuid(), l.tenant_id, $1::uuid, l.position, l.description, l.quantity, l.unit,
@@ -85,11 +111,14 @@ JOIN proposals p ON p.tenant_id = j.tenant_id AND p.id = j.proposal_id
 JOIN proposal_versions v ON v.tenant_id = j.tenant_id AND v.id = j.proposal_version_id
 WHERE j.tenant_id = app_current_tenant() AND j.id = $1
   AND ($2::uuid IS NULL OR o.owner_membership_id = $2::uuid)
+  AND ($3::uuid IS NULL OR EXISTS (SELECT 1 FROM project_members pm
+       WHERE pm.tenant_id = j.tenant_id AND pm.project_id = j.id AND pm.membership_id = $3::uuid))
 `
 
 type PrjGetParams struct {
-	ID    uuid.UUID
-	Owner *uuid.UUID
+	ID     uuid.UUID
+	Owner  *uuid.UUID
+	Member *uuid.UUID
 }
 
 type PrjGetRow struct {
@@ -108,7 +137,7 @@ type PrjGetRow struct {
 }
 
 func (q *Queries) PrjGet(ctx context.Context, arg PrjGetParams) (PrjGetRow, error) {
-	row := q.db.QueryRow(ctx, prjGet, arg.ID, arg.Owner)
+	row := q.db.QueryRow(ctx, prjGet, arg.ID, arg.Owner, arg.Member)
 	var i PrjGetRow
 	err := row.Scan(
 		&i.ID,
@@ -148,13 +177,16 @@ JOIN proposals p ON p.tenant_id = j.tenant_id AND p.id = j.proposal_id
 JOIN proposal_versions v ON v.tenant_id = j.tenant_id AND v.id = j.proposal_version_id
 WHERE j.tenant_id = app_current_tenant()
   AND ($1::uuid IS NULL OR o.owner_membership_id = $1::uuid)
-  AND ($2::uuid IS NULL OR j.id > $2::uuid)
+  AND ($2::uuid IS NULL OR EXISTS (SELECT 1 FROM project_members pm
+       WHERE pm.tenant_id = j.tenant_id AND pm.project_id = j.id AND pm.membership_id = $2::uuid))
+  AND ($3::uuid IS NULL OR j.id > $3::uuid)
 ORDER BY j.id
-LIMIT $3
+LIMIT $4
 `
 
 type PrjListParams struct {
 	Owner    *uuid.UUID
+	Member   *uuid.UUID
 	AfterID  *uuid.UUID
 	PageSize int32
 }
@@ -175,7 +207,12 @@ type PrjListRow struct {
 }
 
 func (q *Queries) PrjList(ctx context.Context, arg PrjListParams) ([]PrjListRow, error) {
-	rows, err := q.db.Query(ctx, prjList, arg.Owner, arg.AfterID, arg.PageSize)
+	rows, err := q.db.Query(ctx, prjList,
+		arg.Owner,
+		arg.Member,
+		arg.AfterID,
+		arg.PageSize,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -248,6 +285,59 @@ func (q *Queries) PrjListItems(ctx context.Context, projectID uuid.UUID) ([]PrjL
 		return nil, err
 	}
 	return items, nil
+}
+
+const prjMembers = `-- name: PrjMembers :many
+SELECT pm.membership_id, u.display_name, pm.created_at
+FROM project_members pm
+JOIN tenant_memberships m ON m.tenant_id = pm.tenant_id AND m.id = pm.membership_id
+JOIN users u ON u.id = m.user_id
+WHERE pm.tenant_id = app_current_tenant() AND pm.project_id = $1
+ORDER BY u.display_name, pm.membership_id
+`
+
+type PrjMembersRow struct {
+	MembershipID uuid.UUID
+	DisplayName  string
+	CreatedAt    time.Time
+}
+
+func (q *Queries) PrjMembers(ctx context.Context, projectID uuid.UUID) ([]PrjMembersRow, error) {
+	rows, err := q.db.Query(ctx, prjMembers, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PrjMembersRow{}
+	for rows.Next() {
+		var i PrjMembersRow
+		if err := rows.Scan(&i.MembershipID, &i.DisplayName, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const prjRemoveMember = `-- name: PrjRemoveMember :execrows
+DELETE FROM project_members
+WHERE tenant_id = app_current_tenant() AND project_id = $1 AND membership_id = $2
+`
+
+type PrjRemoveMemberParams struct {
+	ProjectID    uuid.UUID
+	MembershipID uuid.UUID
+}
+
+func (q *Queries) PrjRemoveMember(ctx context.Context, arg PrjRemoveMemberParams) (int64, error) {
+	result, err := q.db.Exec(ctx, prjRemoveMember, arg.ProjectID, arg.MembershipID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const propAccept = `-- name: PropAccept :exec

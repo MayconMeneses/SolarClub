@@ -97,7 +97,7 @@ Defeitos encontrados e corrigidos neste ciclo:
 ```
 Retome o projeto da plataforma SaaS para integradoras solares na pasta local do repositório.
 Use o PROMPT MASTER anterior como instrução principal. Antes de tudo:
-1) leia README.md, docs/CONTINUIDADE.md e docs/adr/0001..0015;
+1) leia README.md, docs/CONTINUIDADE.md e docs/adr/0001..0016;
 2) rode `git log --oneline` e `git status`, `.\scripts\dev-db.ps1 start` e `.\scripts\test-db.ps1`
    e confirme que tudo passa (REQUIRE_DB=1);
 3) para jobs: `go run ./cmd/migrate river-up` e `go run ./cmd/worker` (ADR 0009);
@@ -278,6 +278,11 @@ em pontos diferentes a cada rodada (login parado em "Entrando…" por mais de 10
 interno do navegador de teste ao fechar abas), com a máquina em 1,1 GB livres de 7,9 GB (WSL ~1 GB e 28 servidores
 MCP abertos). Sozinho, o Firefox passou 16/17 (falha: login lento). Reverificado com um processo por vez
 (`npm run e2e -- --project=firefox --workers=1`, 0,7 GB livres): **17/17 passaram** — as falhas eram falta de memória.
+
+## 15. Release 2 provisório — 2026-11-28 (ADR 0016)
+Fatia 1 (vínculo ao projeto e acesso por projeto): feita. Próximas fatias, nesta ordem: pendências e protocolo com
+a distribuidora; custos; unidade consumidora e vistoria; checklists versionados. As fatias 2 e 3 cumprem a regra
+de pronto do Release 2.
 
 ## 10. Próximas etapas sugeridas
 1. Quando o Pacote MVP chegar: comparar com o ADR 0011 (H4–H14) e migrar o comercial provisório.

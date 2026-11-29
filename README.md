@@ -59,7 +59,7 @@ Tailwind, Reka UI) · OpenAPI 3.1 (contract-first) · SSE · Playwright e Vitest
 | `apps/api/internal/platform/*` | Autenticação, autorização, auditoria, banco, eventos (SSE), jobs, HTTP |
 | `apps/web` | Frontend Vue 3 (`src/modules/*` por assunto, `e2e/` com Playwright) |
 | `contracts/openapi/v1/openapi.yaml` | Contrato da API (tipos Go e TS gerados a partir dele) |
-| `docs/adr` | Decisões de arquitetura (0001–0015) |
+| `docs/adr` | Decisões de arquitetura (0001–0016) |
 | `docs/architecture` | ERD, matriz de permissões, checklist |
 | `docs/CONTINUIDADE.md` | Estado detalhado, evidências e próximos passos |
 | `scripts` | Banco local e execução de testes |

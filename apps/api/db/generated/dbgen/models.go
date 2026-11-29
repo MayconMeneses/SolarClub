@@ -193,6 +193,15 @@ type ProjectItem struct {
 	TotalCents     int64
 }
 
+type ProjectMember struct {
+	ID                  uuid.UUID
+	TenantID            uuid.UUID
+	ProjectID           uuid.UUID
+	MembershipID        uuid.UUID
+	AddedByMembershipID uuid.UUID
+	CreatedAt           time.Time
+}
+
 type Proposal struct {
 	ID                    uuid.UUID
 	TenantID              uuid.UUID

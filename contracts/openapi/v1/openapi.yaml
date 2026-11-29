@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.7.1
+  version: 0.8.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -1125,6 +1125,82 @@ paths:
         "409": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /api/v1/projects/{projectId}/members:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [projects]
+      operationId: listProjectMembers
+      summary: Pessoas vinculadas ao projeto
+      description: Exige `project.record.read` e alcance sobre o projeto (ADR 0016).
+      responses:
+        "200":
+          description: Vínculos.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectMemberList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [projects]
+      operationId: addProjectMember
+      summary: Vincular pessoa ao projeto (idempotente)
+      description: Exige `project.member.manage` com escopo de empresa. A pessoa precisa ser membro ativo.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProjectMemberAdd" }
+      responses:
+        "200":
+          description: Vínculos depois da inclusão.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectMemberList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/members/{membershipId}:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: membershipId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      tags: [projects]
+      operationId: removeProjectMember
+      summary: Desvincular pessoa do projeto (o acesso some na hora)
+      description: Exige `project.member.manage` com escopo de empresa.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "204":
+          description: Desvinculada.
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
 components:
   securitySchemes:
     sessionCookie:
@@ -1543,8 +1619,8 @@ components:
         description: { type: string }
         quantity: { type: string }
         unit: { type: string }
-        unit_price_cents: { type: integer, format: int64 }
-        total_cents: { type: integer, format: int64 }
+        unit_price_cents: { type: [integer, "null"], format: int64, description: "null para quem tem só escopo de projeto (ADR 0016 H25)." }
+        total_cents: { type: [integer, "null"], format: int64 }
     Project:
       type: object
       required: [id, code, name, status, customer_id, customer_name, opportunity_id, proposal_id, proposal_code,
@@ -1561,7 +1637,7 @@ components:
         proposal_id: { type: string, format: uuid }
         proposal_code: { type: string }
         proposal_version_number: { type: integer }
-        total_cents: { type: integer, format: int64 }
+        total_cents: { type: [integer, "null"], format: int64, description: "null para quem tem só escopo de projeto (ADR 0016 H25)." }
         items: { type: array, items: { $ref: "#/components/schemas/ProjectItem" } }
         created_at: { type: string, format: date-time }
     ProjectPage:
@@ -1713,3 +1789,23 @@ components:
       additionalProperties: false
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/TimelineItem" } }
+    ProjectMember:
+      type: object
+      required: [membership_id, display_name, created_at]
+      additionalProperties: false
+      properties:
+        membership_id: { type: string, format: uuid }
+        display_name: { type: string }
+        created_at: { type: string, format: date-time }
+    ProjectMemberList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ProjectMember" } }
+    ProjectMemberAdd:
+      type: object
+      required: [membership_id]
+      additionalProperties: false
+      properties:
+        membership_id: { type: string, format: uuid }

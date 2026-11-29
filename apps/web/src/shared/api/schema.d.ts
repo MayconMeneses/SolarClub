@@ -158,7 +158,8 @@ export interface paths {
          * Avisos em tempo real da empresa ativa (Server-Sent Events)
          * @description Cada evento traz só `seq`, `type`, `aggregate_id` e `occurred_at`: é um aviso para recarregar dados pela API,
          *     nunca a fonte da verdade. Só são enviados tipos que a pessoa pode ver (ex.: `tenant.member.revoked` exige
-         *     `tenant.member.read`). O stream termina quando a sessão é revogada ou expira, quando a empresa deixa de estar
+         *     `tenant.member.read`). `opportunity.changed` (ADR 0015) exige `opportunity.record.read`: com escopo de empresa
+         *     chegam todos; com escopo próprio (Vendedor), só os das oportunidades de que a pessoa é responsável. O stream termina quando a sessão é revogada ou expira, quando a empresa deixa de estar
          *     ativa na sessão ou quando o servidor encerra. Nos três primeiros casos, o último bloco é
          *     `event: session.changed` (`data: {}`, sem `id`): o cliente fecha o EventSource e recarrega a sessão, sem
          *     depender de perceber o fim da conexão. No encerramento do servidor não há esse aviso (o navegador reconecta).
@@ -832,6 +833,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectId}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Pessoas vinculadas ao projeto
+         * @description Exige `project.record.read` e alcance sobre o projeto (ADR 0016).
+         */
+        get: operations["listProjectMembers"];
+        put?: never;
+        /**
+         * Vincular pessoa ao projeto (idempotente)
+         * @description Exige `project.member.manage` com escopo de empresa. A pessoa precisa ser membro ativo.
+         */
+        post: operations["addProjectMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/members/{membershipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Desvincular pessoa do projeto (o acesso some na hora)
+         * @description Exige `project.member.manage` com escopo de empresa.
+         */
+        delete: operations["removeProjectMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1137,10 +1187,13 @@ export interface components {
             description: string;
             quantity: string;
             unit: string;
+            /**
+             * Format: int64
+             * @description null para quem tem só escopo de projeto (ADR 0016 H25).
+             */
+            unit_price_cents: number | null;
             /** Format: int64 */
-            unit_price_cents: number;
-            /** Format: int64 */
-            total_cents: number;
+            total_cents: number | null;
         };
         Project: {
             /** Format: uuid */
@@ -1158,8 +1211,11 @@ export interface components {
             proposal_id: string;
             proposal_code: string;
             proposal_version_number: number;
-            /** Format: int64 */
-            total_cents: number;
+            /**
+             * Format: int64
+             * @description null para quem tem só escopo de projeto (ADR 0016 H25).
+             */
+            total_cents: number | null;
             items: components["schemas"]["ProjectItem"][];
             /** Format: date-time */
             created_at: string;
@@ -1293,6 +1349,20 @@ export interface components {
         };
         TimelineList: {
             items: components["schemas"]["TimelineItem"][];
+        };
+        ProjectMember: {
+            /** Format: uuid */
+            membership_id: string;
+            display_name: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ProjectMemberList: {
+            items: components["schemas"]["ProjectMember"][];
+        };
+        ProjectMemberAdd: {
+            /** Format: uuid */
+            membership_id: string;
         };
     };
     responses: {
@@ -2699,6 +2769,100 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TimelineList"];
                 };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProjectMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Vínculos. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectMemberList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    addProjectMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectMemberAdd"];
+            };
+        };
+        responses: {
+            /** @description Vínculos depois da inclusão. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectMemberList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    removeProjectMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: string;
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Desvinculada. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];

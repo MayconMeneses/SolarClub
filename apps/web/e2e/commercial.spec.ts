@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs'
 const seed = JSON.parse(readFileSync(new URL('./.seed.json', import.meta.url), 'utf8')) as {
   ownerA: string
   sellerA: string
+  engineerA: string
   tenantAName: string
 }
 const password = process.env.E2E_PASSWORD ?? ''
@@ -332,4 +333,60 @@ test('tempo real: mudança feita pela proprietária aparece sozinha na tela do v
   await expect(page.getByTestId('opportunity-stage')).toHaveText('Qualificada', { timeout: 15_000 })
   await expect(page.getByTestId('activities-list')).toContainText('Etapa: Lead → Qualificada')
   await ctx.close()
+})
+
+test('engenharia vinculada vê o projeto sem valores e não entra no comercial', async ({ page, browser }, testInfo) => {
+  test.setTimeout(['webkit', 'firefox'].includes(testInfo.project.name) ? 180_000 : 90_000)
+  const tag = `${testInfo.project.name}-${Date.now().toString(36)}`
+  // Venda rápida pelo vendedor até virar projeto.
+  await login(page, seed.sellerA)
+  await page.getByRole('link', { name: 'Clientes' }).click()
+  await page.getByLabel('Nome do cliente').fill(`Cliente Engenharia ${tag}`)
+  await page.getByRole('button', { name: 'Cadastrar cliente' }).click()
+  await page.getByLabel('Título do lead').fill(`Obra Engenharia ${tag}`)
+  await page.getByRole('button', { name: 'Cadastrar lead' }).click()
+  await page.getByLabel('Título da nova proposta').fill('Proposta')
+  await page.getByRole('button', { name: 'Criar proposta' }).click()
+  await page.getByRole('button', { name: 'Adicionar item' }).click()
+  await page.getByLabel('Descrição do item 1').fill('Inversor 8 kW')
+  await page.getByLabel('Quantidade do item 1').fill('1')
+  await page.getByLabel('Unidade do item 1').fill('un')
+  await page.getByLabel('Preço unitário do item 1').fill('7.500,00')
+  await page.getByLabel('Válida até').fill(isoInDays(10))
+  await page.getByRole('button', { name: 'Enviar versão' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Enviar versão' }).click()
+  await page.getByRole('button', { name: 'Registrar aceite do cliente' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Registrar aceite' }).click()
+  await expect(page.getByTestId('project-title')).toBeVisible()
+  const projectUrl = page.url()
+
+  const opts = { viewport: testInfo.project.use.viewport, userAgent: testInfo.project.use.userAgent, isMobile: testInfo.project.use.isMobile,
+    hasTouch: testInfo.project.use.hasTouch, baseURL: testInfo.project.use.baseURL, ignoreHTTPSErrors: true }
+  // A proprietária vincula a Eva (engenharia) ao projeto.
+  const ownerCtx = await browser.newContext(opts)
+  const owner = await ownerCtx.newPage()
+  await login(owner, seed.ownerA)
+  await owner.getByRole('button', { name: seed.tenantAName }).click()
+  await expect(owner.getByRole('heading', { level: 1, name: seed.tenantAName })).toBeVisible()
+  await owner.goto(projectUrl)
+  await owner.getByLabel('Vincular pessoa').selectOption({ label: 'Eva Engenharia' })
+  await owner.getByRole('button', { name: 'Vincular', exact: true }).click()
+  await expect(owner.getByTestId('project-members')).toContainText('Eva Engenharia')
+  await axe(owner, 'projeto com equipe', testInfo.project.name)
+  await ownerCtx.close()
+
+  const engCtx = await browser.newContext(opts)
+  const eng = await engCtx.newPage()
+  await login(eng, seed.engineerA)
+  await expect(eng.getByRole('heading', { level: 1, name: seed.tenantAName })).toBeVisible()
+  await expect(eng.getByRole('link', { name: 'Clientes' })).toHaveCount(0)
+  await expect(eng.getByRole('link', { name: 'Oportunidades' })).toHaveCount(0)
+  await eng.getByRole('link', { name: 'Projetos' }).click()
+  await eng.getByRole('link', { name: new RegExp(`Obra Engenharia ${tag}`) }).click()
+  await expect(eng.getByTestId('project-title')).toContainText(`Obra Engenharia ${tag}`)
+  await expect(eng.getByTestId('project-items')).toContainText('Inversor 8 kW')
+  await expect(eng.getByTestId('no-values')).toBeVisible()
+  await expect(eng.getByTestId('project-items')).not.toContainText('7.500')
+  await expect(eng.getByText('R$')).toHaveCount(0)
+  await engCtx.close()
 })

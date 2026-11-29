@@ -618,7 +618,9 @@ type Project struct {
 	ProposalId            openapi_types.UUID `json:"proposal_id"`
 	ProposalVersionNumber int                `json:"proposal_version_number"`
 	Status                ProjectStatus      `json:"status"`
-	TotalCents            int64              `json:"total_cents"`
+
+	// TotalCents null para quem tem só escopo de projeto (ADR 0016 H25).
+	TotalCents *int64 `json:"total_cents"`
 }
 
 // ProjectStatus defines model for Project.Status.
@@ -626,12 +628,31 @@ type ProjectStatus string
 
 // ProjectItem defines model for ProjectItem.
 type ProjectItem struct {
-	Description    string `json:"description"`
-	Position       int    `json:"position"`
-	Quantity       string `json:"quantity"`
-	TotalCents     int64  `json:"total_cents"`
-	Unit           string `json:"unit"`
-	UnitPriceCents int64  `json:"unit_price_cents"`
+	Description string `json:"description"`
+	Position    int    `json:"position"`
+	Quantity    string `json:"quantity"`
+	TotalCents  *int64 `json:"total_cents"`
+	Unit        string `json:"unit"`
+
+	// UnitPriceCents null para quem tem só escopo de projeto (ADR 0016 H25).
+	UnitPriceCents *int64 `json:"unit_price_cents"`
+}
+
+// ProjectMember defines model for ProjectMember.
+type ProjectMember struct {
+	CreatedAt    time.Time          `json:"created_at"`
+	DisplayName  string             `json:"display_name"`
+	MembershipId openapi_types.UUID `json:"membership_id"`
+}
+
+// ProjectMemberAdd defines model for ProjectMemberAdd.
+type ProjectMemberAdd struct {
+	MembershipId openapi_types.UUID `json:"membership_id"`
+}
+
+// ProjectMemberList defines model for ProjectMemberList.
+type ProjectMemberList struct {
+	Items []ProjectMember `json:"items"`
 }
 
 // ProjectPage defines model for ProjectPage.
@@ -975,6 +996,18 @@ type ListProjectsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// AddProjectMemberParams defines parameters for AddProjectMember.
+type AddProjectMemberParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// RemoveProjectMemberParams defines parameters for RemoveProjectMember.
+type RemoveProjectMemberParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
 // CreateProposalVersionParams defines parameters for CreateProposalVersion.
 type CreateProposalVersionParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
@@ -1037,6 +1070,9 @@ type CreateProposalJSONRequestBody = ProposalCreate
 
 // CreateTaskJSONRequestBody defines body for CreateTask for application/json ContentType.
 type CreateTaskJSONRequestBody = TaskCreate
+
+// AddProjectMemberJSONRequestBody defines body for AddProjectMember for application/json ContentType.
+type AddProjectMemberJSONRequestBody = ProjectMemberAdd
 
 // SaveProposalDraftJSONRequestBody defines body for SaveProposalDraft for application/json ContentType.
 type SaveProposalDraftJSONRequestBody = ProposalDraftUpdate

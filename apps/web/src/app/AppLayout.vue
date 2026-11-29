@@ -21,7 +21,7 @@ const nav = computed(() => [
   { to: { name: 'home' }, label: 'Início', icon: House, show: true },
   { to: { name: 'customers' }, label: 'Clientes', icon: Briefcase, show: canWork('customer.record.read') },
   { to: { name: 'opportunities' }, label: 'Oportunidades', icon: Target, show: canWork('opportunity.record.read') },
-  { to: { name: 'projects' }, label: 'Projetos', icon: FolderKanban, show: canWork('project.record.read') },
+  { to: { name: 'projects' }, label: 'Projetos', icon: FolderKanban, show: can('project.record.read', 'self') },
   { to: { name: 'members' }, label: 'Membros', icon: Users, show: can('tenant.member.read') },
 ].filter((i) => i.show))
 
