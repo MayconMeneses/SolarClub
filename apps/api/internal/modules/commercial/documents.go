@@ -48,18 +48,31 @@ func (h *Handlers) listOpportunityDocuments(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// listProjectDocuments: H20, o projeto mostra os documentos da oportunidade de origem (referência, não cópia).
+// Alcance de projeto (ADR 0019 H33): a engenharia vinculada vê só os tipos técnicos; o filtro fica na consulta.
 func (h *Handlers) listProjectDocuments(w http.ResponseWriter, r *http.Request) {
-	projectID, ok := pathUUID(w, r, "projectId")
-	if ok {
-		// H20: o projeto mostra os documentos da oportunidade de origem (referência, não cópia).
-		h.listDocuments(w, r, func(ctx context.Context, q *dbgen.Queries, a access) (uuid.UUID, error) {
-			oppID, err := q.DocProjectOpportunity(ctx, dbgen.DocProjectOpportunityParams{ProjectID: projectID, Owner: a.owner()})
-			if errors.Is(err, pgx.ErrNoRows) {
-				return uuid.Nil, errNotFound
-			}
-			return oppID, err
-		})
+	p, ok := requireTenant(w, r)
+	if !ok || h.documentsOff(w, r) {
+		return
 	}
+	projectID, ok := pathUUID(w, r, "projectId")
+	if !ok {
+		return
+	}
+	ev := audit.Event{Action: "document.file.list", ResourceType: "document"}
+	out := apitypes.DocumentList{Items: []apitypes.Document{}}
+	err := h.inProject(r, p, "document.file.read", projectID, func(ctx context.Context, q *dbgen.Queries, a projAccess) error {
+		oppID, err := q.DocProjectOpportunity(ctx, dbgen.DocProjectOpportunityParams{ProjectID: projectID})
+		if err != nil {
+			return err
+		}
+		rows, err := q.DocList(ctx, dbgen.DocListParams{OpportunityID: oppID, Kinds: docReachFor(a).kinds})
+		for _, d := range rows {
+			out.Items = append(out.Items, documentDTO(dbgen.DocGetRow(d)))
+		}
+		return err
+	})
+	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusOK, out) })
 }
 
 func (h *Handlers) listDocuments(w http.ResponseWriter, r *http.Request, target func(context.Context, *dbgen.Queries, access) (uuid.UUID, error)) {
@@ -78,7 +91,7 @@ func (h *Handlers) listDocuments(w http.ResponseWriter, r *http.Request, target 
 		if err != nil {
 			return err
 		}
-		rows, err := q.DocList(ctx, oppID)
+		rows, err := q.DocList(ctx, dbgen.DocListParams{OpportunityID: oppID})
 		for _, d := range rows {
 			out.Items = append(out.Items, documentDTO(dbgen.DocGetRow(d)))
 		}
@@ -228,11 +241,11 @@ func (h *Handlers) createDownloadURL(w http.ResponseWriter, r *http.Request) {
 	ev := audit.Event{Action: "document.file.download_url", ResourceType: "document", ResourceID: &id}
 	var out apitypes.DownloadUrl
 	err := database.InTenantTx(r.Context(), h.Pool, *p.TenantID, p.UserID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
-		a, err := authorize(ctx, q, "document.file.download")
+		a, err := authorizeProject(ctx, q, "document.file.download")
 		if err != nil {
 			return err
 		}
-		d, err := reachDocument(ctx, q, a, id)
+		d, err := reachDocumentIn(ctx, q, docReachFor(a), id)
 		if err != nil {
 			return err
 		}
@@ -246,6 +259,32 @@ func (h *Handlers) createDownloadURL(w http.ResponseWriter, r *http.Request) {
 		return success(ctx, q, p, ev) // emissão do link de download é auditada
 	})
 	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusOK, out) })
+}
+
+// docReach é o alcance de leitura e download de documento: empresa, vendedor (pela oportunidade) ou vínculo ao
+// projeto, este só com os tipos técnicos (ADR 0019 H33: contrato traz valores e fica fora do acesso técnico).
+type docReach struct {
+	owner, member *uuid.UUID
+	kinds         []string
+}
+
+var technicalDocKinds = []string{"site_photo", "energy_bill"}
+
+func docReachFor(a projAccess) docReach {
+	owner, member := a.filters()
+	r := docReach{owner: owner, member: member}
+	if a.technical() {
+		r.kinds = technicalDocKinds
+	}
+	return r
+}
+
+func reachDocumentIn(ctx context.Context, q *dbgen.Queries, r docReach, id uuid.UUID) (dbgen.DocGetRow, error) {
+	d, err := q.DocGet(ctx, dbgen.DocGetParams{ID: id, Owner: r.owner, Member: r.member, Kinds: r.kinds})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return d, errNotFound
+	}
+	return d, err
 }
 
 // reachDocument: alcance pela oportunidade dona do documento; fora dele → errNotFound.

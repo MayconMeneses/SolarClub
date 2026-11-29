@@ -18,7 +18,7 @@ Escopos: `self` (registros atribuídos ao próprio usuário), `team`, `project`,
 | customer.record.write | tenant | tenant | tenant | self | | | | | | | |
 | project.cost.read | tenant | tenant | | | | | | | tenant | | |
 | proposal.discount.approve | tenant | tenant | team | | | | | | | | |
-| document.file.download | tenant | tenant | tenant | self | | | | | | | |
+| document.file.download | tenant | tenant | tenant | self | project | | | | | | |
 | document.file.read | tenant | tenant | tenant | self | project | | | | | | |
 | document.file.upload | tenant | tenant | tenant | self | | | | | | | |
 | ticket.record.assign | tenant | tenant | | | | | | | | tenant | |
@@ -34,17 +34,21 @@ Escopos: `self` (registros atribuídos ao próprio usuário), `team`, `project`,
 | project.pending.write | tenant | tenant | tenant | | project | project | | | | | |
 | project.fact.record | tenant | tenant | | | project | | | | | | |
 | project.cost.write | tenant | tenant | | | | | | | tenant | | |
+| project.site.write | tenant | tenant | tenant | | project | | | | | | |
+| project.survey.write | tenant | tenant | tenant | | project | | | | | | |
 
 Permissões comerciais da Fase 4 (provisórias, ADR 0011, migration 00011). `self` = registros em que a pessoa é a
 responsável; propostas e projetos herdam a posse da oportunidade. Escopo `project` ainda dá acesso a nada (não existe
 vínculo com projeto): a API tratava como negado. Desde o ADR 0016, em projetos, `project` = projetos em que a pessoa
 está vinculada (`project_members`), vistos sem valores; no comercial continua negado. Pendências e fatos externos
 (ADR 0017, migration 00019) seguem o mesmo alcance do projeto; o vendedor só lê. Custos (ADR 0018, migration 00020)
-exigem escopo de empresa, mesmo para quem vê o projeto.
+exigem escopo de empresa, mesmo para quem vê o projeto. Site/UC e vistoria (ADR 0019, migration 00021): leitura pelo
+alcance do projeto; `document.file.download` da engenharia vale só para foto do local e conta de luz dos projetos
+vinculados (contrato fica fora).
 
 ## Lacunas conhecidas (dependem do Pacote MVP)
 - "R limitado" da matriz original (restrição por campo, ex.: sem margem) não é representável só por código de
   permissão; precisa de regra de campo no backend.
-- `document.file.download` para engenharia, campo e pós-venda depende da classificação de documentos.
+- `document.file.download` para campo e pós-venda depende da classificação de documentos (engenharia: ADR 0019).
 - Prestador externo e cliente: acesso por concessão explícita com validade (P1 para cliente).
 - SaaS Support não é papel de tenant: fluxo de acesso assistido auditado (Fase 2+).

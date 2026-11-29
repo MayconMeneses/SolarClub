@@ -31,21 +31,29 @@ func (c *client) rawPut(path, contentType string, body []byte) (*http.Response, 
 }
 
 type docFlow struct {
-	t   *testing.T
-	s   *server
-	c   *client
-	opp apitypes.Opportunity
+	t    *testing.T
+	s    *server
+	c    *client
+	opp  apitypes.Opportunity
+	kind string // vazio → energy_bill
 }
 
 func (f docFlow) intent(name, contentType string, size int) (*http.Response, apitypes.UploadIntent, []byte) {
 	f.t.Helper()
 	res, body := f.c.do(http.MethodPost, "/api/v1/opportunities/"+f.opp.Id.String()+"/documents/upload-intents",
-		map[string]any{"kind": "energy_bill", "original_name": name, "content_type": contentType, "size": size})
+		map[string]any{"kind": f.docKind(), "original_name": name, "content_type": contentType, "size": size})
 	var in apitypes.UploadIntent
 	if res.StatusCode == http.StatusCreated {
 		mustJSON(f.t, body, &in)
 	}
 	return res, in, body
+}
+
+func (f docFlow) docKind() string {
+	if f.kind == "" {
+		return "energy_bill"
+	}
+	return f.kind
 }
 
 // sendAndComplete faz o caminho feliz até a quarentena e devolve o documento.

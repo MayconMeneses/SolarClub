@@ -295,6 +295,10 @@ pago e cancelado definitivos, totais por estado ao lado do vendido; só escopo d
 administrador, financeiro). Ficou para depois: margem calculada, custo vindo direto dos itens vendidos, anexar o
 documento de origem (depende da fatia 4). Próxima: unidade consumidora e vistoria (fatia 4).
 
+Fatia 4a (local/UC, vistoria e documentos técnicos para a engenharia, ADR 0019, migration 00021): feita em
+2026-11-29. Próxima: 4b (a engenharia envia fotos da vistoria; decidir se "realizada" passa a exigir foto), depois
+checklists versionados (fatia 5). Ficou para depois: sites na tela do cliente, mais de um site por projeto.
+
 ## 10. Próximas etapas sugeridas
 1. Quando o Pacote MVP chegar: comparar com o ADR 0011 (H4–H14) e migrar o comercial provisório.
 2. Escolher o provedor de armazenamento (S3 compatível) e de antivírus para ligar documentos em produção

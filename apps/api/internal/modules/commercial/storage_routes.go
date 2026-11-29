@@ -131,11 +131,14 @@ func (h *Handlers) downloadDocumentContent(w http.ResponseWriter, r *http.Reques
 	var d dbgen.DocGetRow
 	var body io.ReadCloser
 	err := database.InTenantTx(r.Context(), h.Pool, c.TenantID, c.UserID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
-		a, err := stillAllowed(ctx, q, "document.file.download")
+		a, err := authorizeProject(ctx, q, "document.file.download")
+		if errors.Is(err, errDenied) || errors.Is(err, authorization.ErrNoActiveMembership) {
+			return errBadLink
+		}
 		if err != nil {
 			return err
 		}
-		if d, err = reachDocument(ctx, q, a, c.DocumentID); err != nil || d.Status != "verified" {
+		if d, err = reachDocumentIn(ctx, q, docReachFor(a), c.DocumentID); err != nil || d.Status != "verified" {
 			return errBadLink
 		}
 		body, err = h.Storage.Store.Open(ctx, d.StorageKey)

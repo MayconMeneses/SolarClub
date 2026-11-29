@@ -58,11 +58,19 @@ JOIN tenant_memberships m ON m.tenant_id = d.tenant_id AND m.id = d.uploaded_by_
 JOIN users u ON u.id = m.user_id
 WHERE d.tenant_id = app_current_tenant() AND d.id = $1
   AND ($2::uuid IS NULL OR o.owner_membership_id = $2::uuid)
+  -- Escopo de projeto (ADR 0019 H33): só documento da oportunidade de origem de projeto vinculado, e só dos tipos
+  -- liberados para o acesso técnico.
+  AND ($3::uuid IS NULL OR EXISTS (SELECT 1 FROM projects j JOIN project_members pm
+       ON pm.tenant_id = j.tenant_id AND pm.project_id = j.id
+       WHERE j.tenant_id = d.tenant_id AND j.opportunity_id = d.opportunity_id AND pm.membership_id = $3::uuid))
+  AND ($4::text[] IS NULL OR d.kind = ANY ($4::text[]))
 `
 
 type DocGetParams struct {
-	ID    uuid.UUID
-	Owner *uuid.UUID
+	ID     uuid.UUID
+	Owner  *uuid.UUID
+	Member *uuid.UUID
+	Kinds  []string
 }
 
 type DocGetRow struct {
@@ -85,7 +93,12 @@ type DocGetRow struct {
 }
 
 func (q *Queries) DocGet(ctx context.Context, arg DocGetParams) (DocGetRow, error) {
-	row := q.db.QueryRow(ctx, docGet, arg.ID, arg.Owner)
+	row := q.db.QueryRow(ctx, docGet,
+		arg.ID,
+		arg.Owner,
+		arg.Member,
+		arg.Kinds,
+	)
 	var i DocGetRow
 	err := row.Scan(
 		&i.ID,
@@ -117,9 +130,15 @@ JOIN tenant_memberships m ON m.tenant_id = d.tenant_id AND m.id = d.uploaded_by_
 JOIN users u ON u.id = m.user_id
 WHERE d.tenant_id = app_current_tenant() AND d.opportunity_id = $1 AND d.status <> 'expired'
   AND NOT (d.status = 'pending' AND d.upload_expires_at < now())
+  AND ($2::text[] IS NULL OR d.kind = ANY ($2::text[]))
 ORDER BY d.created_at, d.id
 LIMIT 200
 `
+
+type DocListParams struct {
+	OpportunityID uuid.UUID
+	Kinds         []string
+}
 
 type DocListRow struct {
 	ID              uuid.UUID
@@ -140,8 +159,8 @@ type DocListRow struct {
 	UploadedByName  string
 }
 
-func (q *Queries) DocList(ctx context.Context, opportunityID uuid.UUID) ([]DocListRow, error) {
-	rows, err := q.db.Query(ctx, docList, opportunityID)
+func (q *Queries) DocList(ctx context.Context, arg DocListParams) ([]DocListRow, error) {
+	rows, err := q.db.Query(ctx, docList, arg.OpportunityID, arg.Kinds)
 	if err != nil {
 		return nil, err
 	}

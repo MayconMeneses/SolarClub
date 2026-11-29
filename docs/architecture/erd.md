@@ -16,6 +16,7 @@ Fonte da verdade: `apps/api/db/migrations/*.sql`. Este diagrama acompanha as mig
 - 00018 (ADR 0016, provisória): vínculo de pessoas ao projeto (`project_members`).
 - 00019 (ADR 0017, provisória): pendências e protocolos (`project_pendings`) e fatos externos com evidência (`project_facts`).
 - 00020 (ADR 0018, provisória): custos do projeto (`project_costs`), origem imutável e estado que só avança.
+- 00021 (ADR 0019, provisória): site/UC do cliente (`customer_sites`), vínculo com o projeto (`project_sites`) e vistorias (`site_surveys`).
 Convenções (Especificação Técnica §4.5–§4.6): UUID gerado no backend (UUIDv7), `timestamptz` em UTC,
 `tenant_id NOT NULL` + `UNIQUE (tenant_id, id)` em toda tabela de empresa, FKs compostas entre tabelas de empresa,
 estados como `text` com `CHECK`.
@@ -54,6 +55,9 @@ erDiagram
   projects ||--o{ project_pendings : "aberta exige próxima ação"
   projects ||--o{ project_facts : "um por tipo, só inclusão"
   projects ||--o{ project_costs : "origem imutável"
+  customers ||--o{ customer_sites : "dados progressivos"
+  projects ||--o| project_sites : "um site do mesmo cliente"
+  projects ||--o{ site_surveys : "realizada é definitiva"
 
   tenants { uuid id PK; text name; text status; text timezone }
   users { uuid id PK; text email_normalized UK; text display_name; text password_hash "fora do GRANT SELECT"; text status }

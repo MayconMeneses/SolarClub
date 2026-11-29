@@ -17,7 +17,7 @@ type Doc = components['schemas']['Document']
 type Kind = components['schemas']['DocumentKind']
 type ContentType = components['schemas']['DocumentContentType']
 const props = defineProps<{ opportunityId?: string; projectId?: string }>()
-const { canWork } = useSession()
+const { can, canWork } = useSession()
 const store = useSessionStore()
 const queryClient = useQueryClient()
 
@@ -51,6 +51,8 @@ watch(
 )
 const unavailable = computed(() => docs.error.value instanceof ApiError && docs.error.value.status === 503)
 const canUpload = computed(() => !!props.opportunityId && canWork('document.file.upload'))
+// No projeto, a engenharia vinculada também baixa (só os tipos técnicos chegam a ela; ADR 0019 H33).
+const canDownload = computed(() => canWork('document.file.download') || (!!props.projectId && can('document.file.download', 'project')))
 
 const kindOptions = (Object.keys(kindLabel) as Kind[]).map((value) => ({ value, label: kindLabel[value] }))
 const kind = ref<Kind>('energy_bill')
@@ -146,7 +148,7 @@ const uploadError = computed(() => {
             </span>
           </span>
           <UiButton
-            v-if="d.status === 'verified' && canWork('document.file.download')"
+            v-if="d.status === 'verified' && canDownload"
             size="sm"
             variant="secondary"
             class="w-fit"

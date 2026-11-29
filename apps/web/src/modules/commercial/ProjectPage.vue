@@ -7,6 +7,7 @@ import UiAlert from '@/shared/ui/UiAlert.vue'
 import CostsPanel from './CostsPanel.vue'
 import DocumentsPanel from './DocumentsPanel.vue'
 import PendingsPanel from './PendingsPanel.vue'
+import SitePanel from './SitePanel.vue'
 import ProjectMembersPanel from './ProjectMembersPanel.vue'
 import { commercialError } from './errors'
 import { formatCents, formatDateTime, formatQuantity } from './format'
@@ -67,11 +68,12 @@ const project = useQuery({
         </table>
       </div>
       <p v-if="!hasValues" class="mt-2 text-sm text-ink-muted" data-testid="no-values">Valores visíveis só para o comercial e o financeiro.</p>
+      <SitePanel class="mt-8" :project-id="id" />
       <PendingsPanel v-if="can('project.pending.read', 'self')" class="mt-8" :project-id="id" />
       <CostsPanel v-if="can('project.cost.read', 'tenant')" class="mt-8" :project-id="id" />
       <div class="mt-8 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <ProjectMembersPanel :project-id="id" />
-        <DocumentsPanel v-if="canWork('document.file.read')" :project-id="id" />
+        <DocumentsPanel v-if="can('document.file.read', 'self')" :project-id="id" />
       </div>
     </template>
   </section>

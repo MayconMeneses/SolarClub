@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.10.0
+  version: 0.11.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -1453,6 +1453,148 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
 
 
+  /api/v1/projects/{projectId}/site:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [projects]
+      operationId: getProjectSite
+      summary: Site/unidade consumidora do projeto (null enquanto não cadastrado)
+      description: Exige `project.record.read` e alcance sobre o projeto (ADR 0019).
+      responses:
+        "200":
+          description: Site do projeto.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectSiteState" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [projects]
+      operationId: saveProjectSite
+      summary: Cadastrar ou atualizar o site do projeto (estado completo)
+      description: |
+        Exige `project.site.write` e alcance. Todas as chaves são obrigatórias (null = não informado; nunca vira zero).
+        `version` null cria o site (do mesmo cliente do projeto); número atualiza, e versão diferente → 409
+        `version_conflict`. Já existe site e `version` null → 409 `site_exists`.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProjectSiteInput" }
+      responses:
+        "200":
+          description: Site salvo.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectSite" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/surveys:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [projects]
+      operationId: listSiteSurveys
+      summary: Vistorias do projeto (mais recentes primeiro)
+      description: Exige `project.record.read` e alcance sobre o projeto (ADR 0019).
+      responses:
+        "200":
+          description: Vistorias.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteSurveyList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [projects]
+      operationId: scheduleSiteSurvey
+      summary: Agendar vistoria
+      description: |
+        Exige `project.survey.write` e alcance. Sem `assignee_membership_id`, fica com quem agenda; escolher outra
+        pessoa exige escopo de empresa.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SiteSurveyCreate" }
+      responses:
+        "201":
+          description: Vistoria agendada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteSurvey" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/surveys/{surveyId}:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: surveyId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      tags: [projects]
+      operationId: updateSiteSurvey
+      summary: Registrar vistoria (estado completo, com versão)
+      description: |
+        Exige `project.survey.write` e alcance. Realizada exige data (até hoje), tipo de telhado e o que foi
+        encontrado; cancelada exige motivo. Realizada ou cancelada é definitiva → 409 `survey_closed`.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SiteSurveyUpdate" }
+      responses:
+        "200":
+          description: Vistoria atualizada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteSurvey" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+
 components:
   securitySchemes:
     sessionCookie:
@@ -2231,3 +2373,96 @@ components:
         amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
         status: { $ref: "#/components/schemas/CostStatus" }
         paid_on: { type: [string, "null"], format: date }
+    TariffClass: { type: string, enum: [residential, commercial, industrial, rural, public, other] }
+    ConnectionType: { type: string, enum: [single_phase, two_phase, three_phase] }
+    RoofType: { type: string, enum: [ceramic_tile, metal_sheet, fiber_cement, concrete_slab, ground, other] }
+    SurveyStatus: { type: string, enum: [scheduled, done, cancelled] }
+    ProjectSite:
+      type: object
+      description: Site/unidade consumidora. Campo null = ainda não informado (nunca zero por padrão).
+      required: [id, label, address, utility_name, uc_number, tariff_class, connection_type, avg_monthly_kwh, version, updated_at]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        address: { type: [string, "null"] }
+        utility_name: { type: [string, "null"] }
+        uc_number: { type: [string, "null"] }
+        tariff_class:
+          oneOf: [{ $ref: "#/components/schemas/TariffClass" }, { type: "null" }]
+        connection_type:
+          oneOf: [{ $ref: "#/components/schemas/ConnectionType" }, { type: "null" }]
+        avg_monthly_kwh: { type: [integer, "null"], minimum: 1 }
+        version: { type: integer, minimum: 1 }
+        updated_at: { type: string, format: date-time }
+    ProjectSiteState:
+      type: object
+      required: [site]
+      additionalProperties: false
+      properties:
+        site:
+          oneOf: [{ $ref: "#/components/schemas/ProjectSite" }, { type: "null" }]
+    ProjectSiteInput:
+      type: object
+      required: [version, label, address, utility_name, uc_number, tariff_class, connection_type, avg_monthly_kwh]
+      additionalProperties: false
+      properties:
+        version: { type: [integer, "null"], minimum: 1 }
+        label: { type: string, minLength: 1, maxLength: 120 }
+        address: { type: [string, "null"], maxLength: 300 }
+        utility_name: { type: [string, "null"], maxLength: 120 }
+        uc_number: { type: [string, "null"], maxLength: 40 }
+        tariff_class: { type: [string, "null"], enum: [residential, commercial, industrial, rural, public, other, null] }
+        connection_type: { type: [string, "null"], enum: [single_phase, two_phase, three_phase, null] }
+        avg_monthly_kwh: { type: [integer, "null"], minimum: 1, maximum: 10000000 }
+    SiteSurvey:
+      type: object
+      required: [id, status, scheduled_for, assignee_membership_id, assignee_name, performed_on, roof_type, usable_area_m2,
+        shading_notes, findings, cancel_reason, closed_at, version, created_at, updated_at]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: "#/components/schemas/SurveyStatus" }
+        scheduled_for: { type: string, format: date }
+        assignee_membership_id: { type: string, format: uuid }
+        assignee_name: { type: string }
+        performed_on: { type: [string, "null"], format: date }
+        roof_type:
+          oneOf: [{ $ref: "#/components/schemas/RoofType" }, { type: "null" }]
+        usable_area_m2: { type: [number, "null"], format: double }
+        shading_notes: { type: [string, "null"] }
+        findings: { type: [string, "null"] }
+        cancel_reason: { type: [string, "null"] }
+        closed_at: { type: [string, "null"], format: date-time }
+        version: { type: integer, minimum: 1 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    SiteSurveyList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/SiteSurvey" } }
+    SiteSurveyCreate:
+      type: object
+      required: [scheduled_for]
+      additionalProperties: false
+      properties:
+        scheduled_for: { type: string, format: date }
+        assignee_membership_id: { type: string, format: uuid }
+    SiteSurveyUpdate:
+      type: object
+      required: [version, status, scheduled_for, assignee_membership_id, performed_on, roof_type, usable_area_m2,
+        shading_notes, findings, cancel_reason]
+      additionalProperties: false
+      properties:
+        version: { type: integer, minimum: 1 }
+        status: { $ref: "#/components/schemas/SurveyStatus" }
+        scheduled_for: { type: string, format: date }
+        assignee_membership_id: { type: string, format: uuid }
+        performed_on: { type: [string, "null"], format: date }
+        roof_type: { type: [string, "null"], enum: [ceramic_tile, metal_sheet, fiber_cement, concrete_slab, ground, other, null] }
+        usable_area_m2: { type: [number, "null"], format: double, exclusiveMinimum: 0, maximum: 9999999 }
+        shading_notes: { type: [string, "null"], maxLength: 1000 }
+        findings: { type: [string, "null"], maxLength: 2000 }
+        cancel_reason: { type: [string, "null"], maxLength: 300 }

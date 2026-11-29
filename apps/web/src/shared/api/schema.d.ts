@@ -1034,6 +1034,85 @@ export interface paths {
         patch: operations["updateProjectCost"];
         trace?: never;
     };
+    "/api/v1/projects/{projectId}/site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Site/unidade consumidora do projeto (null enquanto não cadastrado)
+         * @description Exige `project.record.read` e alcance sobre o projeto (ADR 0019).
+         */
+        get: operations["getProjectSite"];
+        /**
+         * Cadastrar ou atualizar o site do projeto (estado completo)
+         * @description Exige `project.site.write` e alcance. Todas as chaves são obrigatórias (null = não informado; nunca vira zero).
+         *     `version` null cria o site (do mesmo cliente do projeto); número atualiza, e versão diferente → 409
+         *     `version_conflict`. Já existe site e `version` null → 409 `site_exists`.
+         */
+        put: operations["saveProjectSite"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/surveys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Vistorias do projeto (mais recentes primeiro)
+         * @description Exige `project.record.read` e alcance sobre o projeto (ADR 0019).
+         */
+        get: operations["listSiteSurveys"];
+        put?: never;
+        /**
+         * Agendar vistoria
+         * @description Exige `project.survey.write` e alcance. Sem `assignee_membership_id`, fica com quem agenda; escolher outra
+         *     pessoa exige escopo de empresa.
+         */
+        post: operations["scheduleSiteSurvey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/surveys/{surveyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                surveyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Registrar vistoria (estado completo, com versão)
+         * @description Exige `project.survey.write` e alcance. Realizada exige data (até hoje), tipo de telhado e o que foi
+         *     encontrado; cancelada exige motivo. Realizada ou cancelada é definitiva → 409 `survey_closed`.
+         */
+        patch: operations["updateSiteSurvey"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1681,6 +1760,95 @@ export interface components {
             status: components["schemas"]["CostStatus"];
             /** Format: date */
             paid_on: string | null;
+        };
+        /** @enum {string} */
+        TariffClass: "residential" | "commercial" | "industrial" | "rural" | "public" | "other";
+        /** @enum {string} */
+        ConnectionType: "single_phase" | "two_phase" | "three_phase";
+        /** @enum {string} */
+        RoofType: "ceramic_tile" | "metal_sheet" | "fiber_cement" | "concrete_slab" | "ground" | "other";
+        /** @enum {string} */
+        SurveyStatus: "scheduled" | "done" | "cancelled";
+        /** @description Site/unidade consumidora. Campo null = ainda não informado (nunca zero por padrão). */
+        ProjectSite: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+            address: string | null;
+            utility_name: string | null;
+            uc_number: string | null;
+            tariff_class: components["schemas"]["TariffClass"] | null;
+            connection_type: components["schemas"]["ConnectionType"] | null;
+            avg_monthly_kwh: number | null;
+            version: number;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ProjectSiteState: {
+            site: components["schemas"]["ProjectSite"] | null;
+        };
+        ProjectSiteInput: {
+            version: number | null;
+            label: string;
+            address: string | null;
+            utility_name: string | null;
+            uc_number: string | null;
+            /** @enum {string|null} */
+            tariff_class: "residential" | "commercial" | "industrial" | "rural" | "public" | "other" | null;
+            /** @enum {string|null} */
+            connection_type: "single_phase" | "two_phase" | "three_phase" | null;
+            avg_monthly_kwh: number | null;
+        };
+        SiteSurvey: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["SurveyStatus"];
+            /** Format: date */
+            scheduled_for: string;
+            /** Format: uuid */
+            assignee_membership_id: string;
+            assignee_name: string;
+            /** Format: date */
+            performed_on: string | null;
+            roof_type: components["schemas"]["RoofType"] | null;
+            /** Format: double */
+            usable_area_m2: number | null;
+            shading_notes: string | null;
+            findings: string | null;
+            cancel_reason: string | null;
+            /** Format: date-time */
+            closed_at: string | null;
+            version: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        SiteSurveyList: {
+            items: components["schemas"]["SiteSurvey"][];
+        };
+        SiteSurveyCreate: {
+            /** Format: date */
+            scheduled_for: string;
+            /** Format: uuid */
+            assignee_membership_id?: string;
+        };
+        SiteSurveyUpdate: {
+            version: number;
+            status: components["schemas"]["SurveyStatus"];
+            /** Format: date */
+            scheduled_for: string;
+            /** Format: uuid */
+            assignee_membership_id: string;
+            /** Format: date */
+            performed_on: string | null;
+            /** @enum {string|null} */
+            roof_type: "ceramic_tile" | "metal_sheet" | "fiber_cement" | "concrete_slab" | "ground" | "other" | null;
+            /** Format: double */
+            usable_area_m2: number | null;
+            shading_notes: string | null;
+            findings: string | null;
+            cancel_reason: string | null;
         };
     };
     responses: {
@@ -3469,6 +3637,171 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectCost"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getProjectSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Site do projeto. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSiteState"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    saveProjectSite: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectSiteInput"];
+            };
+        };
+        responses: {
+            /** @description Site salvo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSite"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listSiteSurveys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Vistorias. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteSurveyList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    scheduleSiteSurvey: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteSurveyCreate"];
+            };
+        };
+        responses: {
+            /** @description Vistoria agendada. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteSurvey"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateSiteSurvey: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: string;
+                surveyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteSurveyUpdate"];
+            };
+        };
+        responses: {
+            /** @description Vistoria atualizada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteSurvey"];
                 };
             };
             400: components["responses"]["Problem"];

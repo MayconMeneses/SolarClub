@@ -1,5 +1,13 @@
 # Histórico de mudanças
 
+## 2026-11-29 — Release 2 provisório, fatia 4a: local/UC, vistoria e documentos para a engenharia (ADR 0019)
+- Migration 00021: `customer_sites` (só o nome é obrigatório; o resto fica "não informado", nunca zero),
+  `project_sites` (um site do mesmo cliente por projeto) e `site_surveys` (agendada → realizada | cancelada,
+  definitivas; realizada exige data, telhado e resultado).
+- Permissões `project.site.write` e `project.survey.write`; engenharia baixa foto do local e conta de luz dos
+  projetos vinculados (contrato fica fora; filtro na consulta). Contrato 0.11.0.
+- Tela: "Local e unidade consumidora" e "Vistoria" no projeto; documentos do projeto visíveis para a engenharia.
+
 ## 2026-11-29 — Release 2 provisório, fatia 3: custos do projeto (ADR 0018)
 - Migration 00020: `project_costs` com origem obrigatória e imutável (origem documental exige o número) e estado que
   só avança (estimado → comprometido → pago, ou cancelado); pago e cancelado são definitivos. Gatilho no banco e

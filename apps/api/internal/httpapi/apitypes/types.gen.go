@@ -63,6 +63,27 @@ func (e CommercialExceptionKind) Valid() bool {
 	}
 }
 
+// Defines values for ConnectionType.
+const (
+	ConnectionTypeSinglePhase ConnectionType = "single_phase"
+	ConnectionTypeThreePhase  ConnectionType = "three_phase"
+	ConnectionTypeTwoPhase    ConnectionType = "two_phase"
+)
+
+// Valid indicates whether the value is a known member of the ConnectionType enum.
+func (e ConnectionType) Valid() bool {
+	switch e {
+	case ConnectionTypeSinglePhase:
+		return true
+	case ConnectionTypeThreePhase:
+		return true
+	case ConnectionTypeTwoPhase:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CostCategory.
 const (
 	CostCategoryEquipment CostCategory = "equipment"
@@ -432,6 +453,63 @@ func (e ProjectPendingCreateStatus) Valid() bool {
 	}
 }
 
+// Defines values for ProjectSiteInputConnectionType.
+const (
+	ProjectSiteInputConnectionTypeLessThannil ProjectSiteInputConnectionType = "<nil>"
+	ProjectSiteInputConnectionTypeSinglePhase ProjectSiteInputConnectionType = "single_phase"
+	ProjectSiteInputConnectionTypeThreePhase  ProjectSiteInputConnectionType = "three_phase"
+	ProjectSiteInputConnectionTypeTwoPhase    ProjectSiteInputConnectionType = "two_phase"
+)
+
+// Valid indicates whether the value is a known member of the ProjectSiteInputConnectionType enum.
+func (e ProjectSiteInputConnectionType) Valid() bool {
+	switch e {
+	case ProjectSiteInputConnectionTypeLessThannil:
+		return true
+	case ProjectSiteInputConnectionTypeSinglePhase:
+		return true
+	case ProjectSiteInputConnectionTypeThreePhase:
+		return true
+	case ProjectSiteInputConnectionTypeTwoPhase:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectSiteInputTariffClass.
+const (
+	ProjectSiteInputTariffClassCommercial  ProjectSiteInputTariffClass = "commercial"
+	ProjectSiteInputTariffClassIndustrial  ProjectSiteInputTariffClass = "industrial"
+	ProjectSiteInputTariffClassLessThannil ProjectSiteInputTariffClass = "<nil>"
+	ProjectSiteInputTariffClassOther       ProjectSiteInputTariffClass = "other"
+	ProjectSiteInputTariffClassPublic      ProjectSiteInputTariffClass = "public"
+	ProjectSiteInputTariffClassResidential ProjectSiteInputTariffClass = "residential"
+	ProjectSiteInputTariffClassRural       ProjectSiteInputTariffClass = "rural"
+)
+
+// Valid indicates whether the value is a known member of the ProjectSiteInputTariffClass enum.
+func (e ProjectSiteInputTariffClass) Valid() bool {
+	switch e {
+	case ProjectSiteInputTariffClassCommercial:
+		return true
+	case ProjectSiteInputTariffClassIndustrial:
+		return true
+	case ProjectSiteInputTariffClassLessThannil:
+		return true
+	case ProjectSiteInputTariffClassOther:
+		return true
+	case ProjectSiteInputTariffClassPublic:
+		return true
+	case ProjectSiteInputTariffClassResidential:
+		return true
+	case ProjectSiteInputTariffClassRural:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProposalVersionStatus.
 const (
 	Accepted ProposalVersionStatus = "accepted"
@@ -447,6 +525,120 @@ func (e ProposalVersionStatus) Valid() bool {
 	case Draft:
 		return true
 	case Sent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RoofType.
+const (
+	RoofTypeCeramicTile  RoofType = "ceramic_tile"
+	RoofTypeConcreteSlab RoofType = "concrete_slab"
+	RoofTypeFiberCement  RoofType = "fiber_cement"
+	RoofTypeGround       RoofType = "ground"
+	RoofTypeMetalSheet   RoofType = "metal_sheet"
+	RoofTypeOther        RoofType = "other"
+)
+
+// Valid indicates whether the value is a known member of the RoofType enum.
+func (e RoofType) Valid() bool {
+	switch e {
+	case RoofTypeCeramicTile:
+		return true
+	case RoofTypeConcreteSlab:
+		return true
+	case RoofTypeFiberCement:
+		return true
+	case RoofTypeGround:
+		return true
+	case RoofTypeMetalSheet:
+		return true
+	case RoofTypeOther:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SiteSurveyUpdateRoofType.
+const (
+	SiteSurveyUpdateRoofTypeCeramicTile  SiteSurveyUpdateRoofType = "ceramic_tile"
+	SiteSurveyUpdateRoofTypeConcreteSlab SiteSurveyUpdateRoofType = "concrete_slab"
+	SiteSurveyUpdateRoofTypeFiberCement  SiteSurveyUpdateRoofType = "fiber_cement"
+	SiteSurveyUpdateRoofTypeGround       SiteSurveyUpdateRoofType = "ground"
+	SiteSurveyUpdateRoofTypeLessThannil  SiteSurveyUpdateRoofType = "<nil>"
+	SiteSurveyUpdateRoofTypeMetalSheet   SiteSurveyUpdateRoofType = "metal_sheet"
+	SiteSurveyUpdateRoofTypeOther        SiteSurveyUpdateRoofType = "other"
+)
+
+// Valid indicates whether the value is a known member of the SiteSurveyUpdateRoofType enum.
+func (e SiteSurveyUpdateRoofType) Valid() bool {
+	switch e {
+	case SiteSurveyUpdateRoofTypeCeramicTile:
+		return true
+	case SiteSurveyUpdateRoofTypeConcreteSlab:
+		return true
+	case SiteSurveyUpdateRoofTypeFiberCement:
+		return true
+	case SiteSurveyUpdateRoofTypeGround:
+		return true
+	case SiteSurveyUpdateRoofTypeLessThannil:
+		return true
+	case SiteSurveyUpdateRoofTypeMetalSheet:
+		return true
+	case SiteSurveyUpdateRoofTypeOther:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SurveyStatus.
+const (
+	SurveyStatusCancelled SurveyStatus = "cancelled"
+	SurveyStatusDone      SurveyStatus = "done"
+	SurveyStatusScheduled SurveyStatus = "scheduled"
+)
+
+// Valid indicates whether the value is a known member of the SurveyStatus enum.
+func (e SurveyStatus) Valid() bool {
+	switch e {
+	case SurveyStatusCancelled:
+		return true
+	case SurveyStatusDone:
+		return true
+	case SurveyStatusScheduled:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TariffClass.
+const (
+	TariffClassCommercial  TariffClass = "commercial"
+	TariffClassIndustrial  TariffClass = "industrial"
+	TariffClassOther       TariffClass = "other"
+	TariffClassPublic      TariffClass = "public"
+	TariffClassResidential TariffClass = "residential"
+	TariffClassRural       TariffClass = "rural"
+)
+
+// Valid indicates whether the value is a known member of the TariffClass enum.
+func (e TariffClass) Valid() bool {
+	switch e {
+	case TariffClassCommercial:
+		return true
+	case TariffClassIndustrial:
+		return true
+	case TariffClassOther:
+		return true
+	case TariffClassPublic:
+		return true
+	case TariffClassResidential:
+		return true
+	case TariffClassRural:
 		return true
 	default:
 		return false
@@ -557,6 +749,9 @@ type CommercialExceptionKind string
 type CommercialExceptionList struct {
 	Items []CommercialException `json:"items"`
 }
+
+// ConnectionType defines model for ConnectionType.
+type ConnectionType string
 
 // Contact defines model for Contact.
 type Contact struct {
@@ -999,6 +1194,43 @@ type ProjectPendingUpdate struct {
 	Version                 int                 `json:"version"`
 }
 
+// ProjectSite Site/unidade consumidora. Campo null = ainda não informado (nunca zero por padrão).
+type ProjectSite struct {
+	Address        *string            `json:"address"`
+	AvgMonthlyKwh  *int               `json:"avg_monthly_kwh"`
+	ConnectionType *ConnectionType    `json:"connection_type"`
+	Id             openapi_types.UUID `json:"id"`
+	Label          string             `json:"label"`
+	TariffClass    *TariffClass       `json:"tariff_class"`
+	UcNumber       *string            `json:"uc_number"`
+	UpdatedAt      time.Time          `json:"updated_at"`
+	UtilityName    *string            `json:"utility_name"`
+	Version        int                `json:"version"`
+}
+
+// ProjectSiteInput defines model for ProjectSiteInput.
+type ProjectSiteInput struct {
+	Address        *string                         `json:"address"`
+	AvgMonthlyKwh  *int                            `json:"avg_monthly_kwh"`
+	ConnectionType *ProjectSiteInputConnectionType `json:"connection_type"`
+	Label          string                          `json:"label"`
+	TariffClass    *ProjectSiteInputTariffClass    `json:"tariff_class"`
+	UcNumber       *string                         `json:"uc_number"`
+	UtilityName    *string                         `json:"utility_name"`
+	Version        *int                            `json:"version"`
+}
+
+// ProjectSiteInputConnectionType defines model for ProjectSiteInput.ConnectionType.
+type ProjectSiteInputConnectionType string
+
+// ProjectSiteInputTariffClass defines model for ProjectSiteInput.TariffClass.
+type ProjectSiteInputTariffClass string
+
+// ProjectSiteState defines model for ProjectSiteState.
+type ProjectSiteState struct {
+	Site *ProjectSite `json:"site"`
+}
+
 // Proposal defines model for Proposal.
 type Proposal struct {
 	Code             string                   `json:"code"`
@@ -1091,6 +1323,9 @@ type ProposalVersionSummary struct {
 	ValidUntil *openapi_types.Date   `json:"valid_until"`
 }
 
+// RoofType defines model for RoofType.
+type RoofType string
+
 // SessionInfo defines model for SessionInfo.
 type SessionInfo struct {
 	AbsoluteExpiresAt time.Time      `json:"absolute_expires_at"`
@@ -1108,6 +1343,59 @@ type SessionUser struct {
 	DisplayName string             `json:"display_name"`
 	Id          openapi_types.UUID `json:"id"`
 }
+
+// SiteSurvey defines model for SiteSurvey.
+type SiteSurvey struct {
+	AssigneeMembershipId openapi_types.UUID  `json:"assignee_membership_id"`
+	AssigneeName         string              `json:"assignee_name"`
+	CancelReason         *string             `json:"cancel_reason"`
+	ClosedAt             *time.Time          `json:"closed_at"`
+	CreatedAt            time.Time           `json:"created_at"`
+	Findings             *string             `json:"findings"`
+	Id                   openapi_types.UUID  `json:"id"`
+	PerformedOn          *openapi_types.Date `json:"performed_on"`
+	RoofType             *RoofType           `json:"roof_type"`
+	ScheduledFor         openapi_types.Date  `json:"scheduled_for"`
+	ShadingNotes         *string             `json:"shading_notes"`
+	Status               SurveyStatus        `json:"status"`
+	UpdatedAt            time.Time           `json:"updated_at"`
+	UsableAreaM2         *float64            `json:"usable_area_m2"`
+	Version              int                 `json:"version"`
+}
+
+// SiteSurveyCreate defines model for SiteSurveyCreate.
+type SiteSurveyCreate struct {
+	AssigneeMembershipId *openapi_types.UUID `json:"assignee_membership_id,omitempty"`
+	ScheduledFor         openapi_types.Date  `json:"scheduled_for"`
+}
+
+// SiteSurveyList defines model for SiteSurveyList.
+type SiteSurveyList struct {
+	Items []SiteSurvey `json:"items"`
+}
+
+// SiteSurveyUpdate defines model for SiteSurveyUpdate.
+type SiteSurveyUpdate struct {
+	AssigneeMembershipId openapi_types.UUID        `json:"assignee_membership_id"`
+	CancelReason         *string                   `json:"cancel_reason"`
+	Findings             *string                   `json:"findings"`
+	PerformedOn          *openapi_types.Date       `json:"performed_on"`
+	RoofType             *SiteSurveyUpdateRoofType `json:"roof_type"`
+	ScheduledFor         openapi_types.Date        `json:"scheduled_for"`
+	ShadingNotes         *string                   `json:"shading_notes"`
+	Status               SurveyStatus              `json:"status"`
+	UsableAreaM2         *float64                  `json:"usable_area_m2"`
+	Version              int                       `json:"version"`
+}
+
+// SiteSurveyUpdateRoofType defines model for SiteSurveyUpdate.RoofType.
+type SiteSurveyUpdateRoofType string
+
+// SurveyStatus defines model for SurveyStatus.
+type SurveyStatus string
+
+// TariffClass defines model for TariffClass.
+type TariffClass string
 
 // Task defines model for Task.
 type Task struct {
@@ -1376,6 +1664,24 @@ type UpdateProjectPendingParams struct {
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
 
+// SaveProjectSiteParams defines parameters for SaveProjectSite.
+type SaveProjectSiteParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// ScheduleSiteSurveyParams defines parameters for ScheduleSiteSurvey.
+type ScheduleSiteSurveyParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// UpdateSiteSurveyParams defines parameters for UpdateSiteSurvey.
+type UpdateSiteSurveyParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
 // CreateProposalVersionParams defines parameters for CreateProposalVersion.
 type CreateProposalVersionParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
@@ -1456,6 +1762,15 @@ type CreateProjectPendingJSONRequestBody = ProjectPendingCreate
 
 // UpdateProjectPendingJSONRequestBody defines body for UpdateProjectPending for application/json ContentType.
 type UpdateProjectPendingJSONRequestBody = ProjectPendingUpdate
+
+// SaveProjectSiteJSONRequestBody defines body for SaveProjectSite for application/json ContentType.
+type SaveProjectSiteJSONRequestBody = ProjectSiteInput
+
+// ScheduleSiteSurveyJSONRequestBody defines body for ScheduleSiteSurvey for application/json ContentType.
+type ScheduleSiteSurveyJSONRequestBody = SiteSurveyCreate
+
+// UpdateSiteSurveyJSONRequestBody defines body for UpdateSiteSurvey for application/json ContentType.
+type UpdateSiteSurveyJSONRequestBody = SiteSurveyUpdate
 
 // SaveProposalDraftJSONRequestBody defines body for SaveProposalDraft for application/json ContentType.
 type SaveProposalDraftJSONRequestBody = ProposalDraftUpdate

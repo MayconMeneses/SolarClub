@@ -15,7 +15,13 @@ JOIN opportunities o ON o.tenant_id = d.tenant_id AND o.id = d.opportunity_id
 JOIN tenant_memberships m ON m.tenant_id = d.tenant_id AND m.id = d.uploaded_by_membership_id
 JOIN users u ON u.id = m.user_id
 WHERE d.tenant_id = app_current_tenant() AND d.id = @id
-  AND (sqlc.narg(owner)::uuid IS NULL OR o.owner_membership_id = sqlc.narg(owner)::uuid);
+  AND (sqlc.narg(owner)::uuid IS NULL OR o.owner_membership_id = sqlc.narg(owner)::uuid)
+  -- Escopo de projeto (ADR 0019 H33): só documento da oportunidade de origem de projeto vinculado, e só dos tipos
+  -- liberados para o acesso técnico.
+  AND (sqlc.narg(member)::uuid IS NULL OR EXISTS (SELECT 1 FROM projects j JOIN project_members pm
+       ON pm.tenant_id = j.tenant_id AND pm.project_id = j.id
+       WHERE j.tenant_id = d.tenant_id AND j.opportunity_id = d.opportunity_id AND pm.membership_id = sqlc.narg(member)::uuid))
+  AND (sqlc.narg(kinds)::text[] IS NULL OR d.kind = ANY (sqlc.narg(kinds)::text[]));
 
 -- name: DocLock :one
 SELECT id, status, storage_key, content_type, declared_size, size, sha256, upload_expires_at
@@ -30,6 +36,7 @@ JOIN tenant_memberships m ON m.tenant_id = d.tenant_id AND m.id = d.uploaded_by_
 JOIN users u ON u.id = m.user_id
 WHERE d.tenant_id = app_current_tenant() AND d.opportunity_id = @opportunity_id AND d.status <> 'expired'
   AND NOT (d.status = 'pending' AND d.upload_expires_at < now())
+  AND (sqlc.narg(kinds)::text[] IS NULL OR d.kind = ANY (sqlc.narg(kinds)::text[]))
 ORDER BY d.created_at, d.id
 LIMIT 200;
 

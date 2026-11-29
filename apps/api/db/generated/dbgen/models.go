@@ -61,6 +61,23 @@ type Customer struct {
 	UpdatedAt         time.Time
 }
 
+type CustomerSite struct {
+	ID                    uuid.UUID
+	TenantID              uuid.UUID
+	CustomerID            uuid.UUID
+	Label                 string
+	Address               *string
+	UtilityName           *string
+	UcNumber              *string
+	TariffClass           *string
+	ConnectionType        *string
+	AvgMonthlyKwh         *int32
+	Version               int32
+	CreatedByMembershipID uuid.UUID
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+}
+
 type Document struct {
 	ID                     uuid.UUID
 	TenantID               uuid.UUID
@@ -252,6 +269,13 @@ type ProjectPending struct {
 	UpdatedAt               time.Time
 }
 
+type ProjectSite struct {
+	TenantID  uuid.UUID
+	ProjectID uuid.UUID
+	SiteID    uuid.UUID
+	CreatedAt time.Time
+}
+
 type Proposal struct {
 	ID                    uuid.UUID
 	TenantID              uuid.UUID
@@ -325,6 +349,26 @@ type SecurityEvent struct {
 	SessionID  *uuid.UUID
 	ReasonCode *string
 	RequestID  *string
+}
+
+type SiteSurvey struct {
+	ID                    uuid.UUID
+	TenantID              uuid.UUID
+	ProjectID             uuid.UUID
+	Status                string
+	ScheduledFor          pgtype.Date
+	AssigneeMembershipID  uuid.UUID
+	PerformedOn           pgtype.Date
+	RoofType              *string
+	UsableAreaM2          pgtype.Numeric
+	ShadingNotes          *string
+	Findings              *string
+	CancelReason          *string
+	ClosedAt              *time.Time
+	Version               int32
+	CreatedByMembershipID uuid.UUID
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
 }
 
 type Tenant struct {

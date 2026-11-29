@@ -25,6 +25,8 @@ Atualizar a cada módulo novo.
 | Propostas e projetos | `proposals`, `proposal_versions`, `proposal_lines`, `projects`, `project_items` (itens e valores; observações em texto livre) | Proposta comercial e projeto vendido | Versão enviada e projeto imutáveis pela aplicação | 00012, 00013 |
 | Pendências e fatos do projeto | `project_pendings`, `project_facts` (título, próxima ação e observação em texto livre; número de protocolo da distribuidora; responsável) | Acompanhar protocolos e pendências do projeto | Sem exclusão pela aplicação (cancelar é um estado); fato só de inclusão | 00019, ADR 0017 |
 | Custos do projeto | `project_costs` (descrição em texto livre, valor, número da nota ou do recibo) | Acompanhar o custo do projeto | Sem exclusão pela aplicação; pago e cancelado não mudam | 00020, ADR 0018 |
+| Local e unidade consumidora | `customer_sites` (endereço da instalação, número da UC ligado ao titular, distribuidora, consumo médio), `project_sites` | Dimensionar e acompanhar a instalação | Sem exclusão pela aplicação | 00021, ADR 0019 |
+| Vistorias | `site_surveys` (data, responsável, telhado, área, sombreamento e resultado em texto livre) | Registrar a vistoria técnica | Sem exclusão; realizada e cancelada não mudam | 00021, ADR 0019 |
 
 **Não coletado:** analytics, cookies de terceiros, rastreadores, localização, dados no armazenamento do navegador
 (o E2E confere: só o cookie de sessão e, no Cache Storage, arquivos públicos do build).
