@@ -882,6 +882,105 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectId}/pendings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Pendências e protocolos do projeto (abertas primeiro, até 300)
+         * @description Exige `project.pending.read` e alcance sobre o projeto (ADR 0017).
+         */
+        get: operations["listProjectPendings"];
+        put?: never;
+        /**
+         * Criar pendência ou protocolo
+         * @description Exige `project.pending.write` e alcance. Sempre com responsável, fonte, próxima ação e data (sem
+         *     `responsible_membership_id`, fica com quem cria). "Aguardando a distribuidora" exige número de protocolo.
+         */
+        post: operations["createProjectPending"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/pendings/{pendingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                pendingId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Acompanhar pendência (estado completo, com versão)
+         * @description Exige `project.pending.write` e alcance. Todas as chaves são obrigatórias (null apaga). Versão diferente →
+         *     409 `version_conflict`. Resolvida ou cancelada é definitiva → 409 `pending_closed`.
+         */
+        patch: operations["updateProjectPending"];
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Fatos externos do projeto, cada um com a sua evidência
+         * @description Exige `project.pending.read` e alcance sobre o projeto (ADR 0017).
+         */
+        get: operations["listProjectFacts"];
+        put?: never;
+        /**
+         * Registrar fato externo (só inclusão)
+         * @description Exige `project.fact.record` e alcance. Nesta fase só `utility_approved`, com fonte e protocolo. Um por tipo:
+         *     repetido → 409 `fact_already_recorded`. Não há correção pela API (ADR 0017).
+         */
+        post: operations["recordProjectFact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/project-pendings/overdue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pendências de projeto atrasadas, no alcance de quem pede
+         * @description Exige `project.pending.read`. Empresa vê todas; vendedor, as dos projetos das vendas dele; escopo de
+         *     projeto, as dos projetos em que está vinculado. Até 300, das mais antigas para as mais novas.
+         */
+        get: operations["listOverdueProjectPendings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1363,6 +1462,107 @@ export interface components {
         ProjectMemberAdd: {
             /** Format: uuid */
             membership_id: string;
+        };
+        /** @enum {string} */
+        PendingSource: "utility" | "customer" | "internal" | "supplier" | "other";
+        /** @enum {string} */
+        PendingStatus: "open" | "waiting_external" | "resolved" | "cancelled";
+        ProjectPending: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            source: components["schemas"]["PendingSource"];
+            status: components["schemas"]["PendingStatus"];
+            /** Format: uuid */
+            responsible_membership_id: string;
+            responsible_name: string;
+            next_action: string | null;
+            /** Format: date */
+            next_action_due: string | null;
+            protocol_number: string | null;
+            resolution_note: string | null;
+            /** @description Aberta ou aguardando, com data anterior a hoje no fuso da empresa. */
+            overdue: boolean;
+            /** Format: date-time */
+            closed_at: string | null;
+            version: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ProjectPendingList: {
+            items: components["schemas"]["ProjectPending"][];
+        };
+        ProjectPendingCreate: {
+            title: string;
+            source: components["schemas"]["PendingSource"];
+            /** @enum {string} */
+            status?: "open" | "waiting_external";
+            /** Format: uuid */
+            responsible_membership_id?: string;
+            next_action: string;
+            /** Format: date */
+            next_action_due: string;
+            protocol_number?: string;
+        };
+        ProjectPendingUpdate: {
+            version: number;
+            title: string;
+            source: components["schemas"]["PendingSource"];
+            status: components["schemas"]["PendingStatus"];
+            /** Format: uuid */
+            responsible_membership_id: string;
+            next_action: string | null;
+            /** Format: date */
+            next_action_due: string | null;
+            protocol_number: string | null;
+            resolution_note: string | null;
+        };
+        /**
+         * @description Nesta fase só a aprovação da distribuidora. Conectado, comissionado e entregue são fatos separados, em fases futuras.
+         * @enum {string}
+         */
+        ProjectFactKind: "utility_approved";
+        ProjectFact: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["ProjectFactKind"];
+            /** Format: date */
+            occurred_on: string;
+            evidence_source: string;
+            protocol_number: string;
+            recorded_by_name: string;
+            /** Format: date-time */
+            recorded_at: string;
+        };
+        ProjectFactList: {
+            items: components["schemas"]["ProjectFact"][];
+        };
+        ProjectFactCreate: {
+            kind: components["schemas"]["ProjectFactKind"];
+            /** Format: date */
+            occurred_on: string;
+            evidence_source: string;
+            protocol_number: string;
+        };
+        OverduePending: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            status: components["schemas"]["PendingStatus"];
+            next_action: string | null;
+            /** Format: date */
+            next_action_due: string;
+            protocol_number: string | null;
+            responsible_name: string;
+            /** Format: uuid */
+            project_id: string;
+            project_code: string;
+            project_name: string;
+        };
+        OverduePendingList: {
+            items: components["schemas"]["OverduePending"][];
         };
     };
     responses: {
@@ -2868,6 +3068,195 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProjectPendings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pendências. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectPendingList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createProjectPending: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectPendingCreate"];
+            };
+        };
+        responses: {
+            /** @description Pendência criada. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectPending"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateProjectPending: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: string;
+                pendingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectPendingUpdate"];
+            };
+        };
+        responses: {
+            /** @description Pendência atualizada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectPending"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProjectFacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fatos. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectFactList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    recordProjectFact: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectFactCreate"];
+            };
+        };
+        responses: {
+            /** @description Fato registrado. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectFact"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listOverdueProjectPendings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Atrasadas. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverduePendingList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };

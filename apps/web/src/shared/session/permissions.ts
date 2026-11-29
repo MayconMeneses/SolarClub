@@ -22,6 +22,9 @@ const labels: Record<string, string> = {
   'document.file.read': 'Ver documentos',
   'document.file.upload': 'Enviar documentos',
   'project.member.manage': 'Vincular pessoas a projetos',
+  'project.pending.read': 'Ver pendências e protocolos do projeto',
+  'project.pending.write': 'Acompanhar pendências e protocolos do projeto',
+  'project.fact.record': 'Registrar aprovação da distribuidora',
 }
 
 export function permissionLabel(code: string): string {

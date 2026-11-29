@@ -335,8 +335,8 @@ test('tempo real: mudança feita pela proprietária aparece sozinha na tela do v
   await ctx.close()
 })
 
-test('engenharia vinculada vê o projeto sem valores e não entra no comercial', async ({ page, browser }, testInfo) => {
-  test.setTimeout(['webkit', 'firefox'].includes(testInfo.project.name) ? 180_000 : 90_000)
+test('engenharia vinculada vê o projeto sem valores, acompanha pendência e não entra no comercial', async ({ page, browser }, testInfo) => {
+  test.setTimeout(['webkit', 'firefox'].includes(testInfo.project.name) ? 240_000 : 120_000)
   const tag = `${testInfo.project.name}-${Date.now().toString(36)}`
   // Venda rápida pelo vendedor até virar projeto.
   await login(page, seed.sellerA)
@@ -388,5 +388,40 @@ test('engenharia vinculada vê o projeto sem valores e não entra no comercial',
   await expect(eng.getByTestId('no-values')).toBeVisible()
   await expect(eng.getByTestId('project-items')).not.toContainText('7.500')
   await expect(eng.getByText('R$')).toHaveCount(0)
+
+  // Pendência com a distribuidora (ADR 0017): próxima ação obrigatória, protocolo ao aguardar, atrasada aparece em Projetos.
+  const pendingForm = eng.getByTestId('pending-form')
+  await pendingForm.getByLabel('Nova pendência').fill(`Parecer de acesso ${tag}`)
+  await pendingForm.getByRole('button', { name: 'Criar pendência' }).click()
+  await expect(pendingForm.getByText('Diga qual é a próxima ação.')).toBeVisible()
+  await pendingForm.getByLabel('Próxima ação', { exact: true }).fill('Ligar para a distribuidora')
+  await pendingForm.getByLabel('Data da próxima ação').fill(isoInDays(-2))
+  await pendingForm.getByRole('button', { name: 'Criar pendência' }).click()
+  const pendings = eng.getByTestId('pendings-list')
+  await expect(pendings).toContainText(`Parecer de acesso ${tag}`)
+  await expect(pendings.getByTestId('pending-overdue')).toBeVisible()
+  await eng.getByRole('button', { name: `Atualizar pendência: Parecer de acesso ${tag}` }).click()
+  await pendings.getByLabel('Estado', { exact: true }).selectOption({ label: 'Aguardando terceiro' })
+  await pendings.getByRole('button', { name: 'Salvar' }).click()
+  await expect(pendings.getByText('Aguardando a distribuidora: informe o número do protocolo.')).toBeVisible()
+  await pendings.getByLabel('Número do protocolo', { exact: true }).fill(`PROT-${tag}`)
+  await pendings.getByRole('button', { name: 'Salvar' }).click()
+  await expect(pendings).toContainText(`protocolo PROT-${tag}`)
+  await expect(pendings).toContainText('Aguardando terceiro')
+  const factForm = eng.getByTestId('fact-form')
+  await factForm.getByLabel('Data da aprovação').fill(isoInDays(-1))
+  await factForm.getByLabel('Número do protocolo').fill(`PROT-${tag}`)
+  await factForm.getByLabel(/Fonte da evidência/).fill('Portal da distribuidora')
+  await factForm.getByRole('button', { name: 'Registrar aprovação' }).click()
+  await expect(eng.getByTestId('fact-approved')).toContainText(`PROT-${tag}`)
+  await axe(eng, 'projeto com pendências (engenharia)', testInfo.project.name)
+  await eng.getByRole('link', { name: '← Projetos' }).click()
+  await expect(eng.getByTestId('overdue-pendings')).toContainText(`Parecer de acesso ${tag}`)
   await engCtx.close()
+
+  // O vendedor da venda lê as pendências, mas não cria nem registra fato.
+  await page.goto(projectUrl)
+  await expect(page.getByTestId('pendings-list')).toContainText(`Parecer de acesso ${tag}`)
+  await expect(page.getByTestId('pending-form')).toHaveCount(0)
+  await expect(page.getByTestId('fact-approved')).toBeVisible()
 })

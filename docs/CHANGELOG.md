@@ -1,5 +1,13 @@
 # Histórico de mudanças
 
+## 2026-11-29 — Release 2 provisório, fatia 2: pendências e protocolo com a distribuidora (ADR 0017)
+- Migration 00019: `project_pendings` (responsável, fonte, estado e próxima ação com data obrigatórios enquanto
+  aberta; protocolo obrigatório ao aguardar a distribuidora; resolvida/cancelada é definitiva) e `project_facts`
+  (fato externo com fonte e protocolo, só inclusão, um por tipo). As regras estão em CHECKs no banco e na API.
+- Permissões `project.pending.read`, `project.pending.write` e `project.fact.record`. Contrato 0.9.0.
+- Tela: "Pendências e protocolos" no projeto, registro da aprovação da distribuidora e "Pendências atrasadas" em
+  Projetos, no alcance de cada pessoa (a engenharia vê só as dos projetos em que está vinculada).
+
 ## 2026-11-28 — Release 2 provisório, fatia 1: vínculo ao projeto (ADR 0016)
 - Migration 00018 (`project_members`) e permissão `project.member.manage` (proprietário, administrador, gestor
   comercial). Engenharia, coordenação e técnico (escopo de projeto) passam a ver os projetos em que estão

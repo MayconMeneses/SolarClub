@@ -131,22 +131,22 @@ func (e DocumentContentType) Valid() bool {
 
 // Defines values for DocumentKind.
 const (
-	Contract   DocumentKind = "contract"
-	EnergyBill DocumentKind = "energy_bill"
-	Other      DocumentKind = "other"
-	SitePhoto  DocumentKind = "site_photo"
+	DocumentKindContract   DocumentKind = "contract"
+	DocumentKindEnergyBill DocumentKind = "energy_bill"
+	DocumentKindOther      DocumentKind = "other"
+	DocumentKindSitePhoto  DocumentKind = "site_photo"
 )
 
 // Valid indicates whether the value is a known member of the DocumentKind enum.
 func (e DocumentKind) Valid() bool {
 	switch e {
-	case Contract:
+	case DocumentKindContract:
 		return true
-	case EnergyBill:
+	case DocumentKindEnergyBill:
 		return true
-	case Other:
+	case DocumentKindOther:
 		return true
-	case SitePhoto:
+	case DocumentKindSitePhoto:
 		return true
 	default:
 		return false
@@ -225,6 +225,57 @@ func (e OpportunityStage) Valid() bool {
 	}
 }
 
+// Defines values for PendingSource.
+const (
+	PendingSourceCustomer PendingSource = "customer"
+	PendingSourceInternal PendingSource = "internal"
+	PendingSourceOther    PendingSource = "other"
+	PendingSourceSupplier PendingSource = "supplier"
+	PendingSourceUtility  PendingSource = "utility"
+)
+
+// Valid indicates whether the value is a known member of the PendingSource enum.
+func (e PendingSource) Valid() bool {
+	switch e {
+	case PendingSourceCustomer:
+		return true
+	case PendingSourceInternal:
+		return true
+	case PendingSourceOther:
+		return true
+	case PendingSourceSupplier:
+		return true
+	case PendingSourceUtility:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PendingStatus.
+const (
+	PendingStatusCancelled       PendingStatus = "cancelled"
+	PendingStatusOpen            PendingStatus = "open"
+	PendingStatusResolved        PendingStatus = "resolved"
+	PendingStatusWaitingExternal PendingStatus = "waiting_external"
+)
+
+// Valid indicates whether the value is a known member of the PendingStatus enum.
+func (e PendingStatus) Valid() bool {
+	switch e {
+	case PendingStatusCancelled:
+		return true
+	case PendingStatusOpen:
+		return true
+	case PendingStatusResolved:
+		return true
+	case PendingStatusWaitingExternal:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PermissionGrantScope.
 const (
 	PermissionGrantScopeProject        PermissionGrantScope = "project"
@@ -267,6 +318,39 @@ func (e ProjectStatus) Valid() bool {
 	}
 }
 
+// Defines values for ProjectFactKind.
+const (
+	UtilityApproved ProjectFactKind = "utility_approved"
+)
+
+// Valid indicates whether the value is a known member of the ProjectFactKind enum.
+func (e ProjectFactKind) Valid() bool {
+	switch e {
+	case UtilityApproved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectPendingCreateStatus.
+const (
+	ProjectPendingCreateStatusOpen            ProjectPendingCreateStatus = "open"
+	ProjectPendingCreateStatusWaitingExternal ProjectPendingCreateStatus = "waiting_external"
+)
+
+// Valid indicates whether the value is a known member of the ProjectPendingCreateStatus enum.
+func (e ProjectPendingCreateStatus) Valid() bool {
+	switch e {
+	case ProjectPendingCreateStatusOpen:
+		return true
+	case ProjectPendingCreateStatusWaitingExternal:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProposalVersionStatus.
 const (
 	Accepted ProposalVersionStatus = "accepted"
@@ -290,16 +374,16 @@ func (e ProposalVersionStatus) Valid() bool {
 
 // Defines values for TaskStatus.
 const (
-	Done TaskStatus = "done"
-	Open TaskStatus = "open"
+	TaskStatusDone TaskStatus = "done"
+	TaskStatusOpen TaskStatus = "open"
 )
 
 // Valid indicates whether the value is a known member of the TaskStatus enum.
 func (e TaskStatus) Valid() bool {
 	switch e {
-	case Done:
+	case TaskStatusDone:
 		return true
-	case Open:
+	case TaskStatusOpen:
 		return true
 	default:
 		return false
@@ -571,6 +655,25 @@ type OpportunityUpdate struct {
 	Version             int                 `json:"version"`
 }
 
+// OverduePending defines model for OverduePending.
+type OverduePending struct {
+	Id              openapi_types.UUID `json:"id"`
+	NextAction      *string            `json:"next_action"`
+	NextActionDue   openapi_types.Date `json:"next_action_due"`
+	ProjectCode     string             `json:"project_code"`
+	ProjectId       openapi_types.UUID `json:"project_id"`
+	ProjectName     string             `json:"project_name"`
+	ProtocolNumber  *string            `json:"protocol_number"`
+	ResponsibleName string             `json:"responsible_name"`
+	Status          PendingStatus      `json:"status"`
+	Title           string             `json:"title"`
+}
+
+// OverduePendingList defines model for OverduePendingList.
+type OverduePendingList struct {
+	Items []OverduePending `json:"items"`
+}
+
 // Owner defines model for Owner.
 type Owner struct {
 	DisplayName  string             `json:"display_name"`
@@ -581,6 +684,12 @@ type Owner struct {
 type OwnerList struct {
 	Items []Owner `json:"items"`
 }
+
+// PendingSource defines model for PendingSource.
+type PendingSource string
+
+// PendingStatus defines model for PendingStatus.
+type PendingStatus string
 
 // PermissionGrant defines model for PermissionGrant.
 type PermissionGrant struct {
@@ -626,6 +735,37 @@ type Project struct {
 // ProjectStatus defines model for Project.Status.
 type ProjectStatus string
 
+// ProjectFact defines model for ProjectFact.
+type ProjectFact struct {
+	EvidenceSource string             `json:"evidence_source"`
+	Id             openapi_types.UUID `json:"id"`
+
+	// Kind Nesta fase só a aprovação da distribuidora. Conectado, comissionado e entregue são fatos separados, em fases futuras.
+	Kind           ProjectFactKind    `json:"kind"`
+	OccurredOn     openapi_types.Date `json:"occurred_on"`
+	ProtocolNumber string             `json:"protocol_number"`
+	RecordedAt     time.Time          `json:"recorded_at"`
+	RecordedByName string             `json:"recorded_by_name"`
+}
+
+// ProjectFactCreate defines model for ProjectFactCreate.
+type ProjectFactCreate struct {
+	EvidenceSource string `json:"evidence_source"`
+
+	// Kind Nesta fase só a aprovação da distribuidora. Conectado, comissionado e entregue são fatos separados, em fases futuras.
+	Kind           ProjectFactKind    `json:"kind"`
+	OccurredOn     openapi_types.Date `json:"occurred_on"`
+	ProtocolNumber string             `json:"protocol_number"`
+}
+
+// ProjectFactKind Nesta fase só a aprovação da distribuidora. Conectado, comissionado e entregue são fatos separados, em fases futuras.
+type ProjectFactKind string
+
+// ProjectFactList defines model for ProjectFactList.
+type ProjectFactList struct {
+	Items []ProjectFact `json:"items"`
+}
+
 // ProjectItem defines model for ProjectItem.
 type ProjectItem struct {
 	Description string `json:"description"`
@@ -659,6 +799,59 @@ type ProjectMemberList struct {
 type ProjectPage struct {
 	Items      []Project           `json:"items"`
 	NextCursor *openapi_types.UUID `json:"next_cursor"`
+}
+
+// ProjectPending defines model for ProjectPending.
+type ProjectPending struct {
+	ClosedAt      *time.Time          `json:"closed_at"`
+	CreatedAt     time.Time           `json:"created_at"`
+	Id            openapi_types.UUID  `json:"id"`
+	NextAction    *string             `json:"next_action"`
+	NextActionDue *openapi_types.Date `json:"next_action_due"`
+
+	// Overdue Aberta ou aguardando, com data anterior a hoje no fuso da empresa.
+	Overdue                 bool               `json:"overdue"`
+	ProtocolNumber          *string            `json:"protocol_number"`
+	ResolutionNote          *string            `json:"resolution_note"`
+	ResponsibleMembershipId openapi_types.UUID `json:"responsible_membership_id"`
+	ResponsibleName         string             `json:"responsible_name"`
+	Source                  PendingSource      `json:"source"`
+	Status                  PendingStatus      `json:"status"`
+	Title                   string             `json:"title"`
+	UpdatedAt               time.Time          `json:"updated_at"`
+	Version                 int                `json:"version"`
+}
+
+// ProjectPendingCreate defines model for ProjectPendingCreate.
+type ProjectPendingCreate struct {
+	NextAction              string                      `json:"next_action"`
+	NextActionDue           openapi_types.Date          `json:"next_action_due"`
+	ProtocolNumber          *string                     `json:"protocol_number,omitempty"`
+	ResponsibleMembershipId *openapi_types.UUID         `json:"responsible_membership_id,omitempty"`
+	Source                  PendingSource               `json:"source"`
+	Status                  *ProjectPendingCreateStatus `json:"status,omitempty"`
+	Title                   string                      `json:"title"`
+}
+
+// ProjectPendingCreateStatus defines model for ProjectPendingCreate.Status.
+type ProjectPendingCreateStatus string
+
+// ProjectPendingList defines model for ProjectPendingList.
+type ProjectPendingList struct {
+	Items []ProjectPending `json:"items"`
+}
+
+// ProjectPendingUpdate defines model for ProjectPendingUpdate.
+type ProjectPendingUpdate struct {
+	NextAction              *string             `json:"next_action"`
+	NextActionDue           *openapi_types.Date `json:"next_action_due"`
+	ProtocolNumber          *string             `json:"protocol_number"`
+	ResolutionNote          *string             `json:"resolution_note"`
+	ResponsibleMembershipId openapi_types.UUID  `json:"responsible_membership_id"`
+	Source                  PendingSource       `json:"source"`
+	Status                  PendingStatus       `json:"status"`
+	Title                   string              `json:"title"`
+	Version                 int                 `json:"version"`
 }
 
 // Proposal defines model for Proposal.
@@ -996,6 +1189,12 @@ type ListProjectsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// RecordProjectFactParams defines parameters for RecordProjectFact.
+type RecordProjectFactParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
 // AddProjectMemberParams defines parameters for AddProjectMember.
 type AddProjectMemberParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
@@ -1004,6 +1203,18 @@ type AddProjectMemberParams struct {
 
 // RemoveProjectMemberParams defines parameters for RemoveProjectMember.
 type RemoveProjectMemberParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// CreateProjectPendingParams defines parameters for CreateProjectPending.
+type CreateProjectPendingParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// UpdateProjectPendingParams defines parameters for UpdateProjectPending.
+type UpdateProjectPendingParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
@@ -1071,8 +1282,17 @@ type CreateProposalJSONRequestBody = ProposalCreate
 // CreateTaskJSONRequestBody defines body for CreateTask for application/json ContentType.
 type CreateTaskJSONRequestBody = TaskCreate
 
+// RecordProjectFactJSONRequestBody defines body for RecordProjectFact for application/json ContentType.
+type RecordProjectFactJSONRequestBody = ProjectFactCreate
+
 // AddProjectMemberJSONRequestBody defines body for AddProjectMember for application/json ContentType.
 type AddProjectMemberJSONRequestBody = ProjectMemberAdd
+
+// CreateProjectPendingJSONRequestBody defines body for CreateProjectPending for application/json ContentType.
+type CreateProjectPendingJSONRequestBody = ProjectPendingCreate
+
+// UpdateProjectPendingJSONRequestBody defines body for UpdateProjectPending for application/json ContentType.
+type UpdateProjectPendingJSONRequestBody = ProjectPendingUpdate
 
 // SaveProposalDraftJSONRequestBody defines body for SaveProposalDraft for application/json ContentType.
 type SaveProposalDraftJSONRequestBody = ProposalDraftUpdate

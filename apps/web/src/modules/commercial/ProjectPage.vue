@@ -5,12 +5,13 @@ import { api, call } from '@/shared/api/client'
 import { useSession } from '@/shared/session/session'
 import UiAlert from '@/shared/ui/UiAlert.vue'
 import DocumentsPanel from './DocumentsPanel.vue'
+import PendingsPanel from './PendingsPanel.vue'
 import ProjectMembersPanel from './ProjectMembersPanel.vue'
 import { commercialError } from './errors'
 import { formatCents, formatDateTime, formatQuantity } from './format'
 
 const props = defineProps<{ id: string }>()
-const { canWork } = useSession()
+const { can, canWork } = useSession()
 // Escopo de projeto (engenharia, campo) recebe o projeto sem valores (ADR 0016 H25).
 const hasValues = computed(() => project.data.value?.total_cents != null)
 const project = useQuery({
@@ -65,6 +66,7 @@ const project = useQuery({
         </table>
       </div>
       <p v-if="!hasValues" class="mt-2 text-sm text-ink-muted" data-testid="no-values">Valores visíveis só para o comercial e o financeiro.</p>
+      <PendingsPanel v-if="can('project.pending.read', 'self')" class="mt-8" :project-id="id" />
       <div class="mt-8 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <ProjectMembersPanel :project-id="id" />
         <DocumentsPanel v-if="canWork('document.file.read')" :project-id="id" />

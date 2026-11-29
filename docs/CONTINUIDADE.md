@@ -284,6 +284,12 @@ Fatia 1 (vínculo ao projeto e acesso por projeto): feita. Próximas fatias, nes
 a distribuidora; custos; unidade consumidora e vistoria; checklists versionados. As fatias 2 e 3 cumprem a regra
 de pronto do Release 2.
 
+Fatia 2 (pendências e protocolo, ADR 0017, migration 00019): feita em 2026-11-29. Pendência acompanhável com
+responsável, fonte, estado e próxima ação obrigatórios (CHECK no banco e 422 na API), protocolo ao aguardar a
+distribuidora, fechamento definitivo e aprovação da distribuidora como fato separado com evidência. Atrasadas em
+Projetos, no alcance de cada pessoa. Ficou para depois: evidência por documento verificado (fatia 4), correção de
+fato registrado (sem caminho pela aplicação), tempo real das pendências. Próxima: custos (fatia 3).
+
 ## 10. Próximas etapas sugeridas
 1. Quando o Pacote MVP chegar: comparar com o ADR 0011 (H4–H14) e migrar o comercial provisório.
 2. Escolher o provedor de armazenamento (S3 compatível) e de antivírus para ligar documentos em produção

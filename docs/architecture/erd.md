@@ -14,6 +14,7 @@ Fonte da verdade: `apps/api/db/migrations/*.sql`. Este diagrama acompanha as mig
 - 00016 (ADR 0014, provisória): eventos da timeline da oportunidade, só inclusão;
 - 00017: função de limpeza de documentos abandonados;
 - 00018 (ADR 0016, provisória): vínculo de pessoas ao projeto (`project_members`).
+- 00019 (ADR 0017, provisória): pendências e protocolos (`project_pendings`) e fatos externos com evidência (`project_facts`).
 Convenções (Especificação Técnica §4.5–§4.6): UUID gerado no backend (UUIDv7), `timestamptz` em UTC,
 `tenant_id NOT NULL` + `UNIQUE (tenant_id, id)` em toda tabela de empresa, FKs compostas entre tabelas de empresa,
 estados como `text` com `CHECK`.
@@ -49,6 +50,8 @@ erDiagram
   opportunities ||--o{ documents : "projeto mostra os da oportunidade"
   opportunities ||--o{ opportunity_events : "timeline, só inclusão"
   projects ||--o{ project_members : "acesso da engenharia e do campo"
+  projects ||--o{ project_pendings : "aberta exige próxima ação"
+  projects ||--o{ project_facts : "um por tipo, só inclusão"
 
   tenants { uuid id PK; text name; text status; text timezone }
   users { uuid id PK; text email_normalized UK; text display_name; text password_hash "fora do GRANT SELECT"; text status }

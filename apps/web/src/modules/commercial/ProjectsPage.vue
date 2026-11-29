@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { useInfiniteQuery } from '@tanstack/vue-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/vue-query'
 import { computed } from 'vue'
 import { api, ApiError, call } from '@/shared/api/client'
 import { useSession } from '@/shared/session/session'
 import UiAlert from '@/shared/ui/UiAlert.vue'
 import UiButton from '@/shared/ui/UiButton.vue'
-import { formatCents } from './format'
+import { formatCents, formatDate } from './format'
 
 const { can } = useSession()
 // Empresa, vendedor (pela venda) e escopo de projeto (vínculo) listam projetos; o servidor filtra (ADR 0016).
@@ -18,6 +18,13 @@ const list = useInfiniteQuery({
   getNextPageParam: (last) => last.next_cursor ?? undefined,
 })
 const rows = computed(() => list.data.value?.pages.flatMap((p) => p.items) ?? [])
+// Pendências atrasadas no alcance de quem vê (ADR 0017): a engenharia não entra no painel comercial.
+const canPendings = computed(() => can('project.pending.read', 'self'))
+const overdue = useQuery({
+  queryKey: ['overdue-pendings'],
+  enabled: canPendings,
+  queryFn: () => call(() => api.GET('/api/v1/project-pendings/overdue')),
+})
 const forbidden = computed(() => !allowed.value || (list.error.value instanceof ApiError && list.error.value.status === 403))
 </script>
 
@@ -29,6 +36,20 @@ const forbidden = computed(() => !allowed.value || (list.error.value instanceof 
     </UiAlert>
     <template v-else>
       <p class="mt-1 text-[15px] text-ink-muted">Projetos nascem do aceite de uma proposta.</p>
+      <section v-if="overdue.data.value?.items.length" class="mt-6" aria-labelledby="overdue-title" data-testid="overdue-pendings">
+        <h2 id="overdue-title" class="text-lg font-semibold text-ink">Pendências atrasadas</h2>
+        <ul class="mt-2 divide-y divide-border rounded-lg border border-danger/40 bg-surface">
+          <li v-for="x in overdue.data.value.items" :key="x.id">
+            <RouterLink :to="{ name: 'project', params: { id: x.project_id } }" class="block px-4 py-3 hover:bg-surface-muted">
+              <span class="block break-words font-medium text-ink">{{ x.title }}</span>
+              <span class="block break-words text-sm text-ink-muted">
+                {{ x.project_code }} · {{ x.project_name }} · {{ x.responsible_name }} · desde {{ formatDate(x.next_action_due) }}
+                <template v-if="x.protocol_number"> · protocolo {{ x.protocol_number }}</template>
+              </span>
+            </RouterLink>
+          </li>
+        </ul>
+      </section>
       <p v-if="list.isPending.value" class="mt-6 text-ink-muted" role="status">Carregando projetos…</p>
       <UiAlert v-else-if="list.isError.value" tone="danger" class="mt-6">
         Não foi possível carregar os projetos.

@@ -181,6 +181,18 @@ type Project struct {
 	CreatedAt             time.Time
 }
 
+type ProjectFact struct {
+	ID                     uuid.UUID
+	TenantID               uuid.UUID
+	ProjectID              uuid.UUID
+	Kind                   string
+	OccurredOn             pgtype.Date
+	EvidenceSource         string
+	ProtocolNumber         string
+	RecordedByMembershipID uuid.UUID
+	RecordedAt             time.Time
+}
+
 type ProjectItem struct {
 	ID             uuid.UUID
 	TenantID       uuid.UUID
@@ -200,6 +212,25 @@ type ProjectMember struct {
 	MembershipID        uuid.UUID
 	AddedByMembershipID uuid.UUID
 	CreatedAt           time.Time
+}
+
+type ProjectPending struct {
+	ID                      uuid.UUID
+	TenantID                uuid.UUID
+	ProjectID               uuid.UUID
+	Title                   string
+	Source                  string
+	ResponsibleMembershipID uuid.UUID
+	Status                  string
+	NextAction              *string
+	NextActionDue           pgtype.Date
+	ProtocolNumber          *string
+	ResolutionNote          *string
+	ClosedAt                *time.Time
+	Version                 int32
+	CreatedByMembershipID   uuid.UUID
+	CreatedAt               time.Time
+	UpdatedAt               time.Time
 }
 
 type Proposal struct {

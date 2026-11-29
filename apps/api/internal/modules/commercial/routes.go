@@ -46,5 +46,11 @@ func (h *Handlers) Mount(r chi.Router, requireSession func(http.Handler) http.Ha
 		r.Get("/projects/{projectId}/members", h.listProjectMembers)
 		r.Post("/projects/{projectId}/members", h.addProjectMember)
 		r.Delete("/projects/{projectId}/members/{membershipId}", h.removeProjectMember)
+		r.Get("/projects/{projectId}/pendings", h.listProjectPendings)
+		r.Post("/projects/{projectId}/pendings", h.createProjectPending)
+		r.Patch("/projects/{projectId}/pendings/{pendingId}", h.updateProjectPending)
+		r.Get("/projects/{projectId}/facts", h.listProjectFacts)
+		r.Post("/projects/{projectId}/facts", h.recordProjectFact)
+		r.Get("/project-pendings/overdue", h.listOverdueProjectPendings)
 	})
 }

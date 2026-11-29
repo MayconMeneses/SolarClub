@@ -23,6 +23,7 @@ Atualizar a cada módulo novo.
 | Documentos (arquivos) | Armazenamento de objetos + `documents` (nome do arquivo, tipo, tamanho, hash) | Conta de luz, fotos do local, contrato: tipicamente com **nome, endereço e às vezes CPF** | Sem exclusão implementada; recusados têm o arquivo apagado | 00015, ADR 0013 |
 | Eventos da timeline | `opportunity_events` (tipo, autor, nome do novo responsável, nome do arquivo, título da tarefa) | Histórico da venda | Só inclusão; sem exclusão pela aplicação | 00016, ADR 0014 |
 | Propostas e projetos | `proposals`, `proposal_versions`, `proposal_lines`, `projects`, `project_items` (itens e valores; observações em texto livre) | Proposta comercial e projeto vendido | Versão enviada e projeto imutáveis pela aplicação | 00012, 00013 |
+| Pendências e fatos do projeto | `project_pendings`, `project_facts` (título, próxima ação e observação em texto livre; número de protocolo da distribuidora; responsável) | Acompanhar protocolos e pendências do projeto | Sem exclusão pela aplicação (cancelar é um estado); fato só de inclusão | 00019, ADR 0017 |
 
 **Não coletado:** analytics, cookies de terceiros, rastreadores, localização, dados no armazenamento do navegador
 (o E2E confere: só o cookie de sessão e, no Cache Storage, arquivos públicos do build).

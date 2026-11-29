@@ -12,6 +12,8 @@ const byCode: Record<string, string> = {
   task_done: 'Esta tarefa já foi concluída.',
   document_not_ready: 'O documento ainda está em verificação.',
   upload_missing: 'O arquivo ainda não foi enviado.',
+  pending_closed: 'Esta pendência já foi resolvida ou cancelada e não muda mais.',
+  fact_already_recorded: 'Este fato já foi registrado neste projeto.',
 }
 
 const byField: Record<string, string> = {
@@ -23,6 +25,12 @@ const byField: Record<string, string> = {
   valid_until: 'Informe uma validade a partir de hoje.',
   email: 'Confira o e-mail.',
   assignee_membership_id: 'Escolha um responsável válido para a tarefa.',
+  next_action: 'Diga qual é a próxima ação.',
+  next_action_due: 'Informe a data da próxima ação.',
+  protocol_number: 'Informe o número do protocolo.',
+  responsible_membership_id: 'Escolha um responsável válido.',
+  occurred_on: 'Informe uma data até hoje.',
+  evidence_source: 'Informe a fonte da evidência.',
 }
 
 export function commercialError(err: unknown, fallback = 'Não foi possível salvar agora. Tente de novo.'): string {

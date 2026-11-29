@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.8.0
+  version: 0.9.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -1201,6 +1201,166 @@ paths:
         "409": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /api/v1/projects/{projectId}/pendings:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [projects]
+      operationId: listProjectPendings
+      summary: Pendências e protocolos do projeto (abertas primeiro, até 300)
+      description: Exige `project.pending.read` e alcance sobre o projeto (ADR 0017).
+      responses:
+        "200":
+          description: Pendências.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectPendingList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [projects]
+      operationId: createProjectPending
+      summary: Criar pendência ou protocolo
+      description: |
+        Exige `project.pending.write` e alcance. Sempre com responsável, fonte, próxima ação e data (sem
+        `responsible_membership_id`, fica com quem cria). "Aguardando a distribuidora" exige número de protocolo.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProjectPendingCreate" }
+      responses:
+        "201":
+          description: Pendência criada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectPending" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/pendings/{pendingId}:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: pendingId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      tags: [projects]
+      operationId: updateProjectPending
+      summary: Acompanhar pendência (estado completo, com versão)
+      description: |
+        Exige `project.pending.write` e alcance. Todas as chaves são obrigatórias (null apaga). Versão diferente →
+        409 `version_conflict`. Resolvida ou cancelada é definitiva → 409 `pending_closed`.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProjectPendingUpdate" }
+      responses:
+        "200":
+          description: Pendência atualizada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectPending" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/facts:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [projects]
+      operationId: listProjectFacts
+      summary: Fatos externos do projeto, cada um com a sua evidência
+      description: Exige `project.pending.read` e alcance sobre o projeto (ADR 0017).
+      responses:
+        "200":
+          description: Fatos.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectFactList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [projects]
+      operationId: recordProjectFact
+      summary: Registrar fato externo (só inclusão)
+      description: |
+        Exige `project.fact.record` e alcance. Nesta fase só `utility_approved`, com fonte e protocolo. Um por tipo:
+        repetido → 409 `fact_already_recorded`. Não há correção pela API (ADR 0017).
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProjectFactCreate" }
+      responses:
+        "201":
+          description: Fato registrado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectFact" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/project-pendings/overdue:
+    get:
+      tags: [projects]
+      operationId: listOverdueProjectPendings
+      summary: Pendências de projeto atrasadas, no alcance de quem pede
+      description: |
+        Exige `project.pending.read`. Empresa vê todas; vendedor, as dos projetos das vendas dele; escopo de
+        projeto, as dos projetos em que está vinculado. Até 300, das mais antigas para as mais novas.
+      responses:
+        "200":
+          description: Atrasadas.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OverduePendingList" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+
 components:
   securitySchemes:
     sessionCookie:
@@ -1809,3 +1969,112 @@ components:
       additionalProperties: false
       properties:
         membership_id: { type: string, format: uuid }
+    PendingSource: { type: string, enum: [utility, customer, internal, supplier, other] }
+    PendingStatus: { type: string, enum: [open, waiting_external, resolved, cancelled] }
+    ProjectPending:
+      type: object
+      required: [id, title, source, status, responsible_membership_id, responsible_name, next_action, next_action_due,
+        protocol_number, resolution_note, overdue, closed_at, version, created_at, updated_at]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        source: { $ref: "#/components/schemas/PendingSource" }
+        status: { $ref: "#/components/schemas/PendingStatus" }
+        responsible_membership_id: { type: string, format: uuid }
+        responsible_name: { type: string }
+        next_action: { type: [string, "null"] }
+        next_action_due: { type: [string, "null"], format: date }
+        protocol_number: { type: [string, "null"] }
+        resolution_note: { type: [string, "null"] }
+        overdue: { type: boolean, description: "Aberta ou aguardando, com data anterior a hoje no fuso da empresa." }
+        closed_at: { type: [string, "null"], format: date-time }
+        version: { type: integer, minimum: 1 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ProjectPendingList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ProjectPending" } }
+    ProjectPendingCreate:
+      type: object
+      required: [title, source, next_action, next_action_due]
+      additionalProperties: false
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        source: { $ref: "#/components/schemas/PendingSource" }
+        status: { type: string, enum: [open, waiting_external] }
+        responsible_membership_id: { type: string, format: uuid }
+        next_action: { type: string, minLength: 1, maxLength: 300 }
+        next_action_due: { type: string, format: date }
+        protocol_number: { type: string, minLength: 1, maxLength: 100 }
+    ProjectPendingUpdate:
+      type: object
+      required: [version, title, source, status, responsible_membership_id, next_action, next_action_due,
+        protocol_number, resolution_note]
+      additionalProperties: false
+      properties:
+        version: { type: integer, minimum: 1 }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        source: { $ref: "#/components/schemas/PendingSource" }
+        status: { $ref: "#/components/schemas/PendingStatus" }
+        responsible_membership_id: { type: string, format: uuid }
+        next_action: { type: [string, "null"], maxLength: 300 }
+        next_action_due: { type: [string, "null"], format: date }
+        protocol_number: { type: [string, "null"], maxLength: 100 }
+        resolution_note: { type: [string, "null"], maxLength: 1000 }
+    ProjectFactKind:
+      type: string
+      enum: [utility_approved]
+      description: "Nesta fase só a aprovação da distribuidora. Conectado, comissionado e entregue são fatos separados, em fases futuras."
+    ProjectFact:
+      type: object
+      required: [id, kind, occurred_on, evidence_source, protocol_number, recorded_by_name, recorded_at]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/ProjectFactKind" }
+        occurred_on: { type: string, format: date }
+        evidence_source: { type: string }
+        protocol_number: { type: string }
+        recorded_by_name: { type: string }
+        recorded_at: { type: string, format: date-time }
+    ProjectFactList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ProjectFact" } }
+    ProjectFactCreate:
+      type: object
+      required: [kind, occurred_on, evidence_source, protocol_number]
+      additionalProperties: false
+      properties:
+        kind: { $ref: "#/components/schemas/ProjectFactKind" }
+        occurred_on: { type: string, format: date }
+        evidence_source: { type: string, minLength: 1, maxLength: 200 }
+        protocol_number: { type: string, minLength: 1, maxLength: 100 }
+    OverduePending:
+      type: object
+      required: [id, title, status, next_action, next_action_due, protocol_number, responsible_name, project_id,
+        project_code, project_name]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        status: { $ref: "#/components/schemas/PendingStatus" }
+        next_action: { type: [string, "null"] }
+        next_action_due: { type: string, format: date }
+        protocol_number: { type: [string, "null"] }
+        responsible_name: { type: string }
+        project_id: { type: string, format: uuid }
+        project_code: { type: string }
+        project_name: { type: string }
+    OverduePendingList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/OverduePending" } }
