@@ -160,7 +160,7 @@ func TestAssignableOwnersAndTransfer(t *testing.T) {
 	expectStatus(t, "lista de responsáveis", res, body, http.StatusOK)
 	var list apitypes.OwnerList
 	mustJSON(t, body, &list)
-	if len(list.Items) != 5 || strings.Contains(string(body), "@") {
+	if len(list.Items) != 6 || strings.Contains(string(body), "@") {
 		t.Fatalf("lista: %d itens; sem e-mail? %s", len(list.Items), body)
 	}
 	seller := s.newClient()

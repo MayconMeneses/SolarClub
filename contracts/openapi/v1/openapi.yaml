@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.9.0
+  version: 0.10.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -1361,6 +1361,98 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
 
 
+  /api/v1/projects/{projectId}/costs:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [projects]
+      operationId: listProjectCosts
+      summary: Custos do projeto e totais por estado
+      description: Exige `project.cost.read` com escopo de empresa (proprietário, administrador, financeiro; ADR 0018).
+      responses:
+        "200":
+          description: Custos e totais.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectCostList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [projects]
+      operationId: createProjectCost
+      summary: Registrar custo (nasce estimado)
+      description: |
+        Exige `project.cost.write` com escopo de empresa. A origem fica gravada e não muda; origem documental exige
+        `origin_ref`.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProjectCostCreate" }
+      responses:
+        "201":
+          description: Custo registrado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectCost" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/costs/{costId}:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: costId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      tags: [projects]
+      operationId: updateProjectCost
+      summary: Acompanhar custo (estado completo, com versão; a origem não entra)
+      description: |
+        Exige `project.cost.write` com escopo de empresa. Estado só avança: estimado → comprometido → pago, ou
+        cancelado. Valor, descrição e categoria só mudam enquanto estimado. Pago exige `paid_on` (até hoje).
+        Pago ou cancelado → 409 `cost_closed`; transição para trás ou valor alterado depois de comprometido →
+        409 `invalid_transition`; versão diferente → 409 `version_conflict`.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProjectCostUpdate" }
+      responses:
+        "200":
+          description: Custo atualizado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectCost" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+
 components:
   securitySchemes:
     sessionCookie:
@@ -2078,3 +2170,64 @@ components:
       additionalProperties: false
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/OverduePending" } }
+    CostCategory: { type: string, enum: [equipment, labor, service, logistics, fee, other] }
+    CostOrigin: { type: string, enum: [manual, supplier_quote, invoice, receipt, contract] }
+    CostStatus: { type: string, enum: [estimated, committed, paid, cancelled] }
+    ProjectCost:
+      type: object
+      required: [id, description, category, origin, origin_ref, amount_cents, status, paid_on, committed_at, closed_at,
+        version, created_by_name, created_at, updated_at]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        description: { type: string }
+        category: { $ref: "#/components/schemas/CostCategory" }
+        origin: { $ref: "#/components/schemas/CostOrigin" }
+        origin_ref: { type: [string, "null"] }
+        amount_cents: { type: integer, format: int64, minimum: 1 }
+        status: { $ref: "#/components/schemas/CostStatus" }
+        paid_on: { type: [string, "null"], format: date }
+        committed_at: { type: [string, "null"], format: date-time }
+        closed_at: { type: [string, "null"], format: date-time }
+        version: { type: integer, minimum: 1 }
+        created_by_name: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ProjectCostTotals:
+      type: object
+      description: Cada estado é um total próprio (não acumulado). Cancelados ficam fora.
+      required: [estimated_cents, committed_cents, paid_cents, sold_cents]
+      additionalProperties: false
+      properties:
+        estimated_cents: { type: integer, format: int64 }
+        committed_cents: { type: integer, format: int64 }
+        paid_cents: { type: integer, format: int64 }
+        sold_cents: { type: integer, format: int64, description: "Total vendido do projeto (cópia do aceite)." }
+    ProjectCostList:
+      type: object
+      required: [items, totals]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ProjectCost" } }
+        totals: { $ref: "#/components/schemas/ProjectCostTotals" }
+    ProjectCostCreate:
+      type: object
+      required: [description, category, origin, amount_cents]
+      additionalProperties: false
+      properties:
+        description: { type: string, minLength: 1, maxLength: 200 }
+        category: { $ref: "#/components/schemas/CostCategory" }
+        origin: { $ref: "#/components/schemas/CostOrigin" }
+        origin_ref: { type: string, minLength: 1, maxLength: 100 }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+    ProjectCostUpdate:
+      type: object
+      required: [version, description, category, amount_cents, status, paid_on]
+      additionalProperties: false
+      properties:
+        version: { type: integer, minimum: 1 }
+        description: { type: string, minLength: 1, maxLength: 200 }
+        category: { $ref: "#/components/schemas/CostCategory" }
+        amount_cents: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        status: { $ref: "#/components/schemas/CostStatus" }
+        paid_on: { type: [string, "null"], format: date }

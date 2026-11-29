@@ -33,12 +33,14 @@ Escopos: `self` (registros atribuídos ao próprio usuário), `team`, `project`,
 | project.pending.read | tenant | tenant | tenant | self | project | project | | | | | |
 | project.pending.write | tenant | tenant | tenant | | project | project | | | | | |
 | project.fact.record | tenant | tenant | | | project | | | | | | |
+| project.cost.write | tenant | tenant | | | | | | | tenant | | |
 
 Permissões comerciais da Fase 4 (provisórias, ADR 0011, migration 00011). `self` = registros em que a pessoa é a
 responsável; propostas e projetos herdam a posse da oportunidade. Escopo `project` ainda dá acesso a nada (não existe
 vínculo com projeto): a API tratava como negado. Desde o ADR 0016, em projetos, `project` = projetos em que a pessoa
 está vinculada (`project_members`), vistos sem valores; no comercial continua negado. Pendências e fatos externos
-(ADR 0017, migration 00019) seguem o mesmo alcance do projeto; o vendedor só lê.
+(ADR 0017, migration 00019) seguem o mesmo alcance do projeto; o vendedor só lê. Custos (ADR 0018, migration 00020)
+exigem escopo de empresa, mesmo para quem vê o projeto.
 
 ## Lacunas conhecidas (dependem do Pacote MVP)
 - "R limitado" da matriz original (restrição por campo, ex.: sem margem) não é representável só por código de

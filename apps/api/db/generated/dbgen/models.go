@@ -181,6 +181,25 @@ type Project struct {
 	CreatedAt             time.Time
 }
 
+type ProjectCost struct {
+	ID                    uuid.UUID
+	TenantID              uuid.UUID
+	ProjectID             uuid.UUID
+	Description           string
+	Category              string
+	Origin                string
+	OriginRef             *string
+	AmountCents           int64
+	Status                string
+	PaidOn                pgtype.Date
+	CommittedAt           *time.Time
+	ClosedAt              *time.Time
+	Version               int32
+	CreatedByMembershipID uuid.UUID
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+}
+
 type ProjectFact struct {
 	ID                     uuid.UUID
 	TenantID               uuid.UUID

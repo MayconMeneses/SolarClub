@@ -25,6 +25,7 @@ const labels: Record<string, string> = {
   'project.pending.read': 'Ver pendências e protocolos do projeto',
   'project.pending.write': 'Acompanhar pendências e protocolos do projeto',
   'project.fact.record': 'Registrar aprovação da distribuidora',
+  'project.cost.write': 'Registrar e acompanhar custos do projeto',
 }
 
 export function permissionLabel(code: string): string {

@@ -373,6 +373,24 @@ test('engenharia vinculada vê o projeto sem valores, acompanha pendência e nã
   await owner.getByRole('button', { name: 'Vincular', exact: true }).click()
   await expect(owner.getByTestId('project-members')).toContainText('Eva Engenharia')
   await axe(owner, 'projeto com equipe', testInfo.project.name)
+
+  // Custos (ADR 0018): origem documental exige número; estimado → comprometido → pago; totais por estado.
+  const costForm = owner.getByTestId('cost-form')
+  await costForm.getByLabel('Novo custo').fill('Inversor 8 kW (compra)')
+  await costForm.getByLabel('Valor (R$)').fill('5.200,00')
+  await costForm.getByRole('button', { name: 'Registrar custo' }).click()
+  await expect(costForm.getByText('Informe o número do documento de origem.')).toBeVisible()
+  await costForm.getByLabel('Número do documento de origem').fill('NF 4321')
+  await costForm.getByRole('button', { name: 'Registrar custo' }).click()
+  const costs = owner.getByTestId('costs-list')
+  await expect(costs).toContainText('Nota fiscal NF 4321')
+  await owner.getByRole('button', { name: 'Comprometer custo: Inversor 8 kW (compra)' }).click()
+  await expect(costs).toContainText('Comprometido')
+  await costs.getByLabel('Pago em (Inversor 8 kW (compra))').fill(isoInDays(-1))
+  await owner.getByRole('button', { name: 'Marcar como pago: Inversor 8 kW (compra)' }).click()
+  await expect(owner.getByTestId('cost-paid-total')).toContainText('5.200,00')
+  await expect(owner.getByRole('button', { name: 'Cancelar custo: Inversor 8 kW (compra)' })).toHaveCount(0)
+  await axe(owner, 'projeto com custos', testInfo.project.name)
   await ownerCtx.close()
 
   const engCtx = await browser.newContext(opts)
@@ -388,6 +406,7 @@ test('engenharia vinculada vê o projeto sem valores, acompanha pendência e nã
   await expect(eng.getByTestId('no-values')).toBeVisible()
   await expect(eng.getByTestId('project-items')).not.toContainText('7.500')
   await expect(eng.getByText('R$')).toHaveCount(0)
+  await expect(eng.getByRole('heading', { name: 'Custos' })).toHaveCount(0)
 
   // Pendência com a distribuidora (ADR 0017): próxima ação obrigatória, protocolo ao aguardar, atrasada aparece em Projetos.
   const pendingForm = eng.getByTestId('pending-form')

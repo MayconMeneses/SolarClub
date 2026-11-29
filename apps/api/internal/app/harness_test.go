@@ -234,6 +234,9 @@ type tenantFixture struct {
 	// Segundo vendedor e engenharia: escopo "self" entre colegas e papel sem acesso comercial (ADR 0011 H6).
 	Seller2Email, EngineerEmail   string
 	Seller2Member, EngineerMember uuid.UUID
+	// Financeiro: lê e registra custos (ADR 0018).
+	FinanceEmail  string
+	FinanceMember uuid.UUID
 }
 
 func newTenant(t *testing.T, name string) tenantFixture {
@@ -241,13 +244,14 @@ func newTenant(t *testing.T, name string) tenantFixture {
 	tag := uuid.NewString()[:8]
 	f := tenantFixture{OwnerEmail: "owner-" + tag + "@exemplo.test", AdminEmail: "admin-" + tag + "@exemplo.test",
 		SellerEmail: "vendedor-" + tag + "@exemplo.test", Seller2Email: "vendedor2-" + tag + "@exemplo.test",
-		EngineerEmail: "engenharia-" + tag + "@exemplo.test"}
+		EngineerEmail: "engenharia-" + tag + "@exemplo.test", FinanceEmail: "financeiro-" + tag + "@exemplo.test"}
 	res, err := identity.BootstrapTenant(context.Background(), env.AppPool, hasher, name, []identity.NewMember{
 		{Email: f.OwnerEmail, DisplayName: "Owner " + name, Password: ownerPassword, RoleKey: "owner"},
 		{Email: f.AdminEmail, DisplayName: "Admin " + name, Password: adminPassword, RoleKey: "administrator"},
 		{Email: f.SellerEmail, DisplayName: "Vendedor " + name, Password: sellerPassword, RoleKey: "seller"},
 		{Email: f.Seller2Email, DisplayName: "Vendedora 2 " + name, Password: sellerPassword, RoleKey: "seller"},
 		{Email: f.EngineerEmail, DisplayName: "Engenharia " + name, Password: sellerPassword, RoleKey: "engineering"},
+		{Email: f.FinanceEmail, DisplayName: "Financeiro " + name, Password: sellerPassword, RoleKey: "finance"},
 	})
 	if err != nil {
 		t.Fatalf("bootstrap: %v", err)
@@ -255,7 +259,7 @@ func newTenant(t *testing.T, name string) tenantFixture {
 	f.ID = res.TenantID
 	f.OwnerUser, f.AdminUser, f.SellerUser = res.UserIDs[0], res.UserIDs[1], res.UserIDs[2]
 	f.OwnerMember, f.AdminMember, f.SellerMember = res.MembershipIDs[0], res.MembershipIDs[1], res.MembershipIDs[2]
-	f.Seller2Member, f.EngineerMember = res.MembershipIDs[3], res.MembershipIDs[4]
+	f.Seller2Member, f.EngineerMember, f.FinanceMember = res.MembershipIDs[3], res.MembershipIDs[4], res.MembershipIDs[5]
 	return f
 }
 

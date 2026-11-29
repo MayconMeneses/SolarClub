@@ -14,6 +14,8 @@ const byCode: Record<string, string> = {
   upload_missing: 'O arquivo ainda não foi enviado.',
   pending_closed: 'Esta pendência já foi resolvida ou cancelada e não muda mais.',
   fact_already_recorded: 'Este fato já foi registrado neste projeto.',
+  cost_closed: 'Este custo já foi pago ou cancelado e não muda mais.',
+  invalid_transition: 'O custo só avança (estimado, comprometido, pago) e não muda de valor depois de comprometido.',
 }
 
 const byField: Record<string, string> = {
@@ -31,6 +33,9 @@ const byField: Record<string, string> = {
   responsible_membership_id: 'Escolha um responsável válido.',
   occurred_on: 'Informe uma data até hoje.',
   evidence_source: 'Informe a fonte da evidência.',
+  origin_ref: 'Informe o número do documento de origem.',
+  amount_cents: 'Informe um valor maior que zero.',
+  paid_on: 'Informe a data do pagamento, até hoje.',
 }
 
 export function commercialError(err: unknown, fallback = 'Não foi possível salvar agora. Tente de novo.'): string {

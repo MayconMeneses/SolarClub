@@ -290,6 +290,11 @@ distribuidora, fechamento definitivo e aprovação da distribuidora como fato se
 Projetos, no alcance de cada pessoa. Ficou para depois: evidência por documento verificado (fatia 4), correção de
 fato registrado (sem caminho pela aplicação), tempo real das pendências. Próxima: custos (fatia 3).
 
+Fatia 3 (custos, ADR 0018, migration 00020): feita em 2026-11-29. Origem gravada e imutável, estado que só avança,
+pago e cancelado definitivos, totais por estado ao lado do vendido; só escopo de empresa (proprietário,
+administrador, financeiro). Ficou para depois: margem calculada, custo vindo direto dos itens vendidos, anexar o
+documento de origem (depende da fatia 4). Próxima: unidade consumidora e vistoria (fatia 4).
+
 ## 10. Próximas etapas sugeridas
 1. Quando o Pacote MVP chegar: comparar com o ADR 0011 (H4–H14) e migrar o comercial provisório.
 2. Escolher o provedor de armazenamento (S3 compatível) e de antivírus para ligar documentos em produção

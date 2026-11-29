@@ -63,6 +63,87 @@ func (e CommercialExceptionKind) Valid() bool {
 	}
 }
 
+// Defines values for CostCategory.
+const (
+	CostCategoryEquipment CostCategory = "equipment"
+	CostCategoryFee       CostCategory = "fee"
+	CostCategoryLabor     CostCategory = "labor"
+	CostCategoryLogistics CostCategory = "logistics"
+	CostCategoryOther     CostCategory = "other"
+	CostCategoryService   CostCategory = "service"
+)
+
+// Valid indicates whether the value is a known member of the CostCategory enum.
+func (e CostCategory) Valid() bool {
+	switch e {
+	case CostCategoryEquipment:
+		return true
+	case CostCategoryFee:
+		return true
+	case CostCategoryLabor:
+		return true
+	case CostCategoryLogistics:
+		return true
+	case CostCategoryOther:
+		return true
+	case CostCategoryService:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CostOrigin.
+const (
+	CostOriginContract      CostOrigin = "contract"
+	CostOriginInvoice       CostOrigin = "invoice"
+	CostOriginManual        CostOrigin = "manual"
+	CostOriginReceipt       CostOrigin = "receipt"
+	CostOriginSupplierQuote CostOrigin = "supplier_quote"
+)
+
+// Valid indicates whether the value is a known member of the CostOrigin enum.
+func (e CostOrigin) Valid() bool {
+	switch e {
+	case CostOriginContract:
+		return true
+	case CostOriginInvoice:
+		return true
+	case CostOriginManual:
+		return true
+	case CostOriginReceipt:
+		return true
+	case CostOriginSupplierQuote:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CostStatus.
+const (
+	CostStatusCancelled CostStatus = "cancelled"
+	CostStatusCommitted CostStatus = "committed"
+	CostStatusEstimated CostStatus = "estimated"
+	CostStatusPaid      CostStatus = "paid"
+)
+
+// Valid indicates whether the value is a known member of the CostStatus enum.
+func (e CostStatus) Valid() bool {
+	switch e {
+	case CostStatusCancelled:
+		return true
+	case CostStatusCommitted:
+		return true
+	case CostStatusEstimated:
+		return true
+	case CostStatusPaid:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CustomerKind.
 const (
 	Company CustomerKind = "company"
@@ -499,6 +580,15 @@ type ContactList struct {
 	Items []Contact `json:"items"`
 }
 
+// CostCategory defines model for CostCategory.
+type CostCategory string
+
+// CostOrigin defines model for CostOrigin.
+type CostOrigin string
+
+// CostStatus defines model for CostStatus.
+type CostStatus string
+
 // Customer defines model for Customer.
 type Customer struct {
 	CreatedAt         time.Time           `json:"created_at"`
@@ -734,6 +824,61 @@ type Project struct {
 
 // ProjectStatus defines model for Project.Status.
 type ProjectStatus string
+
+// ProjectCost defines model for ProjectCost.
+type ProjectCost struct {
+	AmountCents   int64               `json:"amount_cents"`
+	Category      CostCategory        `json:"category"`
+	ClosedAt      *time.Time          `json:"closed_at"`
+	CommittedAt   *time.Time          `json:"committed_at"`
+	CreatedAt     time.Time           `json:"created_at"`
+	CreatedByName string              `json:"created_by_name"`
+	Description   string              `json:"description"`
+	Id            openapi_types.UUID  `json:"id"`
+	Origin        CostOrigin          `json:"origin"`
+	OriginRef     *string             `json:"origin_ref"`
+	PaidOn        *openapi_types.Date `json:"paid_on"`
+	Status        CostStatus          `json:"status"`
+	UpdatedAt     time.Time           `json:"updated_at"`
+	Version       int                 `json:"version"`
+}
+
+// ProjectCostCreate defines model for ProjectCostCreate.
+type ProjectCostCreate struct {
+	AmountCents int64        `json:"amount_cents"`
+	Category    CostCategory `json:"category"`
+	Description string       `json:"description"`
+	Origin      CostOrigin   `json:"origin"`
+	OriginRef   *string      `json:"origin_ref,omitempty"`
+}
+
+// ProjectCostList defines model for ProjectCostList.
+type ProjectCostList struct {
+	Items []ProjectCost `json:"items"`
+
+	// Totals Cada estado é um total próprio (não acumulado). Cancelados ficam fora.
+	Totals ProjectCostTotals `json:"totals"`
+}
+
+// ProjectCostTotals Cada estado é um total próprio (não acumulado). Cancelados ficam fora.
+type ProjectCostTotals struct {
+	CommittedCents int64 `json:"committed_cents"`
+	EstimatedCents int64 `json:"estimated_cents"`
+	PaidCents      int64 `json:"paid_cents"`
+
+	// SoldCents Total vendido do projeto (cópia do aceite).
+	SoldCents int64 `json:"sold_cents"`
+}
+
+// ProjectCostUpdate defines model for ProjectCostUpdate.
+type ProjectCostUpdate struct {
+	AmountCents int64               `json:"amount_cents"`
+	Category    CostCategory        `json:"category"`
+	Description string              `json:"description"`
+	PaidOn      *openapi_types.Date `json:"paid_on"`
+	Status      CostStatus          `json:"status"`
+	Version     int                 `json:"version"`
+}
 
 // ProjectFact defines model for ProjectFact.
 type ProjectFact struct {
@@ -1189,6 +1334,18 @@ type ListProjectsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// CreateProjectCostParams defines parameters for CreateProjectCost.
+type CreateProjectCostParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// UpdateProjectCostParams defines parameters for UpdateProjectCost.
+type UpdateProjectCostParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
 // RecordProjectFactParams defines parameters for RecordProjectFact.
 type RecordProjectFactParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
@@ -1281,6 +1438,12 @@ type CreateProposalJSONRequestBody = ProposalCreate
 
 // CreateTaskJSONRequestBody defines body for CreateTask for application/json ContentType.
 type CreateTaskJSONRequestBody = TaskCreate
+
+// CreateProjectCostJSONRequestBody defines body for CreateProjectCost for application/json ContentType.
+type CreateProjectCostJSONRequestBody = ProjectCostCreate
+
+// UpdateProjectCostJSONRequestBody defines body for UpdateProjectCost for application/json ContentType.
+type UpdateProjectCostJSONRequestBody = ProjectCostUpdate
 
 // RecordProjectFactJSONRequestBody defines body for RecordProjectFact for application/json ContentType.
 type RecordProjectFactJSONRequestBody = ProjectFactCreate

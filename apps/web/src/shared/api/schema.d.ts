@@ -981,6 +981,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectId}/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Custos do projeto e totais por estado
+         * @description Exige `project.cost.read` com escopo de empresa (proprietário, administrador, financeiro; ADR 0018).
+         */
+        get: operations["listProjectCosts"];
+        put?: never;
+        /**
+         * Registrar custo (nasce estimado)
+         * @description Exige `project.cost.write` com escopo de empresa. A origem fica gravada e não muda; origem documental exige
+         *     `origin_ref`.
+         */
+        post: operations["createProjectCost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/costs/{costId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                costId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Acompanhar custo (estado completo, com versão; a origem não entra)
+         * @description Exige `project.cost.write` com escopo de empresa. Estado só avança: estimado → comprometido → pago, ou
+         *     cancelado. Valor, descrição e categoria só mudam enquanto estimado. Pago exige `paid_on` (até hoje).
+         *     Pago ou cancelado → 409 `cost_closed`; transição para trás ou valor alterado depois de comprometido →
+         *     409 `invalid_transition`; versão diferente → 409 `version_conflict`.
+         */
+        patch: operations["updateProjectCost"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1563,6 +1616,71 @@ export interface components {
         };
         OverduePendingList: {
             items: components["schemas"]["OverduePending"][];
+        };
+        /** @enum {string} */
+        CostCategory: "equipment" | "labor" | "service" | "logistics" | "fee" | "other";
+        /** @enum {string} */
+        CostOrigin: "manual" | "supplier_quote" | "invoice" | "receipt" | "contract";
+        /** @enum {string} */
+        CostStatus: "estimated" | "committed" | "paid" | "cancelled";
+        ProjectCost: {
+            /** Format: uuid */
+            id: string;
+            description: string;
+            category: components["schemas"]["CostCategory"];
+            origin: components["schemas"]["CostOrigin"];
+            origin_ref: string | null;
+            /** Format: int64 */
+            amount_cents: number;
+            status: components["schemas"]["CostStatus"];
+            /** Format: date */
+            paid_on: string | null;
+            /** Format: date-time */
+            committed_at: string | null;
+            /** Format: date-time */
+            closed_at: string | null;
+            version: number;
+            created_by_name: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description Cada estado é um total próprio (não acumulado). Cancelados ficam fora. */
+        ProjectCostTotals: {
+            /** Format: int64 */
+            estimated_cents: number;
+            /** Format: int64 */
+            committed_cents: number;
+            /** Format: int64 */
+            paid_cents: number;
+            /**
+             * Format: int64
+             * @description Total vendido do projeto (cópia do aceite).
+             */
+            sold_cents: number;
+        };
+        ProjectCostList: {
+            items: components["schemas"]["ProjectCost"][];
+            totals: components["schemas"]["ProjectCostTotals"];
+        };
+        ProjectCostCreate: {
+            description: string;
+            category: components["schemas"]["CostCategory"];
+            origin: components["schemas"]["CostOrigin"];
+            origin_ref?: string;
+            /** Format: int64 */
+            amount_cents: number;
+        };
+        ProjectCostUpdate: {
+            version: number;
+            description: string;
+            category: components["schemas"]["CostCategory"];
+            /** Format: int64 */
+            amount_cents: number;
+            status: components["schemas"]["CostStatus"];
+            /** Format: date */
+            paid_on: string | null;
         };
     };
     responses: {
@@ -3258,6 +3376,107 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProjectCosts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Custos e totais. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectCostList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createProjectCost: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectCostCreate"];
+            };
+        };
+        responses: {
+            /** @description Custo registrado. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectCost"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateProjectCost: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: string;
+                costId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectCostUpdate"];
+            };
+        };
+        responses: {
+            /** @description Custo atualizado. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectCost"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

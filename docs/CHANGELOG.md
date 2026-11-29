@@ -1,5 +1,15 @@
 # Histórico de mudanças
 
+## 2026-11-29 — Release 2 provisório, fatia 3: custos do projeto (ADR 0018)
+- Migration 00020: `project_costs` com origem obrigatória e imutável (origem documental exige o número) e estado que
+  só avança (estimado → comprometido → pago, ou cancelado); pago e cancelado são definitivos. Gatilho no banco e
+  validação na API.
+- Permissão `project.cost.write` (proprietário, administrador, financeiro). Custos exigem escopo de empresa.
+  Contrato 0.10.0.
+- Tela: "Custos" no projeto, com totais por estado e o vendido ao lado. A fixture de testes ganha o financeiro.
+- `scripts/demo.ps1 start|stop`: sobe o sistema no próprio computador (http://localhost:4180) com a empresa fictícia
+  "Solar Demonstração" (`cmd/seed-demo`); a senha fica só em `%USERPROFILE%\.solar-dev\demo.txt`.
+
 ## 2026-11-29 — Release 2 provisório, fatia 2: pendências e protocolo com a distribuidora (ADR 0017)
 - Migration 00019: `project_pendings` (responsável, fonte, estado e próxima ação com data obrigatórios enquanto
   aberta; protocolo obrigatório ao aguardar a distribuidora; resolvida/cancelada é definitiva) e `project_facts`
