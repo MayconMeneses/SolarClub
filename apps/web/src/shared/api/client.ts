@@ -24,6 +24,8 @@ export type ProjectChecklistItem = components['schemas']['ProjectChecklistItem']
 export type Installation = components['schemas']['Installation']
 export type VisitPeriod = components['schemas']['VisitPeriod']
 export type AgendaEntry = components['schemas']['AgendaEntry']
+export type Asset = components['schemas']['Asset']
+export type AssetKind = components['schemas']['AssetKind']
 type Problem = components['schemas']['Problem']
 
 /** Erro de API já classificado: status HTTP (0 = sem conexão), código do Problem Details e Retry-After. */

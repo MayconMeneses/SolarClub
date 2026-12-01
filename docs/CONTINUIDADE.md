@@ -318,6 +318,10 @@ equipe só de vinculados, agenda no alcance, conclusão com checklist ou exceç�
 Próximas fatias do Release 3 dependem do dono: prestador externo com convite (e-mail adiado), seriais e
 comissionamento/dossiê (armazenamento S3 BLOCKED).
 
+Fatia 6b (equipamentos com número de série, ADR 0024, migration 00027): feita em 2026-12-01. Serial imutável, troca
+guardando o anterior (invariante 4), anulação com motivo, histórico só de inclusão. Restam no Release 3: prestador
+externo (e-mail) e comissionamento/dossiê (armazenamento S3), dependentes do dono.
+
 ## 10. Próximas etapas sugeridas
 1. Quando o Pacote MVP chegar: comparar com o ADR 0011 (H4–H14) e migrar o comercial provisório.
 2. Escolher o provedor de armazenamento (S3 compatível) e de antivírus para ligar documentos em produção

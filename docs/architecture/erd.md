@@ -22,6 +22,7 @@ Fonte da verdade: `apps/api/db/migrations/*.sql`. Este diagrama acompanha as mig
 - 00024 (ADR 0022, provisória): checklist aplicado ao projeto (`project_checklists`) e respostas (`checklist_responses`); vistoria com checklist aberto não fica realizada.
 - 00025 (ADR 0022, provisória): conclusão do checklist reconfere a foto no banco.
 - 00026 (ADR 0023, provisória): instalação (`installations`), equipe (`installation_assignments`), agenda (`installation_visits`) e checklist ligado à instalação.
+- 00027 (ADR 0024, provisória): equipamentos com número de série (`serialized_assets`) e histórico só de inclusão (`asset_events`).
 Convenções (Especificação Técnica §4.5–§4.6): UUID gerado no backend (UUIDv7), `timestamptz` em UTC,
 `tenant_id NOT NULL` + `UNIQUE (tenant_id, id)` em toda tabela de empresa, FKs compostas entre tabelas de empresa,
 estados como `text` com `CHECK`.
@@ -75,6 +76,9 @@ erDiagram
   installations ||--o{ installation_assignments : "só vinculados ao projeto"
   installations ||--o{ installation_visits : "dia e período únicos"
   installations |o--o{ project_checklists : "concluir exige concluído ou exceção"
+  projects ||--o{ serialized_assets : "serial imutável"
+  serialized_assets |o--o| serialized_assets : "substitui (guarda o anterior)"
+  serialized_assets ||--o{ asset_events : "só inclusão"
 
   tenants { uuid id PK; text name; text status; text timezone }
   users { uuid id PK; text email_normalized UK; text display_name; text password_hash "fora do GRANT SELECT"; text status }

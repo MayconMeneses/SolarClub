@@ -28,6 +28,7 @@ Atualizar a cada módulo novo.
 | Local e unidade consumidora | `customer_sites` (endereço da instalação, número da UC ligado ao titular, distribuidora, consumo médio), `project_sites` | Dimensionar e acompanhar a instalação | Sem exclusão pela aplicação | 00021, ADR 0019 |
 | Modelos de checklist | `checklist_templates`, `checklist_versions`, `checklist_items` (texto da empresa, sem dado pessoal; autor e data da publicação) | Padronizar conferências da empresa | Sem exclusão; versão publicada não muda | 00023, ADR 0021 |
 | Checklists do projeto | `project_checklists`, `checklist_responses` (respostas em texto livre, quem respondeu e quando, foto ligada) | Registrar conferências e evidências do projeto | Sem exclusão; concluído não muda | 00024, ADR 0022 |
+| Equipamentos | `serialized_assets` (tipo, fabricante, modelo, número de série, motivos de troca/anulação), `asset_events` (quem fez e quando) | Rastrear equipamentos instalados e trocas | Sem exclusão; histórico só de inclusão | 00027, ADR 0024 |
 | Instalação e agenda | `installations` (estados, motivos de bloqueio, cancelamento e exceção, quem concluiu), `installation_assignments` (quem está na equipe), `installation_visits` (dias de campo e observação livre) | Conduzir a instalação e a agenda da equipe | Sem exclusão; concluída e cancelada não mudam | 00026, ADR 0023 |
 | Vistorias | `site_surveys` (data, responsável, telhado, área, sombreamento e resultado em texto livre) | Registrar a vistoria técnica | Sem exclusão; realizada e cancelada não mudam | 00021, ADR 0019 |
 

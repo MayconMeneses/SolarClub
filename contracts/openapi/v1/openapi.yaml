@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.15.0
+  version: 0.16.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -31,6 +31,7 @@ tags:
   - name: documents
   - name: checklists
   - name: installations
+  - name: assets
 
 paths:
   /health/live:
@@ -2217,6 +2218,121 @@ paths:
         "409": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /api/v1/projects/{projectId}/assets:
+    parameters:
+      - $ref: "#/components/parameters/ProjectIdPath"
+    get:
+      tags: [assets]
+      operationId: listProjectAssets
+      summary: Equipamentos do projeto, com o histórico de cada um
+      description: Exige `project.record.read` e alcance sobre o projeto (ADR 0024).
+      responses:
+        "200":
+          description: Equipamentos (instalados, substituídos e anulados).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [assets]
+      operationId: registerProjectAsset
+      summary: Registrar equipamento com número de série
+      description: |
+        Exige `project.asset.write` e alcance. O mesmo serial (tipo e fabricante) instalado em outro lugar da empresa →
+        409 `serial_in_use`. `installation_id`, se informado, é de instalação não cancelada do projeto.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetCreate" }
+      responses:
+        "201":
+          description: Equipamento registrado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Asset" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/assets/{assetId}/replace:
+    parameters:
+      - $ref: "#/components/parameters/ProjectIdPath"
+      - name: assetId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [assets]
+      operationId: replaceProjectAsset
+      summary: Substituir equipamento (o serial anterior fica guardado)
+      description: |
+        O equipamento atual vira "substituído" com o motivo; o novo (mesmo tipo) é registrado ligado a ele, e os dois
+        ganham evento. Já substituído ou anulado → 409 `asset_closed`.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetReplace" }
+      responses:
+        "201":
+          description: Equipamento novo.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Asset" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/assets/{assetId}/void:
+    parameters:
+      - $ref: "#/components/parameters/ProjectIdPath"
+      - name: assetId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [assets]
+      operationId: voidProjectAsset
+      summary: Anular registro feito por engano (com motivo; o registro continua guardado)
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetVoid" }
+      responses:
+        "200":
+          description: Registro anulado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Asset" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
 
 components:
   securitySchemes:
@@ -3384,3 +3500,69 @@ components:
         from: { type: string, format: date }
         to: { type: string, format: date }
         items: { type: array, items: { $ref: "#/components/schemas/AgendaEntry" } }
+    AssetKind: { type: string, enum: [module, inverter, microinverter, battery, meter, other] }
+    AssetStatus: { type: string, enum: [installed, replaced, voided] }
+    AssetEventKind: { type: string, enum: [registered, replaced, replacement, voided] }
+    AssetEvent:
+      type: object
+      required: [kind, related_asset_id, reason, actor_name, occurred_at]
+      additionalProperties: false
+      properties:
+        kind: { $ref: "#/components/schemas/AssetEventKind" }
+        related_asset_id: { type: [string, "null"], format: uuid }
+        reason: { type: [string, "null"] }
+        actor_name: { type: string }
+        occurred_at: { type: string, format: date-time }
+    Asset:
+      type: object
+      required: [id, installation_id, kind, manufacturer, model, serial, status, replaces_asset_id, replaced_by_asset_id,
+        closed_reason, closed_at, version, created_at, events]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        installation_id: { type: [string, "null"], format: uuid }
+        kind: { $ref: "#/components/schemas/AssetKind" }
+        manufacturer: { type: string }
+        model: { type: string }
+        serial: { type: string }
+        status: { $ref: "#/components/schemas/AssetStatus" }
+        replaces_asset_id: { type: [string, "null"], format: uuid }
+        replaced_by_asset_id: { type: [string, "null"], format: uuid }
+        closed_reason: { type: [string, "null"] }
+        closed_at: { type: [string, "null"], format: date-time }
+        version: { type: integer, minimum: 1 }
+        created_at: { type: string, format: date-time }
+        events: { type: array, items: { $ref: "#/components/schemas/AssetEvent" } }
+    AssetList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Asset" } }
+    AssetCreate:
+      type: object
+      required: [kind, manufacturer, model, serial, installation_id]
+      additionalProperties: false
+      properties:
+        kind: { $ref: "#/components/schemas/AssetKind" }
+        manufacturer: { type: string, minLength: 1, maxLength: 120 }
+        model: { type: string, minLength: 1, maxLength: 120 }
+        serial: { type: string, minLength: 1, maxLength: 80 }
+        installation_id: { type: [string, "null"], format: uuid }
+    AssetReplace:
+      type: object
+      required: [version, reason, manufacturer, model, serial]
+      additionalProperties: false
+      properties:
+        version: { type: integer, minimum: 1 }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+        manufacturer: { type: string, minLength: 1, maxLength: 120 }
+        model: { type: string, minLength: 1, maxLength: 120 }
+        serial: { type: string, minLength: 1, maxLength: 80 }
+    AssetVoid:
+      type: object
+      required: [version, reason]
+      additionalProperties: false
+      properties:
+        version: { type: integer, minimum: 1 }
+        reason: { type: string, minLength: 1, maxLength: 500 }

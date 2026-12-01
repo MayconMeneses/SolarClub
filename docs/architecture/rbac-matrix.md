@@ -40,6 +40,7 @@ Escopos: `self` (registros atribuídos ao próprio usuário), `team`, `project`,
 | project.checklist.write | tenant | tenant | tenant | | project | project | project | | | | |
 | project.installation.write | tenant | tenant | | | | project | | | | | |
 | project.installation.exception | tenant | tenant | | | | | | | | | |
+| project.asset.write | tenant | tenant | | | | project | project | | | project | |
 
 Permissões comerciais da Fase 4 (provisórias, ADR 0011, migration 00011). `self` = registros em que a pessoa é a
 responsável; propostas e projetos herdam a posse da oportunidade. Escopo `project` ainda dá acesso a nada (não existe
@@ -52,7 +53,7 @@ vinculados (contrato fica fora); `document.file.upload` da engenharia (ADR 0020)
 pelo projeto. Modelos de checklist (ADR 0021, migration 00023): só proprietário e administrador escrevem. Checklist no projeto (ADR 0022, migration 00024): leitura pelo alcance
 do projeto; aplicar e responder com `project.checklist.write`. Instalação (ADR 0023, migration 00026): leitura pelo alcance do
 projeto; conduzir com `project.installation.write`; concluir sem checklist só com `project.installation.exception`
-(escopo de empresa), com motivo e auditoria.
+(escopo de empresa), com motivo e auditoria. Equipamentos (ADR 0024, migration 00027): `project.asset.write`.
 
 ## Lacunas conhecidas (dependem do Pacote MVP)
 - "R limitado" da matriz original (restrição por campo, ex.: sem margem) não é representável só por código de

@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-01 — Release 3 provisório, fatia 6b: equipamentos com número de série (ADR 0024)
+- Migration 00027: `serialized_assets` (serial imutável; instalado → substituído | anulado) e `asset_events` (só
+  inclusão). Substituir guarda o anterior ligado ao novo; o mesmo serial não fica instalado duas vezes na empresa.
+- Permissão `project.asset.write` (coordenador, técnico interno e pós-venda nos projetos vinculados). Contrato 0.16.0.
+  Tela: painel "Equipamentos" no projeto.
+
 ## 2026-12-01 — Release 3 provisório, fatia 6a: instalação, equipe e agenda (ADR 0023)
 - Migration 00026: `installations` (planejada → equipe confirmada → material conferido → em campo ↔ bloqueada →
   concluída | cancelada), `installation_assignments` (só vinculados ao projeto) e `installation_visits` (dias de campo).

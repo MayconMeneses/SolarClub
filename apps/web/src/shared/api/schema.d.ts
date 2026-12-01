@@ -1525,6 +1525,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectId}/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Equipamentos do projeto, com o histórico de cada um
+         * @description Exige `project.record.read` e alcance sobre o projeto (ADR 0024).
+         */
+        get: operations["listProjectAssets"];
+        put?: never;
+        /**
+         * Registrar equipamento com número de série
+         * @description Exige `project.asset.write` e alcance. O mesmo serial (tipo e fabricante) instalado em outro lugar da empresa →
+         *     409 `serial_in_use`. `installation_id`, se informado, é de instalação não cancelada do projeto.
+         */
+        post: operations["registerProjectAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/assets/{assetId}/replace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Substituir equipamento (o serial anterior fica guardado)
+         * @description O equipamento atual vira "substituído" com o motivo; o novo (mesmo tipo) é registrado ligado a ele, e os dois
+         *     ganham evento. Já substituído ou anulado → 409 `asset_closed`.
+         */
+        post: operations["replaceProjectAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/assets/{assetId}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Anular registro feito por engano (com motivo; o registro continua guardado) */
+        post: operations["voidProjectAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2500,6 +2571,65 @@ export interface components {
             /** Format: date */
             to: string;
             items: components["schemas"]["AgendaEntry"][];
+        };
+        /** @enum {string} */
+        AssetKind: "module" | "inverter" | "microinverter" | "battery" | "meter" | "other";
+        /** @enum {string} */
+        AssetStatus: "installed" | "replaced" | "voided";
+        /** @enum {string} */
+        AssetEventKind: "registered" | "replaced" | "replacement" | "voided";
+        AssetEvent: {
+            kind: components["schemas"]["AssetEventKind"];
+            /** Format: uuid */
+            related_asset_id: string | null;
+            reason: string | null;
+            actor_name: string;
+            /** Format: date-time */
+            occurred_at: string;
+        };
+        Asset: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            installation_id: string | null;
+            kind: components["schemas"]["AssetKind"];
+            manufacturer: string;
+            model: string;
+            serial: string;
+            status: components["schemas"]["AssetStatus"];
+            /** Format: uuid */
+            replaces_asset_id: string | null;
+            /** Format: uuid */
+            replaced_by_asset_id: string | null;
+            closed_reason: string | null;
+            /** Format: date-time */
+            closed_at: string | null;
+            version: number;
+            /** Format: date-time */
+            created_at: string;
+            events: components["schemas"]["AssetEvent"][];
+        };
+        AssetList: {
+            items: components["schemas"]["Asset"][];
+        };
+        AssetCreate: {
+            kind: components["schemas"]["AssetKind"];
+            manufacturer: string;
+            model: string;
+            serial: string;
+            /** Format: uuid */
+            installation_id: string | null;
+        };
+        AssetReplace: {
+            version: number;
+            reason: string;
+            manufacturer: string;
+            model: string;
+            serial: string;
+        };
+        AssetVoid: {
+            version: number;
+            reason: string;
         };
     };
     responses: {
@@ -5221,6 +5351,144 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProjectAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Equipamentos (instalados, substituídos e anulados). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    registerProjectAsset: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetCreate"];
+            };
+        };
+        responses: {
+            /** @description Equipamento registrado. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Asset"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceProjectAsset: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetReplace"];
+            };
+        };
+        responses: {
+            /** @description Equipamento novo. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Asset"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    voidProjectAsset: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetVoid"];
+            };
+        };
+        responses: {
+            /** @description Registro anulado. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Asset"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

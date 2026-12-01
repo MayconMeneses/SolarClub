@@ -646,6 +646,25 @@ test('instalação: equipe, agenda, conclusão barrada sem checklist e exceção
   await axe(eng, 'agenda de campo', testInfo.project.name)
   await engCtx.close()
 
+  // Equipamentos (ADR 0024): serial registrado; troca guarda o anterior no histórico, com motivo.
+  const assetForm = owner.getByTestId('asset-form')
+  await assetForm.getByLabel('Tipo').selectOption({ label: 'Inversor' })
+  await assetForm.getByLabel('Fabricante').fill('Fabricante Sintético')
+  await assetForm.getByLabel('Modelo').fill('INV-8K')
+  await assetForm.getByLabel('Nº de série').fill(`SN-${tag}`)
+  await assetForm.getByRole('button', { name: 'Registrar' }).click()
+  await expect(owner.getByTestId('assets-installed')).toContainText(`SN-${tag}`)
+  await owner.getByRole('button', { name: `Substituir SN-${tag}` }).click()
+  const repForm = owner.getByTestId(`replace-SN-${tag}`)
+  await repForm.getByLabel('Motivo da troca').fill('Defeito na entrada')
+  await repForm.getByLabel('Nº de série do novo').fill(`SN2-${tag}`)
+  await repForm.getByRole('button', { name: 'Registrar troca' }).click()
+  await expect(owner.getByTestId('assets-installed')).toContainText(`SN2-${tag}`)
+  await expect(owner.getByTestId('assets-installed')).toContainText(`no lugar de SN-${tag}`)
+  await owner.getByTestId('assets-history').getByText(/Histórico/).click()
+  await expect(owner.getByTestId('assets-history')).toContainText('Motivo: Defeito na entrada')
+  await axe(owner, 'equipamentos do projeto', testInfo.project.name)
+
   // Sem checklist concluído, só por exceção autorizada (invariante 6).
   await inst.getByRole('button', { name: 'Concluir instalação' }).click()
   await expect(inst.getByText('Sem checklist concluído ligado, a instalação só pode ser concluída por exceção autorizada.')).toBeVisible()

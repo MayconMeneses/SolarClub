@@ -32,6 +32,7 @@ const labels: Record<string, string> = {
   'project.checklist.write': 'Aplicar e responder checklist do projeto',
   'project.installation.write': 'Conduzir a instalação: equipe, agenda e estados',
   'project.installation.exception': 'Concluir instalação por exceção autorizada',
+  'project.asset.write': 'Registrar e substituir equipamentos com número de série',
 }
 
 export function permissionLabel(code: string): string {

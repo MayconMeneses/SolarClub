@@ -11,6 +11,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AssetEvent struct {
+	ID                uuid.UUID
+	TenantID          uuid.UUID
+	AssetID           uuid.UUID
+	Kind              string
+	RelatedAssetID    *uuid.UUID
+	Reason            *string
+	ActorMembershipID uuid.UUID
+	OccurredAt        time.Time
+}
+
 type AuditEvent struct {
 	ID           uuid.UUID
 	TenantID     uuid.UUID
@@ -451,6 +462,25 @@ type SecurityEvent struct {
 	SessionID  *uuid.UUID
 	ReasonCode *string
 	RequestID  *string
+}
+
+type SerializedAsset struct {
+	ID                    uuid.UUID
+	TenantID              uuid.UUID
+	ProjectID             uuid.UUID
+	InstallationID        *uuid.UUID
+	Kind                  string
+	Manufacturer          string
+	Model                 string
+	Serial                string
+	Status                string
+	ReplacesAssetID       *uuid.UUID
+	ClosedReason          *string
+	ClosedAt              *time.Time
+	Version               int32
+	CreatedByMembershipID uuid.UUID
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
 }
 
 type SiteSurvey struct {

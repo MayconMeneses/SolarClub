@@ -36,6 +36,81 @@ func (e ActivityKind) Valid() bool {
 	}
 }
 
+// Defines values for AssetEventKind.
+const (
+	AssetEventKindRegistered  AssetEventKind = "registered"
+	AssetEventKindReplaced    AssetEventKind = "replaced"
+	AssetEventKindReplacement AssetEventKind = "replacement"
+	AssetEventKindVoided      AssetEventKind = "voided"
+)
+
+// Valid indicates whether the value is a known member of the AssetEventKind enum.
+func (e AssetEventKind) Valid() bool {
+	switch e {
+	case AssetEventKindRegistered:
+		return true
+	case AssetEventKindReplaced:
+		return true
+	case AssetEventKindReplacement:
+		return true
+	case AssetEventKindVoided:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetKind.
+const (
+	AssetKindBattery       AssetKind = "battery"
+	AssetKindInverter      AssetKind = "inverter"
+	AssetKindMeter         AssetKind = "meter"
+	AssetKindMicroinverter AssetKind = "microinverter"
+	AssetKindModule        AssetKind = "module"
+	AssetKindOther         AssetKind = "other"
+)
+
+// Valid indicates whether the value is a known member of the AssetKind enum.
+func (e AssetKind) Valid() bool {
+	switch e {
+	case AssetKindBattery:
+		return true
+	case AssetKindInverter:
+		return true
+	case AssetKindMeter:
+		return true
+	case AssetKindMicroinverter:
+		return true
+	case AssetKindModule:
+		return true
+	case AssetKindOther:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetStatus.
+const (
+	AssetStatusInstalled AssetStatus = "installed"
+	AssetStatusReplaced  AssetStatus = "replaced"
+	AssetStatusVoided    AssetStatus = "voided"
+)
+
+// Valid indicates whether the value is a known member of the AssetStatus enum.
+func (e AssetStatus) Valid() bool {
+	switch e {
+	case AssetStatusInstalled:
+		return true
+	case AssetStatusReplaced:
+		return true
+	case AssetStatusVoided:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChecklistItemKind.
 const (
 	Check ChecklistItemKind = "check"
@@ -860,6 +935,71 @@ type AgendaEntry struct {
 	ProjectName        string             `json:"project_name"`
 	VisitDate          openapi_types.Date `json:"visit_date"`
 	VisitId            openapi_types.UUID `json:"visit_id"`
+}
+
+// Asset defines model for Asset.
+type Asset struct {
+	ClosedAt          *time.Time          `json:"closed_at"`
+	ClosedReason      *string             `json:"closed_reason"`
+	CreatedAt         time.Time           `json:"created_at"`
+	Events            []AssetEvent        `json:"events"`
+	Id                openapi_types.UUID  `json:"id"`
+	InstallationId    *openapi_types.UUID `json:"installation_id"`
+	Kind              AssetKind           `json:"kind"`
+	Manufacturer      string              `json:"manufacturer"`
+	Model             string              `json:"model"`
+	ReplacedByAssetId *openapi_types.UUID `json:"replaced_by_asset_id"`
+	ReplacesAssetId   *openapi_types.UUID `json:"replaces_asset_id"`
+	Serial            string              `json:"serial"`
+	Status            AssetStatus         `json:"status"`
+	Version           int                 `json:"version"`
+}
+
+// AssetCreate defines model for AssetCreate.
+type AssetCreate struct {
+	InstallationId *openapi_types.UUID `json:"installation_id"`
+	Kind           AssetKind           `json:"kind"`
+	Manufacturer   string              `json:"manufacturer"`
+	Model          string              `json:"model"`
+	Serial         string              `json:"serial"`
+}
+
+// AssetEvent defines model for AssetEvent.
+type AssetEvent struct {
+	ActorName      string              `json:"actor_name"`
+	Kind           AssetEventKind      `json:"kind"`
+	OccurredAt     time.Time           `json:"occurred_at"`
+	Reason         *string             `json:"reason"`
+	RelatedAssetId *openapi_types.UUID `json:"related_asset_id"`
+}
+
+// AssetEventKind defines model for AssetEventKind.
+type AssetEventKind string
+
+// AssetKind defines model for AssetKind.
+type AssetKind string
+
+// AssetList defines model for AssetList.
+type AssetList struct {
+	Items []Asset `json:"items"`
+}
+
+// AssetReplace defines model for AssetReplace.
+type AssetReplace struct {
+	Manufacturer string `json:"manufacturer"`
+	Model        string `json:"model"`
+	Reason       string `json:"reason"`
+	Serial       string `json:"serial"`
+	Version      int    `json:"version"`
+}
+
+// AssetStatus defines model for AssetStatus.
+type AssetStatus string
+
+// AssetVoid defines model for AssetVoid.
+type AssetVoid struct {
+	Reason  string `json:"reason"`
+	Version int    `json:"version"`
 }
 
 // ChecklistAnswer defines model for ChecklistAnswer.
@@ -2040,6 +2180,24 @@ type ListProjectsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// RegisterProjectAssetParams defines parameters for RegisterProjectAsset.
+type RegisterProjectAssetParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// ReplaceProjectAssetParams defines parameters for ReplaceProjectAsset.
+type ReplaceProjectAssetParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// VoidProjectAssetParams defines parameters for VoidProjectAsset.
+type VoidProjectAssetParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
 // ApplyProjectChecklistParams defines parameters for ApplyProjectChecklist.
 type ApplyProjectChecklistParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
@@ -2240,6 +2398,15 @@ type CreateProposalJSONRequestBody = ProposalCreate
 
 // CreateTaskJSONRequestBody defines body for CreateTask for application/json ContentType.
 type CreateTaskJSONRequestBody = TaskCreate
+
+// RegisterProjectAssetJSONRequestBody defines body for RegisterProjectAsset for application/json ContentType.
+type RegisterProjectAssetJSONRequestBody = AssetCreate
+
+// ReplaceProjectAssetJSONRequestBody defines body for ReplaceProjectAsset for application/json ContentType.
+type ReplaceProjectAssetJSONRequestBody = AssetReplace
+
+// VoidProjectAssetJSONRequestBody defines body for VoidProjectAsset for application/json ContentType.
+type VoidProjectAssetJSONRequestBody = AssetVoid
 
 // ApplyProjectChecklistJSONRequestBody defines body for ApplyProjectChecklist for application/json ContentType.
 type ApplyProjectChecklistJSONRequestBody = ProjectChecklistCreate
