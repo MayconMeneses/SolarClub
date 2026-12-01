@@ -47,15 +47,6 @@ func (h *Handlers) linkClaims(w http.ResponseWriter, r *http.Request, purpose st
 	return c, true
 }
 
-// stillAllowed refaz a autorização de quem pediu o link, no alcance dela.
-func stillAllowed(ctx context.Context, q *dbgen.Queries, code string) (access, error) {
-	a, err := authorize(ctx, q, code)
-	if errors.Is(err, errDenied) || errors.Is(err, authorization.ErrNoActiveMembership) {
-		return a, errBadLink
-	}
-	return a, err
-}
-
 func (h *Handlers) uploadDocumentContent(w http.ResponseWriter, r *http.Request) {
 	c, ok := h.linkClaims(w, r, storage.PurposeUpload)
 	if !ok {
@@ -64,11 +55,14 @@ func (h *Handlers) uploadDocumentContent(w http.ResponseWriter, r *http.Request)
 	var status int
 	var code, title string
 	err := database.InTenantTx(r.Context(), h.Pool, c.TenantID, c.UserID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
-		a, err := stillAllowed(ctx, q, "document.file.upload")
+		a, err := authorizeProject(ctx, q, "document.file.upload")
+		if errors.Is(err, errDenied) || errors.Is(err, authorization.ErrNoActiveMembership) {
+			return errBadLink
+		}
 		if err != nil {
 			return err
 		}
-		if _, err := reachDocument(ctx, q, a, c.DocumentID); err != nil {
+		if _, err := reachDocumentIn(ctx, q, uploadReachFor(a), c.DocumentID); err != nil {
 			return errBadLink
 		}
 		d, err := q.DocLock(ctx, c.DocumentID)

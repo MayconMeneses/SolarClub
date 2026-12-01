@@ -50,12 +50,15 @@ watch(
   },
 )
 const unavailable = computed(() => docs.error.value instanceof ApiError && docs.error.value.status === 503)
-const canUpload = computed(() => !!props.opportunityId && canWork('document.file.upload'))
+// Envio: na oportunidade, só o comercial; no projeto, também a engenharia vinculada, que manda só foto do local
+// em imagem (ADR 0020; a API confere de novo).
+const canUpload = computed(() => (props.opportunityId ? canWork('document.file.upload') : !!props.projectId && can('document.file.upload', 'project')))
+const photoOnly = computed(() => !!props.projectId && !canWork('document.file.upload'))
 // No projeto, a engenharia vinculada também baixa (só os tipos técnicos chegam a ela; ADR 0019 H33).
 const canDownload = computed(() => canWork('document.file.download') || (!!props.projectId && can('document.file.download', 'project')))
 
 const kindOptions = (Object.keys(kindLabel) as Kind[]).map((value) => ({ value, label: kindLabel[value] }))
-const kind = ref<Kind>('energy_bill')
+const kind = ref<Kind>(photoOnly.value ? 'site_photo' : 'energy_bill')
 const file = ref<File | null>(null)
 const input = ref<HTMLInputElement | null>(null)
 const problem = ref('')
@@ -68,11 +71,14 @@ async function sha256Hex(f: File): Promise<string> {
 const upload = useMutation({
   mutationFn: async (f: File) => {
     const contentType = allowed[f.type]!
+    const body = { kind: photoOnly.value ? ('site_photo' as const) : kind.value, original_name: f.name, content_type: contentType, size: f.size }
     const intent = await call(() =>
-      api.POST('/api/v1/opportunities/{opportunityId}/documents/upload-intents', {
-        params: { path: { opportunityId: props.opportunityId! }, header: store.csrfHeader() },
-        body: { kind: kind.value, original_name: f.name, content_type: contentType, size: f.size },
-      }),
+      props.projectId
+        ? api.POST('/api/v1/projects/{projectId}/documents/upload-intents', { params: { path: { projectId: props.projectId }, header: store.csrfHeader() }, body })
+        : api.POST('/api/v1/opportunities/{opportunityId}/documents/upload-intents', {
+            params: { path: { opportunityId: props.opportunityId! }, header: store.csrfHeader() },
+            body,
+          }),
     )
     let res: Response
     try {
@@ -103,8 +109,8 @@ async function submit() {
     problem.value = 'Escolha um arquivo.'
     return
   }
-  if (!allowed[f.type]) {
-    problem.value = 'Use PDF, JPG ou PNG.'
+  if (!allowed[f.type] || (photoOnly.value && f.type === 'application/pdf')) {
+    problem.value = photoOnly.value ? 'Envie a foto em JPG ou PNG.' : 'Use PDF, JPG ou PNG.'
     return
   }
   if (f.size === 0 || f.size > maxBytes) {
@@ -162,15 +168,15 @@ const uploadError = computed(() => {
       </ul>
       <UiAlert v-if="download.isError.value" tone="danger" class="mt-2">{{ commercialError(download.error.value, 'Não foi possível baixar agora.') }}</UiAlert>
       <form v-if="canUpload" class="mt-4 grid gap-3 rounded-lg border border-border bg-surface p-4" novalidate @submit.prevent="submit">
-        <div class="grid gap-3 sm:grid-cols-[12rem_minmax(0,1fr)]">
-          <UiSelect v-model="kind" label="Tipo de documento" :options="kindOptions" />
+        <div class="grid gap-3" :class="photoOnly ? '' : 'sm:grid-cols-[12rem_minmax(0,1fr)]'">
+          <UiSelect v-if="!photoOnly" v-model="kind" label="Tipo de documento" :options="kindOptions" />
           <div class="flex flex-col gap-1.5">
-            <label for="document-file" class="text-sm font-medium text-ink">Arquivo (PDF, JPG ou PNG, até 20 MB)</label>
+            <label for="document-file" class="text-sm font-medium text-ink">{{ photoOnly ? 'Foto da vistoria (JPG ou PNG, até 20 MB)' : 'Arquivo (PDF, JPG ou PNG, até 20 MB)' }}</label>
             <input
               id="document-file"
               ref="input"
               type="file"
-              accept="application/pdf,image/jpeg,image/png"
+              :accept="photoOnly ? 'image/jpeg,image/png' : 'application/pdf,image/jpeg,image/png'"
               class="w-full min-w-0 text-[15px] text-ink file:mr-3 file:rounded-md file:border file:border-border-strong file:bg-surface file:px-3 file:py-2"
               @change="file = ($event.target as HTMLInputElement).files?.[0] ?? null"
             />
@@ -178,7 +184,7 @@ const uploadError = computed(() => {
         </div>
         <UiAlert v-if="problem" tone="danger">{{ problem }}</UiAlert>
         <UiAlert v-else-if="upload.isError.value" tone="danger">{{ uploadError }}</UiAlert>
-        <UiButton type="submit" variant="secondary" class="w-fit" :loading="upload.isPending.value">Enviar documento</UiButton>
+        <UiButton type="submit" variant="secondary" class="w-fit" :loading="upload.isPending.value">{{ photoOnly ? 'Enviar foto' : 'Enviar documento' }}</UiButton>
       </form>
     </template>
   </div>

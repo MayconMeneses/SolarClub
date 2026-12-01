@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-01 — Release 2 provisório, fatia 4b: fotos da vistoria pela engenharia (ADR 0020)
+- Envio de documento pelo projeto (vai para a oportunidade de origem, mesmo fluxo de verificação). A engenharia
+  vinculada envia só foto do local, em JPG ou PNG; recebimento e conclusão usam o alcance por projeto com filtro de
+  tipo. Migration 00022 e contrato 0.12.0.
+- Tela: "Enviar foto" nos documentos do projeto para a engenharia.
+
 ## 2026-11-29 — Release 2 provisório, fatia 4a: local/UC, vistoria e documentos para a engenharia (ADR 0019)
 - Migration 00021: `customer_sites` (só o nome é obrigatório; o resto fica "não informado", nunca zero),
   `project_sites` (um site do mesmo cliente por projeto) e `site_surveys` (agendada → realizada | cancelada,

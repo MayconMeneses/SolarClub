@@ -456,6 +456,16 @@ test('engenharia vinculada vê o projeto sem valores, acompanha pendência e nã
   await expect(eng.getByTestId('surveys-list')).toContainText('Realizada')
   await expect(eng.getByTestId('surveys-list')).toContainText('Telha cerâmica')
   await expect(eng.getByRole('heading', { name: 'Documentos' })).toBeVisible()
+  // Foto da vistoria (ADR 0020): a engenharia envia pelo projeto, só imagem; passa pela verificação do worker.
+  await expect(eng.getByLabel('Tipo de documento')).toHaveCount(0)
+  await eng.getByLabel('Foto da vistoria (JPG ou PNG, até 20 MB)').setInputFiles({
+    name: 'telhado.png',
+    mimeType: 'image/png',
+    buffer: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from(`foto sintetica ${tag}`)]),
+  })
+  await eng.getByRole('button', { name: 'Enviar foto' }).click()
+  await expect(eng.getByText('telhado.png')).toBeVisible()
+  await expect(eng.getByText('Disponível')).toBeVisible({ timeout: 30_000 })
   await axe(eng, 'projeto com pendências (engenharia)', testInfo.project.name)
   await eng.getByRole('link', { name: '← Projetos' }).click()
   await expect(eng.getByTestId('overdue-pendings')).toContainText(`Parecer de acesso ${tag}`)

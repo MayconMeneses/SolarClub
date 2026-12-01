@@ -20,7 +20,7 @@ Escopos: `self` (registros atribuídos ao próprio usuário), `team`, `project`,
 | proposal.discount.approve | tenant | tenant | team | | | | | | | | |
 | document.file.download | tenant | tenant | tenant | self | project | | | | | | |
 | document.file.read | tenant | tenant | tenant | self | project | | | | | | |
-| document.file.upload | tenant | tenant | tenant | self | | | | | | | |
+| document.file.upload | tenant | tenant | tenant | self | project | | | | | | |
 | ticket.record.assign | tenant | tenant | | | | | | | | tenant | |
 | project.contractor.invite | tenant | tenant | | | | project | | | | | |
 | opportunity.record.read | tenant | tenant | tenant | self | | | | | | | |
@@ -44,7 +44,8 @@ está vinculada (`project_members`), vistos sem valores; no comercial continua n
 (ADR 0017, migration 00019) seguem o mesmo alcance do projeto; o vendedor só lê. Custos (ADR 0018, migration 00020)
 exigem escopo de empresa, mesmo para quem vê o projeto. Site/UC e vistoria (ADR 0019, migration 00021): leitura pelo
 alcance do projeto; `document.file.download` da engenharia vale só para foto do local e conta de luz dos projetos
-vinculados (contrato fica fora).
+vinculados (contrato fica fora); `document.file.upload` da engenharia (ADR 0020) envia só foto do local, em imagem,
+pelo projeto.
 
 ## Lacunas conhecidas (dependem do Pacote MVP)
 - "R limitado" da matriz original (restrição por campo, ex.: sem margem) não é representável só por código de

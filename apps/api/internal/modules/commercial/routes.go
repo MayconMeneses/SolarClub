@@ -41,6 +41,7 @@ func (h *Handlers) Mount(r chi.Router, requireSession func(http.Handler) http.Ha
 		r.Post("/documents/{documentId}/complete", h.completeDocumentUpload)
 		r.Post("/documents/{documentId}/download-url", h.createDownloadURL)
 		r.Get("/projects/{projectId}/documents", h.listProjectDocuments)
+		r.Post("/projects/{projectId}/documents/upload-intents", h.createProjectUploadIntent)
 		r.Get("/projects", h.listProjects)
 		r.Get("/projects/{projectId}", h.getProject)
 		r.Get("/projects/{projectId}/members", h.listProjectMembers)

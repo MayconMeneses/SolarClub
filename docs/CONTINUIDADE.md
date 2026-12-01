@@ -299,6 +299,9 @@ Fatia 4a (local/UC, vistoria e documentos técnicos para a engenharia, ADR 0019,
 2026-11-29. Próxima: 4b (a engenharia envia fotos da vistoria; decidir se "realizada" passa a exigir foto), depois
 checklists versionados (fatia 5). Ficou para depois: sites na tela do cliente, mais de um site por projeto.
 
+Fatia 4b (fotos da vistoria pela engenharia, ADR 0020, migration 00022): feita em 2026-12-01. Ligar foto a uma
+vistoria e exigir evidência ficam para a fatia 5 (checklists versionados), que é a próxima.
+
 ## 10. Próximas etapas sugeridas
 1. Quando o Pacote MVP chegar: comparar com o ADR 0011 (H4–H14) e migrar o comercial provisório.
 2. Escolher o provedor de armazenamento (S3 compatível) e de antivírus para ligar documentos em produção

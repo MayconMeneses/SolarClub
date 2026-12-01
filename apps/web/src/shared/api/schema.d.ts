@@ -702,6 +702,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectId}/documents/upload-intents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pedir link de envio pelo projeto (vai para a oportunidade de origem)
+         * @description Exige `document.file.upload` e alcance sobre o projeto (ADR 0020). Empresa e vendedor (pela venda) enviam
+         *     como na oportunidade. Escopo de projeto (engenharia vinculada) só envia `site_photo` em JPEG ou PNG
+         *     (422 `kind`/`content_type` `not_allowed`). O `upload_url` é credencial temporária.
+         */
+        post: operations["createProjectUploadIntent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/storage/uploads/{token}": {
         parameters: {
             query?: never;
@@ -3048,6 +3072,43 @@ export interface operations {
             };
             path: {
                 opportunityId: components["parameters"]["OpportunityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadIntentCreate"];
+            };
+        };
+        responses: {
+            /** @description Documento pendente e link de envio. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadIntent"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createProjectUploadIntent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: string;
             };
             cookie?: never;
         };

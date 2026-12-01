@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.11.0
+  version: 0.12.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -946,6 +946,42 @@ paths:
       description: |
         Exige `document.file.upload` e alcance sobre a oportunidade. Só PDF, JPEG e PNG, até o limite configurado.
         O `upload_url` é uma credencial temporária: não deve ir para log nem ser compartilhado.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UploadIntentCreate" }
+      responses:
+        "201":
+          description: Documento pendente e link de envio.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UploadIntent" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/documents/upload-intents:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [documents]
+      operationId: createProjectUploadIntent
+      summary: Pedir link de envio pelo projeto (vai para a oportunidade de origem)
+      description: |
+        Exige `document.file.upload` e alcance sobre o projeto (ADR 0020). Empresa e vendedor (pela venda) enviam
+        como na oportunidade. Escopo de projeto (engenharia vinculada) só envia `site_photo` em JPEG ou PNG
+        (422 `kind`/`content_type` `not_allowed`). O `upload_url` é credencial temporária.
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
       requestBody:

@@ -18,6 +18,7 @@ import (
 	"integradoras/api/db/generated/dbgen"
 	"integradoras/api/internal/httpapi/apitypes"
 	"integradoras/api/internal/platform/audit"
+	"integradoras/api/internal/platform/authn"
 	"integradoras/api/internal/platform/database"
 	"integradoras/api/internal/platform/httpserver"
 	"integradoras/api/internal/platform/storage"
@@ -124,35 +125,84 @@ func (h *Handlers) createUploadIntent(w http.ResponseWriter, r *http.Request) {
 		if _, err := reachOpportunity(ctx, q, a, oppID); err != nil {
 			return err
 		}
-		if !req.Kind.Valid() {
-			return invalidError{"kind", "invalid"}
-		}
-		if !storage.AllowedTypes[string(req.ContentType)] {
-			return invalidError{"content_type", "not_allowed"}
-		}
-		if req.Size < 1 || req.Size > h.Storage.MaxSize {
-			return invalidError{"size", "too_large"}
-		}
-		name, err := safeFileName(req.OriginalName)
-		if err != nil {
+		if out, err = h.newUploadIntent(ctx, q, p, a.membership, oppID, id, req); err != nil {
 			return err
 		}
-		expires := time.Now().Add(uploadTTL)
-		if err := q.DocCreate(ctx, dbgen.DocCreateParams{ID: id, OpportunityID: oppID, Kind: string(req.Kind), OriginalName: name,
-			ContentType: string(req.ContentType), DeclaredSize: req.Size, StorageKey: storage.Key(*p.TenantID, id),
-			UploadedByMembershipID: a.membership, UploadExpiresAt: expires}); err != nil {
-			return err
-		}
-		d, err := q.DocGet(ctx, dbgen.DocGetParams{ID: id})
-		if err != nil {
-			return err
-		}
-		token := h.Storage.Signer.Sign(storage.Claims{Purpose: storage.PurposeUpload, TenantID: *p.TenantID, UserID: p.UserID,
-			DocumentID: id, Expires: expires})
-		out = apitypes.UploadIntent{Document: documentDTO(d), UploadUrl: "/api/v1/storage/uploads/" + token, ExpiresAt: expires.UTC()}
 		return success(ctx, q, p, ev)
 	})
 	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusCreated, out) })
+}
+
+// createProjectUploadIntent envia documento pelo projeto, para a oportunidade de origem (ADR 0020). Empresa e
+// vendedor (pela venda) enviam como na oportunidade; o escopo de projeto (engenharia vinculada) só foto do local,
+// em imagem.
+func (h *Handlers) createProjectUploadIntent(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireTenant(w, r)
+	if !ok || h.documentsOff(w, r) {
+		return
+	}
+	projectID, ok := pathUUID(w, r, "projectId")
+	if !ok {
+		return
+	}
+	var req apitypes.UploadIntentCreate
+	if !httpserver.DecodeJSON(w, r, &req) {
+		return
+	}
+	id := mustV7()
+	ev := audit.Event{Action: "document.file.upload_intent", ResourceType: "document", ResourceID: &id}
+	var out apitypes.UploadIntent
+	err := h.inProject(r, p, "document.file.upload", projectID, func(ctx context.Context, q *dbgen.Queries, a projAccess) error {
+		if a.technical() {
+			if string(req.Kind) != "site_photo" {
+				return invalidError{"kind", "not_allowed"}
+			}
+			if string(req.ContentType) != "image/jpeg" && string(req.ContentType) != "image/png" {
+				return invalidError{"content_type", "not_allowed"}
+			}
+		}
+		oppID, err := q.DocProjectOpportunity(ctx, dbgen.DocProjectOpportunityParams{ProjectID: projectID})
+		if err != nil {
+			return err
+		}
+		if out, err = h.newUploadIntent(ctx, q, p, a.membership, oppID, id, req); err != nil {
+			return err
+		}
+		return success(ctx, q, p, ev)
+	})
+	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusCreated, out) })
+}
+
+// newUploadIntent valida o pedido, cria o documento pendente e devolve o link de envio de uso único.
+func (h *Handlers) newUploadIntent(ctx context.Context, q *dbgen.Queries, p *authn.Principal, member, oppID, id uuid.UUID,
+	req apitypes.UploadIntentCreate) (apitypes.UploadIntent, error) {
+	var out apitypes.UploadIntent
+	if !req.Kind.Valid() {
+		return out, invalidError{"kind", "invalid"}
+	}
+	if !storage.AllowedTypes[string(req.ContentType)] {
+		return out, invalidError{"content_type", "not_allowed"}
+	}
+	if req.Size < 1 || req.Size > h.Storage.MaxSize {
+		return out, invalidError{"size", "too_large"}
+	}
+	name, err := safeFileName(req.OriginalName)
+	if err != nil {
+		return out, err
+	}
+	expires := time.Now().Add(uploadTTL)
+	if err := q.DocCreate(ctx, dbgen.DocCreateParams{ID: id, OpportunityID: oppID, Kind: string(req.Kind), OriginalName: name,
+		ContentType: string(req.ContentType), DeclaredSize: req.Size, StorageKey: storage.Key(*p.TenantID, id),
+		UploadedByMembershipID: member, UploadExpiresAt: expires}); err != nil {
+		return out, err
+	}
+	d, err := q.DocGet(ctx, dbgen.DocGetParams{ID: id})
+	if err != nil {
+		return out, err
+	}
+	token := h.Storage.Signer.Sign(storage.Claims{Purpose: storage.PurposeUpload, TenantID: *p.TenantID, UserID: p.UserID,
+		DocumentID: id, Expires: expires})
+	return apitypes.UploadIntent{Document: documentDTO(d), UploadUrl: "/api/v1/storage/uploads/" + token, ExpiresAt: expires.UTC()}, nil
 }
 
 // completeDocumentUpload confere o checksum do cliente com o calculado no recebimento. Igual: quarentena e job de
@@ -179,11 +229,11 @@ func (h *Handlers) completeDocumentUpload(w http.ResponseWriter, r *http.Request
 	var out apitypes.Document
 	mismatch := false
 	err = database.InTenantTx(r.Context(), h.Pool, *p.TenantID, p.UserID, func(ctx context.Context, q *dbgen.Queries, tx pgx.Tx) error {
-		a, err := authorize(ctx, q, "document.file.upload")
+		a, err := authorizeProject(ctx, q, "document.file.upload")
 		if err != nil {
 			return err
 		}
-		doc, err := reachDocument(ctx, q, a, id)
+		doc, err := reachDocumentIn(ctx, q, uploadReachFor(a), id)
 		if err != nil {
 			return err
 		}
@@ -278,6 +328,17 @@ func docReachFor(a projAccess) docReach {
 	}
 	return r
 }
+
+// uploadReachFor: enviar e concluir; o escopo de projeto só alcança foto do local (ADR 0020).
+func uploadReachFor(a projAccess) docReach {
+	r := docReachFor(a)
+	if a.technical() {
+		r.kinds = technicalUploadKinds
+	}
+	return r
+}
+
+var technicalUploadKinds = []string{"site_photo"}
 
 func reachDocumentIn(ctx context.Context, q *dbgen.Queries, r docReach, id uuid.UUID) (dbgen.DocGetRow, error) {
 	d, err := q.DocGet(ctx, dbgen.DocGetParams{ID: id, Owner: r.owner, Member: r.member, Kinds: r.kinds})

@@ -1,6 +1,9 @@
 package app_test
 
 import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
 	"testing"
 
@@ -195,4 +198,90 @@ func TestProjectSiteAndSurvey(t *testing.T) {
 	requireAppSQLState(t, ten, "site de outro cliente no projeto", "23514", `WITH s AS (INSERT INTO customer_sites (id, tenant_id,
 		customer_id, label, created_by_membership_id) VALUES (gen_random_uuid(), app_current_tenant(), $2, 'Outro', $3) RETURNING id)
 		UPDATE project_sites SET site_id = (SELECT id FROM s) WHERE project_id = $1`, prj.Id, other.Id, ten.OwnerMember)
+}
+
+// pngSintetico: assinatura PNG válida seguida de bytes sintéticos (a varredura de desenvolvimento confere a assinatura).
+func pngSintetico(extra string) []byte {
+	return append([]byte("\x89PNG\r\n\x1a\n"), []byte("imagem sintetica "+extra)...)
+}
+
+// Fotos da vistoria (ADR 0020): a engenharia vinculada envia pelo projeto só foto do local, em imagem; o documento
+// vai para a oportunidade de origem, passa pela mesma verificação e aparece no projeto. Sem vínculo, nada; e o
+// alcance de envio da engenharia não toca outros tipos.
+func TestEngineeringUploadsSurveyPhoto(t *testing.T) {
+	s := newServer(t, app.DefaultLimits())
+	ten := newTenant(t, "Solar Fotos Vistoria")
+	seller, prj := sellAndAccept(t, s, ten)
+	path := "/api/v1/projects/" + prj.Id.String()
+	eng := s.newClient()
+	eng.login(ten.EngineerEmail, sellerPassword)
+	photo := pngSintetico("telhado")
+	intent := func(c *client, kind, ct string, size int) (*http.Response, []byte) {
+		return c.do(http.MethodPost, path+"/documents/upload-intents", map[string]any{"kind": kind, "original_name": "telhado.png",
+			"content_type": ct, "size": size})
+	}
+	res, body := intent(eng, "site_photo", "image/png", len(photo))
+	expectStatus(t, "engenharia sem vínculo", res, body, http.StatusNotFound)
+	owner := s.newClient()
+	owner.login(ten.OwnerEmail, ownerPassword)
+	res, body = owner.do(http.MethodPost, path+"/members", map[string]any{"membership_id": ten.EngineerMember})
+	expectStatus(t, "vincular", res, body, http.StatusOK)
+
+	res, body = intent(eng, "contract", "image/png", len(photo))
+	expectStatus(t, "engenharia enviando contrato", res, body, http.StatusUnprocessableEntity)
+	res, body = intent(eng, "site_photo", "application/pdf", len(photo))
+	expectStatus(t, "engenharia enviando PDF", res, body, http.StatusUnprocessableEntity)
+	res, body = intent(eng, "site_photo", "image/png", len(photo))
+	expectStatus(t, "engenharia pede envio de foto", res, body, http.StatusCreated)
+	var in apitypes.UploadIntent
+	mustJSON(t, body, &in)
+	res, body = s.newClient().rawPut(in.UploadUrl, "image/png", photo)
+	expectStatus(t, "envio da foto", res, body, http.StatusNoContent)
+	sum := sha256.Sum256(photo)
+	res, body = eng.do(http.MethodPost, "/api/v1/documents/"+in.Document.Id.String()+"/complete", map[string]any{"sha256": hex.EncodeToString(sum[:])})
+	expectStatus(t, "engenharia conclui", res, body, http.StatusOK)
+	if err := commercial.VerifyDocument(context.Background(), env.AppPool, s.docs, commercial.VerifyDocumentArgs{TenantID: ten.ID,
+		DocumentID: in.Document.Id, ActorUserID: ten.OwnerUser}); err != nil {
+		t.Fatalf("verificar: %v", err)
+	}
+	var list apitypes.DocumentList
+	res, body = seller.do(http.MethodGet, path+"/documents", nil)
+	mustJSON(t, body, &list)
+	if res.StatusCode != http.StatusOK || len(list.Items) != 1 || list.Items[0].Kind != "site_photo" || list.Items[0].Status != "verified" ||
+		list.Items[0].OpportunityId != prj.OpportunityId {
+		t.Fatalf("foto da vistoria no projeto (vista pelo vendedor): %d %s", res.StatusCode, body)
+	}
+
+	// O vendedor envia um contrato pelo projeto; a engenharia não consegue concluir o envio dele (fora do alcance).
+	contract := pdfSintetico("contrato sintetico")
+	res, body = intent(seller, "contract", "application/pdf", len(contract))
+	expectStatus(t, "vendedor envia contrato pelo projeto", res, body, http.StatusCreated)
+	var cin apitypes.UploadIntent
+	mustJSON(t, body, &cin)
+	res, body = s.newClient().rawPut(cin.UploadUrl, "application/pdf", contract)
+	expectStatus(t, "envio do contrato", res, body, http.StatusNoContent)
+	csum := sha256.Sum256(contract)
+	res, body = eng.do(http.MethodPost, "/api/v1/documents/"+cin.Document.Id.String()+"/complete", map[string]any{"sha256": hex.EncodeToString(csum[:])})
+	expectStatus(t, "engenharia concluindo contrato", res, body, http.StatusNotFound)
+	// Conta de luz enviada pelo vendedor: a engenharia vê, mas não conclui envio desse tipo.
+	bill := pdfSintetico("conta de luz sintetica")
+	res, body = intent(seller, "energy_bill", "application/pdf", len(bill))
+	expectStatus(t, "vendedor envia conta de luz", res, body, http.StatusCreated)
+	var bin apitypes.UploadIntent
+	mustJSON(t, body, &bin)
+	res, body = s.newClient().rawPut(bin.UploadUrl, "application/pdf", bill)
+	expectStatus(t, "envio da conta", res, body, http.StatusNoContent)
+	bsum := sha256.Sum256(bill)
+	res, body = eng.do(http.MethodPost, "/api/v1/documents/"+bin.Document.Id.String()+"/complete", map[string]any{"sha256": hex.EncodeToString(bsum[:])})
+	expectStatus(t, "engenharia concluindo conta de luz", res, body, http.StatusNotFound)
+
+	// Link de envio emitido e vínculo retirado antes do envio: o link deixa de valer.
+	res, body = intent(eng, "site_photo", "image/png", len(photo))
+	expectStatus(t, "segunda foto", res, body, http.StatusCreated)
+	var in2 apitypes.UploadIntent
+	mustJSON(t, body, &in2)
+	res, body = owner.do(http.MethodDelete, path+"/members/"+ten.EngineerMember.String(), nil)
+	expectStatus(t, "desvincular", res, body, http.StatusNoContent)
+	res, body = s.newClient().rawPut(in2.UploadUrl, "image/png", photo)
+	expectStatus(t, "envio depois de desvincular", res, body, http.StatusForbidden)
 }

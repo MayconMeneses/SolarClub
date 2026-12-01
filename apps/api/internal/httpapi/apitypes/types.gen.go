@@ -1634,6 +1634,12 @@ type UpdateProjectCostParams struct {
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
 
+// CreateProjectUploadIntentParams defines parameters for CreateProjectUploadIntent.
+type CreateProjectUploadIntentParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
 // RecordProjectFactParams defines parameters for RecordProjectFact.
 type RecordProjectFactParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
@@ -1750,6 +1756,9 @@ type CreateProjectCostJSONRequestBody = ProjectCostCreate
 
 // UpdateProjectCostJSONRequestBody defines body for UpdateProjectCost for application/json ContentType.
 type UpdateProjectCostJSONRequestBody = ProjectCostUpdate
+
+// CreateProjectUploadIntentJSONRequestBody defines body for CreateProjectUploadIntent for application/json ContentType.
+type CreateProjectUploadIntentJSONRequestBody = UploadIntentCreate
 
 // RecordProjectFactJSONRequestBody defines body for RecordProjectFact for application/json ContentType.
 type RecordProjectFactJSONRequestBody = ProjectFactCreate
