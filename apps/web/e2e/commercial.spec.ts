@@ -336,7 +336,8 @@ test('tempo real: mudança feita pela proprietária aparece sozinha na tela do v
 })
 
 test('engenharia vinculada vê o projeto sem valores, acompanha pendência e não entra no comercial', async ({ page, browser }, testInfo) => {
-  test.setTimeout(['webkit', 'firefox'].includes(testInfo.project.name) ? 240_000 : 120_000)
+  // Com E2E_AXE_ALL=1 o axe também roda no WebKit, que é bem mais lento: o tempo dobra.
+  test.setTimeout((['webkit', 'firefox'].includes(testInfo.project.name) ? 240_000 : 120_000) * (process.env.E2E_AXE_ALL ? 2 : 1))
   const tag = `${testInfo.project.name}-${Date.now().toString(36)}`
   // Venda rápida pelo vendedor até virar projeto.
   await login(page, seed.sellerA)

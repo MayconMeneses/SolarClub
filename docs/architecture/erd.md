@@ -20,6 +20,7 @@ Fonte da verdade: `apps/api/db/migrations/*.sql`. Este diagrama acompanha as mig
 - 00022 (ADR 0020, provisória): engenharia envia foto do local pelo projeto (só permissão).
 - 00023 (ADR 0021, provisória): modelos de checklist (`checklist_templates`), versões imutáveis depois de publicadas (`checklist_versions`) e itens (`checklist_items`).
 - 00024 (ADR 0022, provisória): checklist aplicado ao projeto (`project_checklists`) e respostas (`checklist_responses`); vistoria com checklist aberto não fica realizada.
+- 00025 (ADR 0022, provisória): conclusão do checklist reconfere a foto no banco.
 Convenções (Especificação Técnica §4.5–§4.6): UUID gerado no backend (UUIDv7), `timestamptz` em UTC,
 `tenant_id NOT NULL` + `UNIQUE (tenant_id, id)` em toda tabela de empresa, FKs compostas entre tabelas de empresa,
 estados como `text` com `CHECK`.

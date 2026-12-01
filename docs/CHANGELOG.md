@@ -1,5 +1,10 @@
 # Histórico de mudanças
 
+## 2026-12-01 — Cobertura dos checklists (ADR 0022)
+- Migration 00025: a conclusão do checklist confere de novo, no banco, que cada foto ainda é foto verificada do projeto.
+- Testes novos: reconferência da foto na conclusão (API e banco) e papéis (gestor comercial, financeiro, técnico
+  interno, coordenador de instalação). axe no WebKit sem violações.
+
 ## 2026-12-01 — Release 2 provisório, fatia 5b: checklist no projeto (ADR 0022)
 - Migration 00024: `project_checklists` (versão fixada, ligação opcional com vistoria, aberto → concluído |
   cancelado) e `checklist_responses` (resposta atual com autor e data; foto só verificada do projeto).

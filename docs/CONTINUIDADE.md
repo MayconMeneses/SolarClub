@@ -310,8 +310,8 @@ instalação.
 
 Fatia 5b (checklist no projeto, ADR 0022, migration 00024): feita em 2026-12-01. Versão fixada ao aplicar, respostas
 com autor e data (auditadas), foto só verificada do projeto, concluído definitivo, vistoria realizada exige o
-checklist ligado concluído. A fatia 5 encerra o plano do Release 2 provisório (ADR 0016). Próximo: decidir com o dono
-(Pacote MVP, instalação/agenda de campo, ou itens pendentes do dono).
+checklist ligado concluído. A fatia 5 encerra o plano do Release 2 provisório (ADR 0016). Cobertura complementar (migration 00025): reconferência da foto na conclusão, papéis e axe no WebKit.
+Próximo, pedido pelo dono: Release 3 provisório, fatia 6a (instalação, equipe, agenda e exceção autorizada).
 
 ## 10. Próximas etapas sugeridas
 1. Quando o Pacote MVP chegar: comparar com o ADR 0011 (H4–H14) e migrar o comercial provisório.

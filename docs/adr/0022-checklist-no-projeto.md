@@ -28,8 +28,8 @@ na vistoria.
   - só documento "foto do local" **verificado** da oportunidade de origem do projeto (422 `evidence_invalid`);
   - a regra vale na API e no gatilho do banco;
   - na conclusão a evidência é conferida de novo.
-  - Hoje "verificado" é estado final, então essa segunda conferência não tem como falhar. Por isso não foi coberta
-    por teste. Ela fica para quando existir revogação de documento.
+  - Hoje "verificado" é estado final pela aplicação. Mesmo assim a reconferência foi coberta: a migration 00025
+    leva a mesma regra ao gatilho do banco, e o teste simula a foto perdendo a validade (ver Evidência).
 - **Concluir:**
   - exige todos os obrigatórios respondidos, e conferência obrigatória precisa estar marcada como feita
     (422 `required_items`);
@@ -45,6 +45,16 @@ na vistoria.
   que ainda não existe. Não foi criado estado de instalação para cumprir a regra.
 
 ## Evidência
+- **Cobertura complementar (2026-12-01):**
+  - `TestChecklistCompletionRechecksEvidence`: a foto respondida perde a validade (simulado desligando o gatilho de
+    documentos só no preparo) e a conclusão é recusada na API (422) e no banco (23514). Duas mutações detectadas.
+  - `TestChecklistRoles` (H35 e H36 fixados por teste):
+    - o gestor comercial não lista nem cria modelos, mas aplica checklist sem vínculo;
+    - o financeiro lê, mas não aplica;
+    - técnico interno e coordenador de instalação: 404 sem vínculo; vinculados, aplicam e respondem.
+    - Quatro mutações detectadas.
+  - **axe no WebKit** com `E2E_AXE_ALL=1` nas telas de checklist e no teste da engenharia: sem violações. Só nesse
+    modo o tempo-limite do teste da engenharia dobra; as rodadas padrão não mudam.
 - `TestProjectChecklistFlow` cobre:
   - engenharia sem vínculo → 404;
   - vendedor não aplica (403), mas lê;
