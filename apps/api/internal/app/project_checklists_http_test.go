@@ -96,7 +96,9 @@ func TestProjectChecklistFlow(t *testing.T) {
 	if ck.Status != "open" || ck.VersionNumber != 1 || len(ck.Items) != 3 || ck.SurveyId == nil || ck.RequirementsSource == nil {
 		t.Fatalf("checklist aplicado: %s", body)
 	}
-	item := func(i int) string { return path + "/checklists/" + ck.Id.String() + "/items/" + ck.Items[i].ItemId.String() }
+	item := func(i int) string {
+		return path + "/checklists/" + ck.Id.String() + "/items/" + ck.Items[i].ItemId.String()
+	}
 	answer := func(cl *client, i int, checked any, text any, doc any) (*http.Response, []byte) {
 		return cl.do(http.MethodPut, item(i), map[string]any{"version": ck.Version, "checked": checked, "text_value": text, "document_id": doc})
 	}
