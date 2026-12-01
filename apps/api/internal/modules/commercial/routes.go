@@ -61,5 +61,13 @@ func (h *Handlers) Mount(r chi.Router, requireSession func(http.Handler) http.Ha
 		r.Get("/projects/{projectId}/surveys", h.listSiteSurveys)
 		r.Post("/projects/{projectId}/surveys", h.scheduleSiteSurvey)
 		r.Patch("/projects/{projectId}/surveys/{surveyId}", h.updateSiteSurvey)
+		r.Get("/checklist-templates", h.listChecklistTemplates)
+		r.Post("/checklist-templates", h.createChecklistTemplate)
+		r.Get("/checklist-templates/{templateId}", h.getChecklistTemplate)
+		r.Patch("/checklist-templates/{templateId}", h.updateChecklistTemplate)
+		r.Post("/checklist-templates/{templateId}/versions", h.createChecklistVersion)
+		r.Get("/checklist-templates/{templateId}/versions/{number}", h.getChecklistVersion)
+		r.Put("/checklist-templates/{templateId}/versions/{number}", h.saveChecklistDraft)
+		r.Post("/checklist-templates/{templateId}/versions/{number}/publish", h.publishChecklistVersion)
 	})
 }

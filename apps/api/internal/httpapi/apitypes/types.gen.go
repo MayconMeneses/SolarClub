@@ -36,6 +36,45 @@ func (e ActivityKind) Valid() bool {
 	}
 }
 
+// Defines values for ChecklistItemKind.
+const (
+	Check ChecklistItemKind = "check"
+	Photo ChecklistItemKind = "photo"
+	Text  ChecklistItemKind = "text"
+)
+
+// Valid indicates whether the value is a known member of the ChecklistItemKind enum.
+func (e ChecklistItemKind) Valid() bool {
+	switch e {
+	case Check:
+		return true
+	case Photo:
+		return true
+	case Text:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChecklistVersionStatus.
+const (
+	ChecklistVersionStatusDraft     ChecklistVersionStatus = "draft"
+	ChecklistVersionStatusPublished ChecklistVersionStatus = "published"
+)
+
+// Valid indicates whether the value is a known member of the ChecklistVersionStatus enum.
+func (e ChecklistVersionStatus) Valid() bool {
+	switch e {
+	case ChecklistVersionStatusDraft:
+		return true
+	case ChecklistVersionStatusPublished:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CommercialExceptionKind.
 const (
 	NextActionMissing CommercialExceptionKind = "next_action_missing"
@@ -512,19 +551,19 @@ func (e ProjectSiteInputTariffClass) Valid() bool {
 
 // Defines values for ProposalVersionStatus.
 const (
-	Accepted ProposalVersionStatus = "accepted"
-	Draft    ProposalVersionStatus = "draft"
-	Sent     ProposalVersionStatus = "sent"
+	ProposalVersionStatusAccepted ProposalVersionStatus = "accepted"
+	ProposalVersionStatusDraft    ProposalVersionStatus = "draft"
+	ProposalVersionStatusSent     ProposalVersionStatus = "sent"
 )
 
 // Valid indicates whether the value is a known member of the ProposalVersionStatus enum.
 func (e ProposalVersionStatus) Valid() bool {
 	switch e {
-	case Accepted:
+	case ProposalVersionStatusAccepted:
 		return true
-	case Draft:
+	case ProposalVersionStatusDraft:
 		return true
-	case Sent:
+	case ProposalVersionStatusSent:
 		return true
 	default:
 		return false
@@ -726,6 +765,103 @@ type ActivityKind string
 // ActivityList defines model for ActivityList.
 type ActivityList struct {
 	Items []Activity `json:"items"`
+}
+
+// ChecklistDraftUpdate defines model for ChecklistDraftUpdate.
+type ChecklistDraftUpdate struct {
+	Items              []ChecklistItemInput `json:"items"`
+	RequirementsSource *string              `json:"requirements_source"`
+	Revision           int                  `json:"revision"`
+}
+
+// ChecklistItem defines model for ChecklistItem.
+type ChecklistItem struct {
+	HelpText *string            `json:"help_text"`
+	Id       openapi_types.UUID `json:"id"`
+	Kind     ChecklistItemKind  `json:"kind"`
+	Label    string             `json:"label"`
+	Position int                `json:"position"`
+	Required bool               `json:"required"`
+}
+
+// ChecklistItemInput defines model for ChecklistItemInput.
+type ChecklistItemInput struct {
+	HelpText *string           `json:"help_text"`
+	Kind     ChecklistItemKind `json:"kind"`
+	Label    string            `json:"label"`
+	Required bool              `json:"required"`
+}
+
+// ChecklistItemKind defines model for ChecklistItemKind.
+type ChecklistItemKind string
+
+// ChecklistPublish defines model for ChecklistPublish.
+type ChecklistPublish struct {
+	Revision int `json:"revision"`
+}
+
+// ChecklistTemplate defines model for ChecklistTemplate.
+type ChecklistTemplate struct {
+	Archived  bool                      `json:"archived"`
+	CreatedAt time.Time                 `json:"created_at"`
+	Id        openapi_types.UUID        `json:"id"`
+	Name      string                    `json:"name"`
+	UpdatedAt time.Time                 `json:"updated_at"`
+	Version   int                       `json:"version"`
+	Versions  []ChecklistVersionSummary `json:"versions"`
+}
+
+// ChecklistTemplateCreate defines model for ChecklistTemplateCreate.
+type ChecklistTemplateCreate struct {
+	Name string `json:"name"`
+}
+
+// ChecklistTemplateList defines model for ChecklistTemplateList.
+type ChecklistTemplateList struct {
+	Items []ChecklistTemplateSummary `json:"items"`
+}
+
+// ChecklistTemplateSummary defines model for ChecklistTemplateSummary.
+type ChecklistTemplateSummary struct {
+	Archived        bool               `json:"archived"`
+	HasDraft        bool               `json:"has_draft"`
+	Id              openapi_types.UUID `json:"id"`
+	Name            string             `json:"name"`
+	PublishedNumber *int               `json:"published_number"`
+	UpdatedAt       time.Time          `json:"updated_at"`
+	Version         int                `json:"version"`
+}
+
+// ChecklistTemplateUpdate defines model for ChecklistTemplateUpdate.
+type ChecklistTemplateUpdate struct {
+	Archived bool   `json:"archived"`
+	Name     string `json:"name"`
+	Version  int    `json:"version"`
+}
+
+// ChecklistVersion Versão de um modelo. Publicada = imutável; a origem dos requisitos é declarada pela empresa.
+type ChecklistVersion struct {
+	Items              []ChecklistItem        `json:"items"`
+	Number             int                    `json:"number"`
+	PublishedAt        *time.Time             `json:"published_at"`
+	PublishedByName    *string                `json:"published_by_name"`
+	RequirementsSource *string                `json:"requirements_source"`
+	Revision           int                    `json:"revision"`
+	Status             ChecklistVersionStatus `json:"status"`
+	TemplateId         openapi_types.UUID     `json:"template_id"`
+	UpdatedAt          time.Time              `json:"updated_at"`
+}
+
+// ChecklistVersionStatus defines model for ChecklistVersionStatus.
+type ChecklistVersionStatus string
+
+// ChecklistVersionSummary defines model for ChecklistVersionSummary.
+type ChecklistVersionSummary struct {
+	ItemCount   int                    `json:"item_count"`
+	Number      int                    `json:"number"`
+	PublishedAt *time.Time             `json:"published_at"`
+	Status      ChecklistVersionStatus `json:"status"`
+	UpdatedAt   time.Time              `json:"updated_at"`
 }
 
 // CommercialException defines model for CommercialException.
@@ -1504,11 +1640,44 @@ type OpportunityId = openapi_types.UUID
 // ProposalId defines model for ProposalId.
 type ProposalId = openapi_types.UUID
 
+// TemplateId defines model for TemplateId.
+type TemplateId = openapi_types.UUID
+
 // VersionNumber defines model for VersionNumber.
 type VersionNumber = int
 
 // LogoutParams defines parameters for Logout.
 type LogoutParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// CreateChecklistTemplateParams defines parameters for CreateChecklistTemplate.
+type CreateChecklistTemplateParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// UpdateChecklistTemplateParams defines parameters for UpdateChecklistTemplate.
+type UpdateChecklistTemplateParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// CreateChecklistVersionParams defines parameters for CreateChecklistVersion.
+type CreateChecklistVersionParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// SaveChecklistDraftParams defines parameters for SaveChecklistDraft.
+type SaveChecklistDraftParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// PublishChecklistVersionParams defines parameters for PublishChecklistVersion.
+type PublishChecklistVersionParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
@@ -1720,6 +1889,18 @@ type SelectTenantParams struct {
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
+
+// CreateChecklistTemplateJSONRequestBody defines body for CreateChecklistTemplate for application/json ContentType.
+type CreateChecklistTemplateJSONRequestBody = ChecklistTemplateCreate
+
+// UpdateChecklistTemplateJSONRequestBody defines body for UpdateChecklistTemplate for application/json ContentType.
+type UpdateChecklistTemplateJSONRequestBody = ChecklistTemplateUpdate
+
+// SaveChecklistDraftJSONRequestBody defines body for SaveChecklistDraft for application/json ContentType.
+type SaveChecklistDraftJSONRequestBody = ChecklistDraftUpdate
+
+// PublishChecklistVersionJSONRequestBody defines body for PublishChecklistVersion for application/json ContentType.
+type PublishChecklistVersionJSONRequestBody = ChecklistPublish
 
 // CreateCustomerJSONRequestBody defines body for CreateCustomer for application/json ContentType.
 type CreateCustomerJSONRequestBody = CustomerCreate

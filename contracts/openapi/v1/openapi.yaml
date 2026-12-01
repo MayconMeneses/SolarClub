@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.12.0
+  version: 0.13.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -29,6 +29,7 @@ tags:
   - name: proposals
   - name: projects
   - name: documents
+  - name: checklists
 
 paths:
   /health/live:
@@ -1630,6 +1631,194 @@ paths:
         "422": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /api/v1/checklist-templates:
+    get:
+      tags: [checklists]
+      operationId: listChecklistTemplates
+      summary: Modelos de checklist da empresa
+      description: Exige `checklist.template.manage` com escopo de empresa (ADR 0021).
+      responses:
+        "200":
+          description: Modelos (arquivados por último).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChecklistTemplateList" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [checklists]
+      operationId: createChecklistTemplate
+      summary: Criar modelo de checklist (já com o rascunho da versão 1)
+      description: |
+        Exige `checklist.template.manage` com escopo de empresa. Nome repetido na empresa → 409 `template_name_taken`.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChecklistTemplateCreate" }
+      responses:
+        "201":
+          description: Modelo criado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChecklistTemplate" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/checklist-templates/{templateId}:
+    parameters:
+      - $ref: "#/components/parameters/TemplateId"
+    get:
+      tags: [checklists]
+      operationId: getChecklistTemplate
+      summary: Modelo com a lista de versões
+      responses:
+        "200":
+          description: Modelo.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChecklistTemplate" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    patch:
+      tags: [checklists]
+      operationId: updateChecklistTemplate
+      summary: Renomear ou arquivar o modelo (estado completo, com versão)
+      description: Arquivar não muda versões já publicadas; só impede o uso em novos projetos (fatia 5b).
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChecklistTemplateUpdate" }
+      responses:
+        "200":
+          description: Modelo atualizado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChecklistTemplate" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/checklist-templates/{templateId}/versions:
+    parameters:
+      - $ref: "#/components/parameters/TemplateId"
+    post:
+      tags: [checklists]
+      operationId: createChecklistVersion
+      summary: Nova versão em rascunho, copiando a última publicada
+      description: Já existe rascunho → 409 `draft_exists`. Modelo arquivado → 409 `template_archived`.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "201":
+          description: Rascunho criado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChecklistVersion" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/checklist-templates/{templateId}/versions/{number}:
+    parameters:
+      - $ref: "#/components/parameters/TemplateId"
+      - $ref: "#/components/parameters/VersionNumber"
+    get:
+      tags: [checklists]
+      operationId: getChecklistVersion
+      summary: Versão com os itens
+      responses:
+        "200":
+          description: Versão.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChecklistVersion" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      tags: [checklists]
+      operationId: saveChecklistDraft
+      summary: Salvar o rascunho (substitui todos os itens, com revisão)
+      description: Versão publicada → 409 `version_published`. Revisão diferente → 409 `version_conflict`.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChecklistDraftUpdate" }
+      responses:
+        "200":
+          description: Rascunho salvo.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChecklistVersion" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/checklist-templates/{templateId}/versions/{number}/publish:
+    parameters:
+      - $ref: "#/components/parameters/TemplateId"
+      - $ref: "#/components/parameters/VersionNumber"
+    post:
+      tags: [checklists]
+      operationId: publishChecklistVersion
+      summary: Publicar o rascunho (definitivo)
+      description: |
+        Exige pelo menos um item (422 `items`/`empty`) e a origem dos requisitos (422 `requirements_source`/`required`).
+        Depois de publicada, a versão não muda mais.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChecklistPublish" }
+      responses:
+        "200":
+          description: Versão publicada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChecklistVersion" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
 
 components:
   securitySchemes:
@@ -1669,6 +1858,11 @@ components:
       schema: { type: integer, minimum: 1 }
     DocumentId:
       name: documentId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    TemplateId:
+      name: templateId
       in: path
       required: true
       schema: { type: string, format: uuid }
@@ -2502,3 +2696,108 @@ components:
         shading_notes: { type: [string, "null"], maxLength: 1000 }
         findings: { type: [string, "null"], maxLength: 2000 }
         cancel_reason: { type: [string, "null"], maxLength: 300 }
+    ChecklistItemKind: { type: string, enum: [check, text, photo] }
+    ChecklistVersionStatus: { type: string, enum: [draft, published] }
+    ChecklistTemplateSummary:
+      type: object
+      required: [id, name, archived, published_number, has_draft, version, updated_at]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        archived: { type: boolean }
+        published_number: { type: [integer, "null"], minimum: 1 }
+        has_draft: { type: boolean }
+        version: { type: integer, minimum: 1 }
+        updated_at: { type: string, format: date-time }
+    ChecklistTemplateList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ChecklistTemplateSummary" } }
+    ChecklistVersionSummary:
+      type: object
+      required: [number, status, item_count, published_at, updated_at]
+      additionalProperties: false
+      properties:
+        number: { type: integer, minimum: 1 }
+        status: { $ref: "#/components/schemas/ChecklistVersionStatus" }
+        item_count: { type: integer, minimum: 0 }
+        published_at: { type: [string, "null"], format: date-time }
+        updated_at: { type: string, format: date-time }
+    ChecklistTemplate:
+      type: object
+      required: [id, name, archived, version, versions, created_at, updated_at]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        archived: { type: boolean }
+        version: { type: integer, minimum: 1 }
+        versions: { type: array, items: { $ref: "#/components/schemas/ChecklistVersionSummary" } }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ChecklistTemplateCreate:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+    ChecklistTemplateUpdate:
+      type: object
+      required: [version, name, archived]
+      additionalProperties: false
+      properties:
+        version: { type: integer, minimum: 1 }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        archived: { type: boolean }
+    ChecklistItem:
+      type: object
+      required: [id, position, label, kind, required, help_text]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        position: { type: integer, minimum: 1 }
+        label: { type: string }
+        kind: { $ref: "#/components/schemas/ChecklistItemKind" }
+        required: { type: boolean }
+        help_text: { type: [string, "null"] }
+    ChecklistItemInput:
+      type: object
+      required: [label, kind, required, help_text]
+      additionalProperties: false
+      properties:
+        label: { type: string, minLength: 1, maxLength: 200 }
+        kind: { $ref: "#/components/schemas/ChecklistItemKind" }
+        required: { type: boolean }
+        help_text: { type: [string, "null"], maxLength: 500 }
+    ChecklistVersion:
+      type: object
+      description: Versão de um modelo. Publicada = imutável; a origem dos requisitos é declarada pela empresa.
+      required: [template_id, number, status, requirements_source, revision, published_at, published_by_name, items, updated_at]
+      additionalProperties: false
+      properties:
+        template_id: { type: string, format: uuid }
+        number: { type: integer, minimum: 1 }
+        status: { $ref: "#/components/schemas/ChecklistVersionStatus" }
+        requirements_source: { type: [string, "null"] }
+        revision: { type: integer, minimum: 1 }
+        published_at: { type: [string, "null"], format: date-time }
+        published_by_name: { type: [string, "null"] }
+        items: { type: array, items: { $ref: "#/components/schemas/ChecklistItem" } }
+        updated_at: { type: string, format: date-time }
+    ChecklistDraftUpdate:
+      type: object
+      required: [revision, requirements_source, items]
+      additionalProperties: false
+      properties:
+        revision: { type: integer, minimum: 1 }
+        requirements_source: { type: [string, "null"], maxLength: 1000 }
+        items: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/ChecklistItemInput" } }
+    ChecklistPublish:
+      type: object
+      required: [revision]
+      additionalProperties: false
+      properties:
+        revision: { type: integer, minimum: 1 }

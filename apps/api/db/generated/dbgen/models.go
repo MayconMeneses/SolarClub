@@ -39,6 +39,43 @@ type AuthSession struct {
 	RevokeReason      *string
 }
 
+type ChecklistItem struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	VersionID uuid.UUID
+	Position  int32
+	Label     string
+	Kind      string
+	Required  bool
+	HelpText  *string
+}
+
+type ChecklistTemplate struct {
+	ID                    uuid.UUID
+	TenantID              uuid.UUID
+	Name                  string
+	ArchivedAt            *time.Time
+	Version               int32
+	CreatedByMembershipID uuid.UUID
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+}
+
+type ChecklistVersion struct {
+	ID                      uuid.UUID
+	TenantID                uuid.UUID
+	TemplateID              uuid.UUID
+	Number                  int32
+	Status                  string
+	RequirementsSource      *string
+	Revision                int32
+	PublishedAt             *time.Time
+	PublishedByMembershipID *uuid.UUID
+	CreatedByMembershipID   uuid.UUID
+	CreatedAt               time.Time
+	UpdatedAt               time.Time
+}
+
 type Contact struct {
 	ID         uuid.UUID
 	TenantID   uuid.UUID

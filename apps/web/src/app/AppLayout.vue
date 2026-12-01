@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeftRight, Briefcase, ChevronDown, FolderKanban, House, LogOut, Target, Users } from '@lucide/vue'
+import { ArrowLeftRight, Briefcase, ChevronDown, FolderKanban, House, ListChecks, LogOut, Target, Users } from '@lucide/vue'
 import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuSeparator, DropdownMenuTrigger } from 'reka-ui'
 import { useQueryClient } from '@tanstack/vue-query'
 import { computed, watch } from 'vue'
@@ -22,6 +22,7 @@ const nav = computed(() => [
   { to: { name: 'customers' }, label: 'Clientes', icon: Briefcase, show: canWork('customer.record.read') },
   { to: { name: 'opportunities' }, label: 'Oportunidades', icon: Target, show: canWork('opportunity.record.read') },
   { to: { name: 'projects' }, label: 'Projetos', icon: FolderKanban, show: can('project.record.read', 'self') },
+  { to: { name: 'checklist-templates' }, label: 'Checklists', icon: ListChecks, show: can('checklist.template.manage', 'tenant') },
   { to: { name: 'members' }, label: 'Membros', icon: Users, show: can('tenant.member.read') },
 ].filter((i) => i.show))
 

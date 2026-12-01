@@ -1137,6 +1137,123 @@ export interface paths {
         patch: operations["updateSiteSurvey"];
         trace?: never;
     };
+    "/api/v1/checklist-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Modelos de checklist da empresa
+         * @description Exige `checklist.template.manage` com escopo de empresa (ADR 0021).
+         */
+        get: operations["listChecklistTemplates"];
+        put?: never;
+        /**
+         * Criar modelo de checklist (já com o rascunho da versão 1)
+         * @description Exige `checklist.template.manage` com escopo de empresa. Nome repetido na empresa → 409 `template_name_taken`.
+         */
+        post: operations["createChecklistTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/checklist-templates/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        /** Modelo com a lista de versões */
+        get: operations["getChecklistTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Renomear ou arquivar o modelo (estado completo, com versão)
+         * @description Arquivar não muda versões já publicadas; só impede o uso em novos projetos (fatia 5b).
+         */
+        patch: operations["updateChecklistTemplate"];
+        trace?: never;
+    };
+    "/api/v1/checklist-templates/{templateId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nova versão em rascunho, copiando a última publicada
+         * @description Já existe rascunho → 409 `draft_exists`. Modelo arquivado → 409 `template_archived`.
+         */
+        post: operations["createChecklistVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/checklist-templates/{templateId}/versions/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+                number: components["parameters"]["VersionNumber"];
+            };
+            cookie?: never;
+        };
+        /** Versão com os itens */
+        get: operations["getChecklistVersion"];
+        /**
+         * Salvar o rascunho (substitui todos os itens, com revisão)
+         * @description Versão publicada → 409 `version_published`. Revisão diferente → 409 `version_conflict`.
+         */
+        put: operations["saveChecklistDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/checklist-templates/{templateId}/versions/{number}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+                number: components["parameters"]["VersionNumber"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publicar o rascunho (definitivo)
+         * @description Exige pelo menos um item (422 `items`/`empty`) e a origem dos requisitos (422 `requirements_source`/`required`).
+         *     Depois de publicada, a versão não muda mais.
+         */
+        post: operations["publishChecklistVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1874,6 +1991,91 @@ export interface components {
             findings: string | null;
             cancel_reason: string | null;
         };
+        /** @enum {string} */
+        ChecklistItemKind: "check" | "text" | "photo";
+        /** @enum {string} */
+        ChecklistVersionStatus: "draft" | "published";
+        ChecklistTemplateSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            archived: boolean;
+            published_number: number | null;
+            has_draft: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ChecklistTemplateList: {
+            items: components["schemas"]["ChecklistTemplateSummary"][];
+        };
+        ChecklistVersionSummary: {
+            number: number;
+            status: components["schemas"]["ChecklistVersionStatus"];
+            item_count: number;
+            /** Format: date-time */
+            published_at: string | null;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ChecklistTemplate: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            archived: boolean;
+            version: number;
+            versions: components["schemas"]["ChecklistVersionSummary"][];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ChecklistTemplateCreate: {
+            name: string;
+        };
+        ChecklistTemplateUpdate: {
+            version: number;
+            name: string;
+            archived: boolean;
+        };
+        ChecklistItem: {
+            /** Format: uuid */
+            id: string;
+            position: number;
+            label: string;
+            kind: components["schemas"]["ChecklistItemKind"];
+            required: boolean;
+            help_text: string | null;
+        };
+        ChecklistItemInput: {
+            label: string;
+            kind: components["schemas"]["ChecklistItemKind"];
+            required: boolean;
+            help_text: string | null;
+        };
+        /** @description Versão de um modelo. Publicada = imutável; a origem dos requisitos é declarada pela empresa. */
+        ChecklistVersion: {
+            /** Format: uuid */
+            template_id: string;
+            number: number;
+            status: components["schemas"]["ChecklistVersionStatus"];
+            requirements_source: string | null;
+            revision: number;
+            /** Format: date-time */
+            published_at: string | null;
+            published_by_name: string | null;
+            items: components["schemas"]["ChecklistItem"][];
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ChecklistDraftUpdate: {
+            revision: number;
+            requirements_source: string | null;
+            items: components["schemas"]["ChecklistItemInput"][];
+        };
+        ChecklistPublish: {
+            revision: number;
+        };
     };
     responses: {
         /** @description Erro no formato Problem Details. */
@@ -1894,6 +2096,7 @@ export interface components {
         ProposalId: string;
         VersionNumber: number;
         DocumentId: string;
+        TemplateId: string;
         /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
         CsrfToken: string;
     };
@@ -3863,6 +4066,261 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SiteSurvey"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listChecklistTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Modelos (arquivados por último). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecklistTemplateList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createChecklistTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChecklistTemplateCreate"];
+            };
+        };
+        responses: {
+            /** @description Modelo criado. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecklistTemplate"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getChecklistTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Modelo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecklistTemplate"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateChecklistTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChecklistTemplateUpdate"];
+            };
+        };
+        responses: {
+            /** @description Modelo atualizado. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecklistTemplate"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createChecklistVersion: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rascunho criado. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecklistVersion"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getChecklistVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+                number: components["parameters"]["VersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Versão. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecklistVersion"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    saveChecklistDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+                number: components["parameters"]["VersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChecklistDraftUpdate"];
+            };
+        };
+        responses: {
+            /** @description Rascunho salvo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecklistVersion"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    publishChecklistVersion: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+                number: components["parameters"]["VersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChecklistPublish"];
+            };
+        };
+        responses: {
+            /** @description Versão publicada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecklistVersion"];
                 };
             };
             400: components["responses"]["Problem"];

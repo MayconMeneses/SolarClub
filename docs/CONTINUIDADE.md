@@ -302,6 +302,12 @@ checklists versionados (fatia 5). Ficou para depois: sites na tela do cliente, m
 Fatia 4b (fotos da vistoria pela engenharia, ADR 0020, migration 00022): feita em 2026-12-01. Ligar foto a uma
 vistoria e exigir evidência ficam para a fatia 5 (checklists versionados), que é a próxima.
 
+Fatia 5a (modelos de checklist versionados, ADR 0021, migration 00023): feita em 2026-12-01. Proprietário e
+administrador escrevem modelos; versão publicada é imutável no banco e exige a origem dos requisitos; a tela avisa
+que o conteúdo é da empresa. Próxima: 5b (aplicar ao projeto, respostas auditáveis, foto verificada como evidência,
+vistoria realizada exige o checklist ligado concluído). A exceção autorizada da invariante 6 fica NOT_RUN até existir
+instalação.
+
 ## 10. Próximas etapas sugeridas
 1. Quando o Pacote MVP chegar: comparar com o ADR 0011 (H4–H14) e migrar o comercial provisório.
 2. Escolher o provedor de armazenamento (S3 compatível) e de antivírus para ligar documentos em produção

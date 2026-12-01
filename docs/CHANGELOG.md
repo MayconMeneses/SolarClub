@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 2026-12-01 — Release 2 provisório, fatia 5a: modelos de checklist versionados (ADR 0021)
+- Migration 00023: `checklist_templates`, `checklist_versions` (rascunho → publicada, imutável no banco) e
+  `checklist_items` (conferência, texto ou foto; obrigatório ou não). Publicar exige itens e a origem dos requisitos.
+- Permissão `checklist.template.manage` (proprietário e administrador). Contrato 0.13.0.
+- Tela "Checklists": criar modelo, editar o rascunho, publicar com confirmação, criar versão nova, arquivar. Aviso
+  fixo: o conteúdo é da empresa; o sistema não fornece regras técnicas nem de segurança.
+
 ## 2026-12-01 — Release 2 provisório, fatia 4b: fotos da vistoria pela engenharia (ADR 0020)
 - Envio de documento pelo projeto (vai para a oportunidade de origem, mesmo fluxo de verificação). A engenharia
   vinculada envia só foto do local, em JPG ou PNG; recebimento e conclusão usam o alcance por projeto com filtro de
