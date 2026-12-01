@@ -50,6 +50,18 @@ type ChecklistItem struct {
 	HelpText  *string
 }
 
+type ChecklistResponse struct {
+	ID                     uuid.UUID
+	TenantID               uuid.UUID
+	ChecklistID            uuid.UUID
+	ItemID                 uuid.UUID
+	Checked                *bool
+	TextValue              *string
+	DocumentID             *uuid.UUID
+	AnsweredByMembershipID uuid.UUID
+	AnsweredAt             time.Time
+}
+
 type ChecklistTemplate struct {
 	ID                    uuid.UUID
 	TenantID              uuid.UUID
@@ -233,6 +245,21 @@ type Project struct {
 	TotalCents            int64
 	CreatedByMembershipID uuid.UUID
 	CreatedAt             time.Time
+}
+
+type ProjectChecklist struct {
+	ID                    uuid.UUID
+	TenantID              uuid.UUID
+	ProjectID             uuid.UUID
+	VersionID             uuid.UUID
+	SurveyID              *uuid.UUID
+	Status                string
+	ClosedAt              *time.Time
+	ClosedByMembershipID  *uuid.UUID
+	Version               int32
+	CreatedByMembershipID uuid.UUID
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
 }
 
 type ProjectCost struct {

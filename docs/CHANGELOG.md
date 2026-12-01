@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 2026-12-01 — Release 2 provisório, fatia 5b: checklist no projeto (ADR 0022)
+- Migration 00024: `project_checklists` (versão fixada, ligação opcional com vistoria, aberto → concluído |
+  cancelado) e `checklist_responses` (resposta atual com autor e data; foto só verificada do projeto).
+- Vistoria com checklist aberto não fica realizada; cancelar a vistoria cancela o checklist. Gatilhos no banco.
+- Permissão `project.checklist.write` (empresa; engenharia, coordenador de instalação e técnico interno no
+  projeto). Contrato 0.14.0. Tela: painel "Checklists" no projeto.
+
 ## 2026-12-01 — Release 2 provisório, fatia 5a: modelos de checklist versionados (ADR 0021)
 - Migration 00023: `checklist_templates`, `checklist_versions` (rascunho → publicada, imutável no banco) e
   `checklist_items` (conferência, texto ou foto; obrigatório ou não). Publicar exige itens e a origem dos requisitos.

@@ -19,6 +19,8 @@ export type Project = components['schemas']['Project']
 export type ChecklistVersion = components['schemas']['ChecklistVersion']
 export type ChecklistItemInput = components['schemas']['ChecklistItemInput']
 export type ChecklistItemKind = components['schemas']['ChecklistItemKind']
+export type ProjectChecklist = components['schemas']['ProjectChecklist']
+export type ProjectChecklistItem = components['schemas']['ProjectChecklistItem']
 type Problem = components['schemas']['Problem']
 
 /** Erro de API já classificado: status HTTP (0 = sem conexão), código do Problem Details e Retry-After. */

@@ -264,6 +264,22 @@ func (h *Handlers) updateSiteSurvey(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
+		// Checklist ligado (ADR 0022): realizada exige o checklist concluído; cancelar a vistoria cancela o checklist aberto.
+		switch params.Status {
+		case "done":
+			open, err := q.PchkOpenOfSurvey(ctx, &id)
+			if err != nil {
+				return err
+			}
+			if open > 0 {
+				return conflictError{"checklist_incomplete", "Conclua o checklist ligado a esta vistoria antes de registrá-la como realizada."}
+			}
+		case "cancelled":
+			m := a.membership
+			if _, err := q.PchkCancelOpenOfSurvey(ctx, dbgen.PchkCancelOpenOfSurveyParams{ClosedByMembershipID: &m, SurveyID: &id}); err != nil {
+				return err
+			}
+		}
 		params.ID, params.ExpectedVersion = id, cur.Version
 		n, err := q.SurveyUpdate(ctx, params)
 		if err != nil {

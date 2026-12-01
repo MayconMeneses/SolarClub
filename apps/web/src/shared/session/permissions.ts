@@ -29,6 +29,7 @@ const labels: Record<string, string> = {
   'project.site.write': 'Cadastrar local e unidade consumidora do projeto',
   'project.survey.write': 'Agendar e registrar vistoria',
   'checklist.template.manage': 'Escrever e publicar modelos de checklist',
+  'project.checklist.write': 'Aplicar e responder checklist do projeto',
 }
 
 export function permissionLabel(code: string): string {

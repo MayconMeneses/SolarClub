@@ -308,6 +308,11 @@ que o conteúdo é da empresa. Próxima: 5b (aplicar ao projeto, respostas audit
 vistoria realizada exige o checklist ligado concluído). A exceção autorizada da invariante 6 fica NOT_RUN até existir
 instalação.
 
+Fatia 5b (checklist no projeto, ADR 0022, migration 00024): feita em 2026-12-01. Versão fixada ao aplicar, respostas
+com autor e data (auditadas), foto só verificada do projeto, concluído definitivo, vistoria realizada exige o
+checklist ligado concluído. A fatia 5 encerra o plano do Release 2 provisório (ADR 0016). Próximo: decidir com o dono
+(Pacote MVP, instalação/agenda de campo, ou itens pendentes do dono).
+
 ## 10. Próximas etapas sugeridas
 1. Quando o Pacote MVP chegar: comparar com o ADR 0011 (H4–H14) e migrar o comercial provisório.
 2. Escolher o provedor de armazenamento (S3 compatível) e de antivírus para ligar documentos em produção

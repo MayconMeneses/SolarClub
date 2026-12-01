@@ -459,6 +459,27 @@ func (e ProjectStatus) Valid() bool {
 	}
 }
 
+// Defines values for ProjectChecklistStatus.
+const (
+	ProjectChecklistStatusCancelled ProjectChecklistStatus = "cancelled"
+	ProjectChecklistStatusCompleted ProjectChecklistStatus = "completed"
+	ProjectChecklistStatusOpen      ProjectChecklistStatus = "open"
+)
+
+// Valid indicates whether the value is a known member of the ProjectChecklistStatus enum.
+func (e ProjectChecklistStatus) Valid() bool {
+	switch e {
+	case ProjectChecklistStatusCancelled:
+		return true
+	case ProjectChecklistStatusCompleted:
+		return true
+	case ProjectChecklistStatusOpen:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProjectFactKind.
 const (
 	UtilityApproved ProjectFactKind = "utility_approved"
@@ -765,6 +786,19 @@ type ActivityKind string
 // ActivityList defines model for ActivityList.
 type ActivityList struct {
 	Items []Activity `json:"items"`
+}
+
+// ChecklistAnswer defines model for ChecklistAnswer.
+type ChecklistAnswer struct {
+	Checked    *bool               `json:"checked"`
+	DocumentId *openapi_types.UUID `json:"document_id"`
+	TextValue  *string             `json:"text_value"`
+	Version    int                 `json:"version"`
+}
+
+// ChecklistComplete defines model for ChecklistComplete.
+type ChecklistComplete struct {
+	Version int `json:"version"`
 }
 
 // ChecklistDraftUpdate defines model for ChecklistDraftUpdate.
@@ -1155,6 +1189,65 @@ type Project struct {
 
 // ProjectStatus defines model for Project.Status.
 type ProjectStatus string
+
+// ProjectChecklist defines model for ProjectChecklist.
+type ProjectChecklist struct {
+	ClosedAt           *time.Time             `json:"closed_at"`
+	ClosedByName       *string                `json:"closed_by_name"`
+	CreatedAt          time.Time              `json:"created_at"`
+	Id                 openapi_types.UUID     `json:"id"`
+	Items              []ProjectChecklistItem `json:"items"`
+	RequirementsSource *string                `json:"requirements_source"`
+	Status             ProjectChecklistStatus `json:"status"`
+	SurveyId           *openapi_types.UUID    `json:"survey_id"`
+	TemplateId         openapi_types.UUID     `json:"template_id"`
+	TemplateName       string                 `json:"template_name"`
+	Version            int                    `json:"version"`
+	VersionNumber      int                    `json:"version_number"`
+}
+
+// ProjectChecklistCreate defines model for ProjectChecklistCreate.
+type ProjectChecklistCreate struct {
+	SurveyId   *openapi_types.UUID `json:"survey_id,omitempty"`
+	TemplateId openapi_types.UUID  `json:"template_id"`
+}
+
+// ProjectChecklistItem Item da versão fixada e a resposta atual (campos de resposta null = sem resposta).
+type ProjectChecklistItem struct {
+	AnsweredAt     *time.Time          `json:"answered_at"`
+	AnsweredByName *string             `json:"answered_by_name"`
+	Checked        *bool               `json:"checked"`
+	DocumentId     *openapi_types.UUID `json:"document_id"`
+	DocumentName   *string             `json:"document_name"`
+	HelpText       *string             `json:"help_text"`
+	ItemId         openapi_types.UUID  `json:"item_id"`
+	Kind           ChecklistItemKind   `json:"kind"`
+	Label          string              `json:"label"`
+	Position       int                 `json:"position"`
+	Required       bool                `json:"required"`
+	TextValue      *string             `json:"text_value"`
+}
+
+// ProjectChecklistList defines model for ProjectChecklistList.
+type ProjectChecklistList struct {
+	Items []ProjectChecklist `json:"items"`
+}
+
+// ProjectChecklistOption defines model for ProjectChecklistOption.
+type ProjectChecklistOption struct {
+	ItemCount     int                `json:"item_count"`
+	Name          string             `json:"name"`
+	TemplateId    openapi_types.UUID `json:"template_id"`
+	VersionNumber int                `json:"version_number"`
+}
+
+// ProjectChecklistOptionList defines model for ProjectChecklistOptionList.
+type ProjectChecklistOptionList struct {
+	Items []ProjectChecklistOption `json:"items"`
+}
+
+// ProjectChecklistStatus defines model for ProjectChecklistStatus.
+type ProjectChecklistStatus string
 
 // ProjectCost defines model for ProjectCost.
 type ProjectCost struct {
@@ -1791,6 +1884,24 @@ type ListProjectsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ApplyProjectChecklistParams defines parameters for ApplyProjectChecklist.
+type ApplyProjectChecklistParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// CompleteProjectChecklistParams defines parameters for CompleteProjectChecklist.
+type CompleteProjectChecklistParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// AnswerChecklistItemParams defines parameters for AnswerChecklistItem.
+type AnswerChecklistItemParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
 // CreateProjectCostParams defines parameters for CreateProjectCost.
 type CreateProjectCostParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
@@ -1931,6 +2042,15 @@ type CreateProposalJSONRequestBody = ProposalCreate
 
 // CreateTaskJSONRequestBody defines body for CreateTask for application/json ContentType.
 type CreateTaskJSONRequestBody = TaskCreate
+
+// ApplyProjectChecklistJSONRequestBody defines body for ApplyProjectChecklist for application/json ContentType.
+type ApplyProjectChecklistJSONRequestBody = ProjectChecklistCreate
+
+// CompleteProjectChecklistJSONRequestBody defines body for CompleteProjectChecklist for application/json ContentType.
+type CompleteProjectChecklistJSONRequestBody = ChecklistComplete
+
+// AnswerChecklistItemJSONRequestBody defines body for AnswerChecklistItem for application/json ContentType.
+type AnswerChecklistItemJSONRequestBody = ChecklistAnswer
 
 // CreateProjectCostJSONRequestBody defines body for CreateProjectCost for application/json ContentType.
 type CreateProjectCostJSONRequestBody = ProjectCostCreate

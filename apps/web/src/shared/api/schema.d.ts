@@ -1133,6 +1133,8 @@ export interface paths {
          * Registrar vistoria (estado completo, com versão)
          * @description Exige `project.survey.write` e alcance. Realizada exige data (até hoje), tipo de telhado e o que foi
          *     encontrado; cancelada exige motivo. Realizada ou cancelada é definitiva → 409 `survey_closed`.
+         *     Com checklist ligado (ADR 0022): realizada exige o checklist concluído (409 `checklist_incomplete`);
+         *     cancelar a vistoria cancela o checklist aberto ligado a ela.
          */
         patch: operations["updateSiteSurvey"];
         trace?: never;
@@ -1248,6 +1250,105 @@ export interface paths {
          *     Depois de publicada, a versão não muda mais.
          */
         post: operations["publishChecklistVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/checklist-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Modelos que podem ser aplicados ao projeto (última versão publicada de cada modelo ativo)
+         * @description Exige `project.checklist.write` e alcance sobre o projeto (ADR 0022).
+         */
+        get: operations["listProjectChecklistOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/checklists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Checklists do projeto, com itens e respostas
+         * @description Exige `project.record.read` e alcance sobre o projeto.
+         */
+        get: operations["listProjectChecklists"];
+        put?: never;
+        /**
+         * Aplicar ao projeto a última versão publicada de um modelo
+         * @description Exige `project.checklist.write` e alcance. Fixa a versão. Modelo arquivado → 409 `template_archived`; sem versão
+         *     publicada → 422 `template_id`/`not_published`. `survey_id` liga a uma vistoria agendada do mesmo projeto.
+         */
+        post: operations["applyProjectChecklist"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/checklists/{checklistId}/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                checklistId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Responder (ou limpar, com tudo null) um item do checklist
+         * @description Exige `project.checklist.write` e alcance. O valor tem de combinar com o tipo do item; foto exige documento
+         *     "foto do local" já verificado do projeto (422 `document_id`/`evidence_invalid`). Checklist concluído ou
+         *     cancelado → 409 `checklist_closed`.
+         */
+        put: operations["answerChecklistItem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/checklists/{checklistId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                checklistId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Concluir o checklist (definitivo)
+         * @description Exige todos os itens obrigatórios respondidos (conferência obrigatória marcada como feita) → senão 422
+         *     `items[n]`/`required`; foto que deixou de valer → 422 `items[n]`/`evidence_invalid`.
+         */
+        post: operations["completeProjectChecklist"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2075,6 +2176,74 @@ export interface components {
         };
         ChecklistPublish: {
             revision: number;
+        };
+        /** @enum {string} */
+        ProjectChecklistStatus: "open" | "completed" | "cancelled";
+        ProjectChecklistOption: {
+            /** Format: uuid */
+            template_id: string;
+            name: string;
+            version_number: number;
+            item_count: number;
+        };
+        ProjectChecklistOptionList: {
+            items: components["schemas"]["ProjectChecklistOption"][];
+        };
+        /** @description Item da versão fixada e a resposta atual (campos de resposta null = sem resposta). */
+        ProjectChecklistItem: {
+            /** Format: uuid */
+            item_id: string;
+            position: number;
+            label: string;
+            kind: components["schemas"]["ChecklistItemKind"];
+            required: boolean;
+            help_text: string | null;
+            checked: boolean | null;
+            text_value: string | null;
+            /** Format: uuid */
+            document_id: string | null;
+            document_name: string | null;
+            answered_by_name: string | null;
+            /** Format: date-time */
+            answered_at: string | null;
+        };
+        ProjectChecklist: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["ProjectChecklistStatus"];
+            /** Format: uuid */
+            survey_id: string | null;
+            /** Format: uuid */
+            template_id: string;
+            template_name: string;
+            version_number: number;
+            requirements_source: string | null;
+            /** Format: date-time */
+            closed_at: string | null;
+            closed_by_name: string | null;
+            version: number;
+            /** Format: date-time */
+            created_at: string;
+            items: components["schemas"]["ProjectChecklistItem"][];
+        };
+        ProjectChecklistList: {
+            items: components["schemas"]["ProjectChecklist"][];
+        };
+        ProjectChecklistCreate: {
+            /** Format: uuid */
+            template_id: string;
+            /** Format: uuid */
+            survey_id?: string | null;
+        };
+        ChecklistAnswer: {
+            version: number;
+            checked: boolean | null;
+            text_value: string | null;
+            /** Format: uuid */
+            document_id: string | null;
+        };
+        ChecklistComplete: {
+            version: number;
         };
     };
     responses: {
@@ -4321,6 +4490,173 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChecklistVersion"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProjectChecklistOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Modelos disponíveis. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectChecklistOptionList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProjectChecklists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Checklists (mais recentes primeiro). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectChecklistList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    applyProjectChecklist: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectChecklistCreate"];
+            };
+        };
+        responses: {
+            /** @description Checklist aplicado. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectChecklist"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    answerChecklistItem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: string;
+                checklistId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChecklistAnswer"];
+            };
+        };
+        responses: {
+            /** @description Checklist atualizado. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectChecklist"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    completeProjectChecklist: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: string;
+                checklistId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChecklistComplete"];
+            };
+        };
+        responses: {
+            /** @description Checklist concluído. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectChecklist"];
                 };
             };
             400: components["responses"]["Problem"];

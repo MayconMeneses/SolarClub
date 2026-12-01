@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.13.0
+  version: 0.14.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -1610,6 +1610,8 @@ paths:
       description: |
         Exige `project.survey.write` e alcance. Realizada exige data (até hoje), tipo de telhado e o que foi
         encontrado; cancelada exige motivo. Realizada ou cancelada é definitiva → 409 `survey_closed`.
+        Com checklist ligado (ADR 0022): realizada exige o checklist concluído (409 `checklist_incomplete`);
+        cancelar a vistoria cancela o checklist aberto ligado a ela.
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
       requestBody:
@@ -1811,6 +1813,162 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ChecklistVersion" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/checklist-templates:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [checklists]
+      operationId: listProjectChecklistOptions
+      summary: Modelos que podem ser aplicados ao projeto (última versão publicada de cada modelo ativo)
+      description: Exige `project.checklist.write` e alcance sobre o projeto (ADR 0022).
+      responses:
+        "200":
+          description: Modelos disponíveis.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectChecklistOptionList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/checklists:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [checklists]
+      operationId: listProjectChecklists
+      summary: Checklists do projeto, com itens e respostas
+      description: Exige `project.record.read` e alcance sobre o projeto.
+      responses:
+        "200":
+          description: Checklists (mais recentes primeiro).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectChecklistList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [checklists]
+      operationId: applyProjectChecklist
+      summary: Aplicar ao projeto a última versão publicada de um modelo
+      description: |
+        Exige `project.checklist.write` e alcance. Fixa a versão. Modelo arquivado → 409 `template_archived`; sem versão
+        publicada → 422 `template_id`/`not_published`. `survey_id` liga a uma vistoria agendada do mesmo projeto.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProjectChecklistCreate" }
+      responses:
+        "201":
+          description: Checklist aplicado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectChecklist" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/checklists/{checklistId}/items/{itemId}:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: checklistId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: itemId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      tags: [checklists]
+      operationId: answerChecklistItem
+      summary: Responder (ou limpar, com tudo null) um item do checklist
+      description: |
+        Exige `project.checklist.write` e alcance. O valor tem de combinar com o tipo do item; foto exige documento
+        "foto do local" já verificado do projeto (422 `document_id`/`evidence_invalid`). Checklist concluído ou
+        cancelado → 409 `checklist_closed`.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChecklistAnswer" }
+      responses:
+        "200":
+          description: Checklist atualizado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectChecklist" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/checklists/{checklistId}/complete:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: checklistId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [checklists]
+      operationId: completeProjectChecklist
+      summary: Concluir o checklist (definitivo)
+      description: |
+        Exige todos os itens obrigatórios respondidos (conferência obrigatória marcada como feita) → senão 422
+        `required_items`/`missing`; foto que deixou de valer → 422 `evidence`/`evidence_invalid`.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChecklistComplete" }
+      responses:
+        "200":
+          description: Checklist concluído.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectChecklist" }
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
@@ -2801,3 +2959,84 @@ components:
       additionalProperties: false
       properties:
         revision: { type: integer, minimum: 1 }
+    ProjectChecklistStatus: { type: string, enum: [open, completed, cancelled] }
+    ProjectChecklistOption:
+      type: object
+      required: [template_id, name, version_number, item_count]
+      additionalProperties: false
+      properties:
+        template_id: { type: string, format: uuid }
+        name: { type: string }
+        version_number: { type: integer, minimum: 1 }
+        item_count: { type: integer, minimum: 0 }
+    ProjectChecklistOptionList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ProjectChecklistOption" } }
+    ProjectChecklistItem:
+      type: object
+      description: Item da versão fixada e a resposta atual (campos de resposta null = sem resposta).
+      required: [item_id, position, label, kind, required, help_text, checked, text_value, document_id, document_name,
+        answered_by_name, answered_at]
+      additionalProperties: false
+      properties:
+        item_id: { type: string, format: uuid }
+        position: { type: integer, minimum: 1 }
+        label: { type: string }
+        kind: { $ref: "#/components/schemas/ChecklistItemKind" }
+        required: { type: boolean }
+        help_text: { type: [string, "null"] }
+        checked: { type: [boolean, "null"] }
+        text_value: { type: [string, "null"] }
+        document_id: { type: [string, "null"], format: uuid }
+        document_name: { type: [string, "null"] }
+        answered_by_name: { type: [string, "null"] }
+        answered_at: { type: [string, "null"], format: date-time }
+    ProjectChecklist:
+      type: object
+      required: [id, status, survey_id, template_id, template_name, version_number, requirements_source, closed_at,
+        closed_by_name, version, created_at, items]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: "#/components/schemas/ProjectChecklistStatus" }
+        survey_id: { type: [string, "null"], format: uuid }
+        template_id: { type: string, format: uuid }
+        template_name: { type: string }
+        version_number: { type: integer, minimum: 1 }
+        requirements_source: { type: [string, "null"] }
+        closed_at: { type: [string, "null"], format: date-time }
+        closed_by_name: { type: [string, "null"] }
+        version: { type: integer, minimum: 1 }
+        created_at: { type: string, format: date-time }
+        items: { type: array, items: { $ref: "#/components/schemas/ProjectChecklistItem" } }
+    ProjectChecklistList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ProjectChecklist" } }
+    ProjectChecklistCreate:
+      type: object
+      required: [template_id]
+      additionalProperties: false
+      properties:
+        template_id: { type: string, format: uuid }
+        survey_id: { type: [string, "null"], format: uuid }
+    ChecklistAnswer:
+      type: object
+      required: [version, checked, text_value, document_id]
+      additionalProperties: false
+      properties:
+        version: { type: integer, minimum: 1 }
+        checked: { type: [boolean, "null"] }
+        text_value: { type: [string, "null"], maxLength: 2000 }
+        document_id: { type: [string, "null"], format: uuid }
+    ChecklistComplete:
+      type: object
+      required: [version]
+      additionalProperties: false
+      properties:
+        version: { type: integer, minimum: 1 }

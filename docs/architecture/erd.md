@@ -19,6 +19,7 @@ Fonte da verdade: `apps/api/db/migrations/*.sql`. Este diagrama acompanha as mig
 - 00021 (ADR 0019, provisória): site/UC do cliente (`customer_sites`), vínculo com o projeto (`project_sites`) e vistorias (`site_surveys`).
 - 00022 (ADR 0020, provisória): engenharia envia foto do local pelo projeto (só permissão).
 - 00023 (ADR 0021, provisória): modelos de checklist (`checklist_templates`), versões imutáveis depois de publicadas (`checklist_versions`) e itens (`checklist_items`).
+- 00024 (ADR 0022, provisória): checklist aplicado ao projeto (`project_checklists`) e respostas (`checklist_responses`); vistoria com checklist aberto não fica realizada.
 Convenções (Especificação Técnica §4.5–§4.6): UUID gerado no backend (UUIDv7), `timestamptz` em UTC,
 `tenant_id NOT NULL` + `UNIQUE (tenant_id, id)` em toda tabela de empresa, FKs compostas entre tabelas de empresa,
 estados como `text` com `CHECK`.
@@ -63,6 +64,11 @@ erDiagram
   tenants ||--o{ checklist_templates : "nome único, arquivável"
   checklist_templates ||--|{ checklist_versions : "1 rascunho no máximo; publicada é imutável"
   checklist_versions ||--o{ checklist_items : "só mudam no rascunho"
+  projects ||--o{ project_checklists : "versão fixada"
+  checklist_versions ||--o{ project_checklists : "só publicada"
+  site_surveys |o--o{ project_checklists : "realizada exige concluído"
+  project_checklists ||--o{ checklist_responses : "uma por item; concluído é definitivo"
+  documents |o--o{ checklist_responses : "foto do local verificada"
 
   tenants { uuid id PK; text name; text status; text timezone }
   users { uuid id PK; text email_normalized UK; text display_name; text password_hash "fora do GRANT SELECT"; text status }
