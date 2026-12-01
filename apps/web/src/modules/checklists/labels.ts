@@ -16,6 +16,7 @@ const byCode: Record<string, string> = {
   version_published: 'Esta versão já foi publicada e não muda mais. Crie uma versão nova.',
   template_archived: 'Modelo arquivado. Reative o modelo ou escolha outro.',
   checklist_closed: 'Este checklist já foi concluído ou cancelado e não muda mais.',
+  installation_closed: 'Esta instalação já foi concluída ou cancelada.',
   checklist_incomplete: 'Conclua o checklist ligado a esta vistoria antes de registrá-la como realizada.',
 }
 const byField: Record<string, string> = {
@@ -24,6 +25,7 @@ const byField: Record<string, string> = {
   name: 'Informe o nome do modelo.',
   document_id: 'Escolha uma foto do local já verificada deste projeto.',
   template_id: 'Este modelo ainda não tem versão publicada.',
+  installation_id: 'Instalação não encontrada neste projeto.',
   value: 'A resposta não combina com o tipo do item.',
   required_items: 'Responda todos os itens obrigatórios (conferência obrigatória marcada como feita) antes de concluir.',
   evidence: 'Uma das fotos deixou de valer como evidência. Escolha outra foto verificada.',

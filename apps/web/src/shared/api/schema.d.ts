@@ -1346,9 +1346,179 @@ export interface paths {
         /**
          * Concluir o checklist (definitivo)
          * @description Exige todos os itens obrigatórios respondidos (conferência obrigatória marcada como feita) → senão 422
-         *     `items[n]`/`required`; foto que deixou de valer → 422 `items[n]`/`evidence_invalid`.
+         *     `required_items`/`missing`; foto que deixou de valer → 422 `evidence`/`evidence_invalid`.
          */
         post: operations["completeProjectChecklist"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/installations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Instalações do projeto (mais recentes primeiro), com equipe, agenda e checklists
+         * @description Exige `project.record.read` e alcance sobre o projeto (ADR 0023).
+         */
+        get: operations["listInstallations"];
+        put?: never;
+        /**
+         * Planejar a instalação (uma ativa por projeto)
+         * @description Exige `project.installation.write` e alcance. Já existe instalação ativa → 409 `installation_active`.
+         */
+        post: operations["planInstallation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/installations/{installationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                installationId: components["parameters"]["InstallationIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Mudar o estado da instalação (com versão)
+         * @description Planejada → equipe confirmada (exige equipe, 422 `team`/`empty`) → material conferido (guarda quem e quando)
+         *     → em campo ↔ bloqueada (motivo) → concluída. Cancelada (motivo) a partir de qualquer estado não final.
+         *     Concluir exige checklist ligado concluído e nenhum aberto → 409 `checklist_incomplete`; sem checklist ligado,
+         *     só pela exceção autorizada. Transição inválida → 409 `invalid_transition`; final → 409 `installation_closed`.
+         *     Cancelar cancela os checklists abertos ligados a ela.
+         */
+        patch: operations["updateInstallation"];
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/installations/{installationId}/exception": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                installationId: components["parameters"]["InstallationIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Concluir com exceção autorizada (invariante 6)
+         * @description Exige `project.installation.exception` com escopo de empresa e motivo de 10 a 1000 caracteres. Só em campo ou
+         *     bloqueada. Cancela os checklists abertos ligados à instalação e grava auditoria própria.
+         */
+        post: operations["completeInstallationWithException"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/installations/{installationId}/team/{membershipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                installationId: components["parameters"]["InstallationIdPath"];
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Incluir pessoa vinculada ao projeto na equipe
+         * @description Pessoa sem vínculo com o projeto → 422 `membership_id`/`not_project_member`.
+         */
+        put: operations["assignInstallationMember"];
+        post?: never;
+        /**
+         * Tirar pessoa da equipe
+         * @description Equipe confirmada não fica vazia → 409 `team_empty`.
+         */
+        delete: operations["unassignInstallationMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/installations/{installationId}/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                installationId: components["parameters"]["InstallationIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Agendar dia de campo
+         * @description Mesmo dia e período repetido → 409 `visit_taken`.
+         */
+        post: operations["addInstallationVisit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/installations/{installationId}/visits/{visitId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                installationId: components["parameters"]["InstallationIdPath"];
+                visitId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Tirar dia de campo da agenda */
+        delete: operations["removeInstallationVisit"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agenda": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dias de campo das instalações em andamento, no alcance da pessoa
+         * @description Exige `project.record.read`: empresa vê tudo; vendedor, os projetos das próprias vendas; escopo de projeto,
+         *     os vinculados. Período padrão: de hoje a 30 dias.
+         */
+        get: operations["getAgenda"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2214,6 +2384,8 @@ export interface components {
             /** Format: uuid */
             survey_id: string | null;
             /** Format: uuid */
+            installation_id: string | null;
+            /** Format: uuid */
             template_id: string;
             template_name: string;
             version_number: number;
@@ -2234,6 +2406,8 @@ export interface components {
             template_id: string;
             /** Format: uuid */
             survey_id?: string | null;
+            /** Format: uuid */
+            installation_id?: string | null;
         };
         ChecklistAnswer: {
             version: number;
@@ -2244,6 +2418,88 @@ export interface components {
         };
         ChecklistComplete: {
             version: number;
+        };
+        /** @enum {string} */
+        InstallationStatus: "planned" | "team_confirmed" | "material_checked" | "in_field" | "blocked" | "completed" | "cancelled";
+        /** @enum {string} */
+        VisitPeriod: "morning" | "afternoon" | "full_day";
+        InstallationMember: {
+            /** Format: uuid */
+            membership_id: string;
+            display_name: string;
+        };
+        InstallationVisit: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            visit_date: string;
+            period: components["schemas"]["VisitPeriod"];
+            notes: string | null;
+        };
+        Installation: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["InstallationStatus"];
+            blocked_reason: string | null;
+            /** Format: date-time */
+            materials_checked_at: string | null;
+            materials_checked_by_name: string | null;
+            /** Format: date-time */
+            completed_at: string | null;
+            completed_by_name: string | null;
+            /** @description Preenchido só quando concluída por exceção autorizada. */
+            exception_reason: string | null;
+            cancel_reason: string | null;
+            version: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            team: components["schemas"]["InstallationMember"][];
+            visits: components["schemas"]["InstallationVisit"][];
+            checklists_open: number;
+            checklists_completed: number;
+        };
+        InstallationList: {
+            items: components["schemas"]["Installation"][];
+        };
+        InstallationUpdate: {
+            version: number;
+            status: components["schemas"]["InstallationStatus"];
+            blocked_reason: string | null;
+            cancel_reason: string | null;
+        };
+        InstallationException: {
+            version: number;
+            reason: string;
+        };
+        InstallationVisitCreate: {
+            /** Format: date */
+            visit_date: string;
+            period: components["schemas"]["VisitPeriod"];
+            notes: string | null;
+        };
+        AgendaEntry: {
+            /** Format: uuid */
+            visit_id: string;
+            /** Format: date */
+            visit_date: string;
+            period: components["schemas"]["VisitPeriod"];
+            notes: string | null;
+            /** Format: uuid */
+            installation_id: string;
+            installation_status: components["schemas"]["InstallationStatus"];
+            /** Format: uuid */
+            project_id: string;
+            project_code: string;
+            project_name: string;
+        };
+        Agenda: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            items: components["schemas"]["AgendaEntry"][];
         };
     };
     responses: {
@@ -2265,6 +2521,8 @@ export interface components {
         ProposalId: string;
         VersionNumber: number;
         DocumentId: string;
+        ProjectIdPath: string;
+        InstallationIdPath: string;
         TemplateId: string;
         /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
         CsrfToken: string;
@@ -4665,6 +4923,304 @@ export interface operations {
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listInstallations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Instalações. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallationList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    planInstallation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Instalação planejada. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Installation"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateInstallation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                installationId: components["parameters"]["InstallationIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Instalação atualizada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Installation"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    completeInstallationWithException: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                installationId: components["parameters"]["InstallationIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallationException"];
+            };
+        };
+        responses: {
+            /** @description Instalação concluída por exceção. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Installation"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    assignInstallationMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                installationId: components["parameters"]["InstallationIdPath"];
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Instalação com a equipe atualizada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Installation"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    unassignInstallationMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                installationId: components["parameters"]["InstallationIdPath"];
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Instalação com a equipe atualizada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Installation"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    addInstallationVisit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                installationId: components["parameters"]["InstallationIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallationVisitCreate"];
+            };
+        };
+        responses: {
+            /** @description Instalação com a agenda atualizada. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Installation"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    removeInstallationVisit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                installationId: components["parameters"]["InstallationIdPath"];
+                visitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Instalação com a agenda atualizada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Installation"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAgenda: {
+        parameters: {
+            query?: {
+                from?: string;
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Agenda. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Agenda"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

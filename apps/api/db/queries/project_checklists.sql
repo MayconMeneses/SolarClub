@@ -16,11 +16,11 @@ ORDER BY v.number DESC
 LIMIT 1;
 
 -- name: PchkCreate :exec
-INSERT INTO project_checklists (id, tenant_id, project_id, version_id, survey_id, created_by_membership_id)
-VALUES (@id, app_current_tenant(), @project_id, @version_id, sqlc.narg(survey_id), @created_by_membership_id);
+INSERT INTO project_checklists (id, tenant_id, project_id, version_id, survey_id, installation_id, created_by_membership_id)
+VALUES (@id, app_current_tenant(), @project_id, @version_id, sqlc.narg(survey_id), sqlc.narg(installation_id), @created_by_membership_id);
 
 -- name: PchkList :many
-SELECT c.id, c.status, c.survey_id, c.version_id, t.id AS template_id, t.name AS template_name, v.number AS version_number,
+SELECT c.id, c.status, c.survey_id, c.installation_id, c.version_id, t.id AS template_id, t.name AS template_name, v.number AS version_number,
        v.requirements_source, c.closed_at, u.display_name AS closed_by_name, c.version, c.created_at
 FROM project_checklists c
 JOIN checklist_versions v ON v.tenant_id = c.tenant_id AND v.id = c.version_id

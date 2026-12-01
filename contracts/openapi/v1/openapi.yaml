@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.14.0
+  version: 0.15.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -30,6 +30,7 @@ tags:
   - name: projects
   - name: documents
   - name: checklists
+  - name: installations
 
 paths:
   /health/live:
@@ -1977,6 +1978,245 @@ paths:
         "422": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /api/v1/projects/{projectId}/installations:
+    parameters:
+      - $ref: "#/components/parameters/ProjectIdPath"
+    get:
+      tags: [installations]
+      operationId: listInstallations
+      summary: Instalações do projeto (mais recentes primeiro), com equipe, agenda e checklists
+      description: Exige `project.record.read` e alcance sobre o projeto (ADR 0023).
+      responses:
+        "200":
+          description: Instalações.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InstallationList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [installations]
+      operationId: planInstallation
+      summary: Planejar a instalação (uma ativa por projeto)
+      description: Exige `project.installation.write` e alcance. Já existe instalação ativa → 409 `installation_active`.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "201":
+          description: Instalação planejada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Installation" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/installations/{installationId}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectIdPath"
+      - $ref: "#/components/parameters/InstallationIdPath"
+    patch:
+      tags: [installations]
+      operationId: updateInstallation
+      summary: Mudar o estado da instalação (com versão)
+      description: |
+        Planejada → equipe confirmada (exige equipe, 422 `team`/`empty`) → material conferido (guarda quem e quando)
+        → em campo ↔ bloqueada (motivo) → concluída. Cancelada (motivo) a partir de qualquer estado não final.
+        Concluir exige checklist ligado concluído e nenhum aberto → 409 `checklist_incomplete`; sem checklist ligado,
+        só pela exceção autorizada. Transição inválida → 409 `invalid_transition`; final → 409 `installation_closed`.
+        Cancelar cancela os checklists abertos ligados a ela.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InstallationUpdate" }
+      responses:
+        "200":
+          description: Instalação atualizada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Installation" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/installations/{installationId}/exception:
+    parameters:
+      - $ref: "#/components/parameters/ProjectIdPath"
+      - $ref: "#/components/parameters/InstallationIdPath"
+    post:
+      tags: [installations]
+      operationId: completeInstallationWithException
+      summary: Concluir com exceção autorizada (invariante 6)
+      description: |
+        Exige `project.installation.exception` com escopo de empresa e motivo de 10 a 1000 caracteres. Só em campo ou
+        bloqueada. Cancela os checklists abertos ligados à instalação e grava auditoria própria.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InstallationException" }
+      responses:
+        "200":
+          description: Instalação concluída por exceção.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Installation" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/installations/{installationId}/team/{membershipId}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectIdPath"
+      - $ref: "#/components/parameters/InstallationIdPath"
+      - name: membershipId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      tags: [installations]
+      operationId: assignInstallationMember
+      summary: Incluir pessoa vinculada ao projeto na equipe
+      description: Pessoa sem vínculo com o projeto → 422 `membership_id`/`not_project_member`.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: Instalação com a equipe atualizada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Installation" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [installations]
+      operationId: unassignInstallationMember
+      summary: Tirar pessoa da equipe
+      description: Equipe confirmada não fica vazia → 409 `team_empty`.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: Instalação com a equipe atualizada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Installation" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/installations/{installationId}/visits:
+    parameters:
+      - $ref: "#/components/parameters/ProjectIdPath"
+      - $ref: "#/components/parameters/InstallationIdPath"
+    post:
+      tags: [installations]
+      operationId: addInstallationVisit
+      summary: Agendar dia de campo
+      description: Mesmo dia e período repetido → 409 `visit_taken`.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InstallationVisitCreate" }
+      responses:
+        "201":
+          description: Instalação com a agenda atualizada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Installation" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/installations/{installationId}/visits/{visitId}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectIdPath"
+      - $ref: "#/components/parameters/InstallationIdPath"
+      - name: visitId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      tags: [installations]
+      operationId: removeInstallationVisit
+      summary: Tirar dia de campo da agenda
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: Instalação com a agenda atualizada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Installation" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/agenda:
+    get:
+      tags: [installations]
+      operationId: getAgenda
+      summary: Dias de campo das instalações em andamento, no alcance da pessoa
+      description: |
+        Exige `project.record.read`: empresa vê tudo; vendedor, os projetos das próprias vendas; escopo de projeto,
+        os vinculados. Período padrão: de hoje a 30 dias.
+      parameters:
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: days
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 92, default: 30 }
+      responses:
+        "200":
+          description: Agenda.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Agenda" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
 
 components:
   securitySchemes:
@@ -2016,6 +2256,16 @@ components:
       schema: { type: integer, minimum: 1 }
     DocumentId:
       name: documentId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ProjectIdPath:
+      name: projectId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    InstallationIdPath:
+      name: installationId
       in: path
       required: true
       schema: { type: string, format: uuid }
@@ -2996,13 +3246,14 @@ components:
         answered_at: { type: [string, "null"], format: date-time }
     ProjectChecklist:
       type: object
-      required: [id, status, survey_id, template_id, template_name, version_number, requirements_source, closed_at,
+      required: [id, status, survey_id, installation_id, template_id, template_name, version_number, requirements_source, closed_at,
         closed_by_name, version, created_at, items]
       additionalProperties: false
       properties:
         id: { type: string, format: uuid }
         status: { $ref: "#/components/schemas/ProjectChecklistStatus" }
         survey_id: { type: [string, "null"], format: uuid }
+        installation_id: { type: [string, "null"], format: uuid }
         template_id: { type: string, format: uuid }
         template_name: { type: string }
         version_number: { type: integer, minimum: 1 }
@@ -3025,6 +3276,7 @@ components:
       properties:
         template_id: { type: string, format: uuid }
         survey_id: { type: [string, "null"], format: uuid }
+        installation_id: { type: [string, "null"], format: uuid }
     ChecklistAnswer:
       type: object
       required: [version, checked, text_value, document_id]
@@ -3040,3 +3292,95 @@ components:
       additionalProperties: false
       properties:
         version: { type: integer, minimum: 1 }
+    InstallationStatus: { type: string, enum: [planned, team_confirmed, material_checked, in_field, blocked, completed, cancelled] }
+    VisitPeriod: { type: string, enum: [morning, afternoon, full_day] }
+    InstallationMember:
+      type: object
+      required: [membership_id, display_name]
+      additionalProperties: false
+      properties:
+        membership_id: { type: string, format: uuid }
+        display_name: { type: string }
+    InstallationVisit:
+      type: object
+      required: [id, visit_date, period, notes]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        visit_date: { type: string, format: date }
+        period: { $ref: "#/components/schemas/VisitPeriod" }
+        notes: { type: [string, "null"] }
+    Installation:
+      type: object
+      required: [id, status, blocked_reason, materials_checked_at, materials_checked_by_name, completed_at, completed_by_name,
+        exception_reason, cancel_reason, version, created_at, updated_at, team, visits, checklists_open, checklists_completed]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: "#/components/schemas/InstallationStatus" }
+        blocked_reason: { type: [string, "null"] }
+        materials_checked_at: { type: [string, "null"], format: date-time }
+        materials_checked_by_name: { type: [string, "null"] }
+        completed_at: { type: [string, "null"], format: date-time }
+        completed_by_name: { type: [string, "null"] }
+        exception_reason: { type: [string, "null"], description: "Preenchido só quando concluída por exceção autorizada." }
+        cancel_reason: { type: [string, "null"] }
+        version: { type: integer, minimum: 1 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        team: { type: array, items: { $ref: "#/components/schemas/InstallationMember" } }
+        visits: { type: array, items: { $ref: "#/components/schemas/InstallationVisit" } }
+        checklists_open: { type: integer, minimum: 0 }
+        checklists_completed: { type: integer, minimum: 0 }
+    InstallationList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Installation" } }
+    InstallationUpdate:
+      type: object
+      required: [version, status, blocked_reason, cancel_reason]
+      additionalProperties: false
+      properties:
+        version: { type: integer, minimum: 1 }
+        status: { $ref: "#/components/schemas/InstallationStatus" }
+        blocked_reason: { type: [string, "null"], maxLength: 500 }
+        cancel_reason: { type: [string, "null"], maxLength: 500 }
+    InstallationException:
+      type: object
+      required: [version, reason]
+      additionalProperties: false
+      properties:
+        version: { type: integer, minimum: 1 }
+        reason: { type: string, minLength: 10, maxLength: 1000 }
+    InstallationVisitCreate:
+      type: object
+      required: [visit_date, period, notes]
+      additionalProperties: false
+      properties:
+        visit_date: { type: string, format: date }
+        period: { $ref: "#/components/schemas/VisitPeriod" }
+        notes: { type: [string, "null"], maxLength: 500 }
+    AgendaEntry:
+      type: object
+      required: [visit_id, visit_date, period, notes, installation_id, installation_status, project_id, project_code, project_name]
+      additionalProperties: false
+      properties:
+        visit_id: { type: string, format: uuid }
+        visit_date: { type: string, format: date }
+        period: { $ref: "#/components/schemas/VisitPeriod" }
+        notes: { type: [string, "null"] }
+        installation_id: { type: string, format: uuid }
+        installation_status: { $ref: "#/components/schemas/InstallationStatus" }
+        project_id: { type: string, format: uuid }
+        project_code: { type: string }
+        project_name: { type: string }
+    Agenda:
+      type: object
+      required: [from, to, items]
+      additionalProperties: false
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        items: { type: array, items: { $ref: "#/components/schemas/AgendaEntry" } }

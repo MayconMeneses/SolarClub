@@ -98,7 +98,14 @@ func (h *Handlers) applyProjectChecklist(w http.ResponseWriter, r *http.Request)
 				return conflictError{"survey_closed", "Vistoria realizada ou cancelada não recebe checklist."}
 			}
 		}
-		if err := q.PchkCreate(ctx, dbgen.PchkCreateParams{ID: id, ProjectID: projectID, VersionID: v.ID, SurveyID: req.SurveyId,
+		if req.InstallationId != nil {
+			if _, err := lockActiveInstallation(ctx, q, projectID, *req.InstallationId); errors.Is(err, errNotFound) {
+				return invalidError{"installation_id", "not_found"}
+			} else if err != nil {
+				return err
+			}
+		}
+		if err := q.PchkCreate(ctx, dbgen.PchkCreateParams{ID: id, ProjectID: projectID, VersionID: v.ID, SurveyID: req.SurveyId, InstallationID: req.InstallationId,
 			CreatedByMembershipID: a.membership}); err != nil {
 			return err
 		}
@@ -290,7 +297,7 @@ func loadProjectChecklists(ctx context.Context, q *dbgen.Queries, projectID uuid
 		if err != nil {
 			return nil, err
 		}
-		dto := apitypes.ProjectChecklist{Id: c.ID, Status: apitypes.ProjectChecklistStatus(c.Status), SurveyId: c.SurveyID,
+		dto := apitypes.ProjectChecklist{Id: c.ID, Status: apitypes.ProjectChecklistStatus(c.Status), SurveyId: c.SurveyID, InstallationId: c.InstallationID,
 			TemplateId: c.TemplateID, TemplateName: c.TemplateName, VersionNumber: int(c.VersionNumber),
 			RequirementsSource: c.RequirementsSource, ClosedAt: c.ClosedAt, ClosedByName: c.ClosedByName,
 			Version: int(c.Version), CreatedAt: c.CreatedAt, Items: make([]apitypes.ProjectChecklistItem, 0, len(items))}

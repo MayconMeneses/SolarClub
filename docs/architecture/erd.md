@@ -21,6 +21,7 @@ Fonte da verdade: `apps/api/db/migrations/*.sql`. Este diagrama acompanha as mig
 - 00023 (ADR 0021, provisória): modelos de checklist (`checklist_templates`), versões imutáveis depois de publicadas (`checklist_versions`) e itens (`checklist_items`).
 - 00024 (ADR 0022, provisória): checklist aplicado ao projeto (`project_checklists`) e respostas (`checklist_responses`); vistoria com checklist aberto não fica realizada.
 - 00025 (ADR 0022, provisória): conclusão do checklist reconfere a foto no banco.
+- 00026 (ADR 0023, provisória): instalação (`installations`), equipe (`installation_assignments`), agenda (`installation_visits`) e checklist ligado à instalação.
 Convenções (Especificação Técnica §4.5–§4.6): UUID gerado no backend (UUIDv7), `timestamptz` em UTC,
 `tenant_id NOT NULL` + `UNIQUE (tenant_id, id)` em toda tabela de empresa, FKs compostas entre tabelas de empresa,
 estados como `text` com `CHECK`.
@@ -70,6 +71,10 @@ erDiagram
   site_surveys |o--o{ project_checklists : "realizada exige concluído"
   project_checklists ||--o{ checklist_responses : "uma por item; concluído é definitivo"
   documents |o--o{ checklist_responses : "foto do local verificada"
+  projects ||--o{ installations : "uma ativa por projeto"
+  installations ||--o{ installation_assignments : "só vinculados ao projeto"
+  installations ||--o{ installation_visits : "dia e período únicos"
+  installations |o--o{ project_checklists : "concluir exige concluído ou exceção"
 
   tenants { uuid id PK; text name; text status; text timezone }
   users { uuid id PK; text email_normalized UK; text display_name; text password_hash "fora do GRANT SELECT"; text status }

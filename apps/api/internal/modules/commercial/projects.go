@@ -151,6 +151,14 @@ func (h *Handlers) removeProjectMember(w http.ResponseWriter, r *http.Request) {
 	}
 	ev := audit.Event{Action: "project.member.remove", ResourceType: "project", ResourceID: &id}
 	err := h.manageMembers(r, p, id, func(ctx context.Context, q *dbgen.Queries, _ access) error {
+		// Quem está na equipe de uma instalação em andamento sai da equipe antes (ADR 0023).
+		assigned, err := q.InstMemberAssignedActive(ctx, dbgen.InstMemberAssignedActiveParams{ProjectID: id, MembershipID: member})
+		if err != nil {
+			return err
+		}
+		if assigned {
+			return conflictError{"member_assigned", "Tire a pessoa da equipe da instalação antes de desvinculá-la do projeto."}
+		}
 		n, err := q.PrjRemoveMember(ctx, dbgen.PrjRemoveMemberParams{ProjectID: id, MembershipID: member})
 		if err != nil {
 			return err

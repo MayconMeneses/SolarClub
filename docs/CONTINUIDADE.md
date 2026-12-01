@@ -313,6 +313,11 @@ com autor e data (auditadas), foto só verificada do projeto, concluído definit
 checklist ligado concluído. A fatia 5 encerra o plano do Release 2 provisório (ADR 0016). Cobertura complementar (migration 00025): reconferência da foto na conclusão, papéis e axe no WebKit.
 Próximo, pedido pelo dono: Release 3 provisório, fatia 6a (instalação, equipe, agenda e exceção autorizada).
 
+Fatia 6a (instalação, equipe e agenda, ADR 0023, migration 00026): feita em 2026-12-01. Estados da §11.3 até a conclusão,
+equipe só de vinculados, agenda no alcance, conclusão com checklist ou exceção autorizada (invariante 6 coberta).
+Próximas fatias do Release 3 dependem do dono: prestador externo com convite (e-mail adiado), seriais e
+comissionamento/dossiê (armazenamento S3 BLOCKED).
+
 ## 10. Próximas etapas sugeridas
 1. Quando o Pacote MVP chegar: comparar com o ADR 0011 (H4–H14) e migrar o comercial provisório.
 2. Escolher o provedor de armazenamento (S3 compatível) e de antivírus para ligar documentos em produção

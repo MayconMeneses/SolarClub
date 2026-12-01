@@ -39,6 +39,11 @@ const docs = useQuery({
   queryFn: () => call(() => api.GET('/api/v1/projects/{projectId}/documents', { params: { path: path.value } })),
 })
 const photos = computed(() => (docs.data.value?.items ?? []).filter((d) => d.kind === 'site_photo' && d.status === 'verified'))
+const installations = useQuery({
+  queryKey: ['installations', () => props.projectId],
+  queryFn: () => call(() => api.GET('/api/v1/projects/{projectId}/installations', { params: { path: path.value } })),
+})
+const activeInstallation = computed(() => installations.data.value?.items.find((i) => i.status !== 'completed' && i.status !== 'cancelled'))
 const scheduled = computed(() => (surveys.data.value?.items ?? []).filter((s) => s.status === 'scheduled'))
 const surveyLabel = (id: string | null) => {
   const s = surveys.data.value?.items.find((x) => x.id === id)
@@ -52,18 +57,21 @@ async function refresh() {
 
 const templateId = ref('')
 const surveyId = ref('')
+const installationId = ref('')
 const apply = useMutation({
   mutationFn: () =>
     call(() =>
       api.POST('/api/v1/projects/{projectId}/checklists', {
         params: { path: path.value, header: store.csrfHeader() },
-        body: { template_id: templateId.value, survey_id: surveyId.value || null },
+        body: { template_id: templateId.value, survey_id: surveyId.value || null, installation_id: installationId.value || null },
       }),
     ),
   onSuccess: async () => {
     templateId.value = ''
     surveyId.value = ''
+    installationId.value = ''
     await refresh()
+    await queryClient.invalidateQueries({ queryKey: ['installations'] })
   },
 })
 
@@ -131,6 +139,7 @@ const inputCls = 'h-11 w-full rounded-md border border-border-strong bg-surface 
         <p class="font-medium text-ink">{{ c.template_name }} · versão {{ c.version_number }} · {{ statusLabel[c.status] }}</p>
         <p class="text-sm text-ink-muted">
           <template v-if="c.survey_id">Ligado à {{ surveyLabel(c.survey_id) }}. </template>
+          <template v-if="c.installation_id">Ligado à instalação. </template>
           <template v-if="c.closed_at">{{ c.status === 'completed' ? 'Concluído' : 'Cancelado' }} em {{ formatDateTime(c.closed_at) }}<template v-if="c.closed_by_name"> por {{ c.closed_by_name }}</template>.</template>
         </p>
         <ol class="mt-3 divide-y divide-border">
@@ -195,7 +204,7 @@ const inputCls = 'h-11 w-full rounded-md border border-border-strong bg-surface 
 
     <form
       v-if="canWrite && !optionsForbidden"
-      class="mt-4 grid gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
+      class="mt-4 grid gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
       novalidate
       data-testid="checklist-apply"
       @submit.prevent="templateId && apply.mutate()"
@@ -214,11 +223,18 @@ const inputCls = 'h-11 w-full rounded-md border border-border-strong bg-surface 
           <option v-for="s in scheduled" :key="s.id" :value="s.id">Vistoria de {{ formatDate(s.scheduled_for) }}</option>
         </select>
       </div>
+      <div class="grid gap-1.5">
+        <label for="ck-installation" class="text-sm font-medium text-ink">Ligar à instalação (opcional)</label>
+        <select id="ck-installation" v-model="installationId" :class="inputCls">
+          <option value="">Sem instalação</option>
+          <option v-if="activeInstallation" :value="activeInstallation.id">Instalação em andamento</option>
+        </select>
+      </div>
       <UiButton type="submit" :disabled="!templateId" :loading="apply.isPending.value">Aplicar checklist</UiButton>
-      <p v-if="options.data.value && options.data.value.items.length === 0" class="text-sm text-ink-muted sm:col-span-3">
+      <p v-if="options.data.value && options.data.value.items.length === 0" class="text-sm text-ink-muted sm:col-span-4">
         Nenhum modelo publicado. A administração da empresa publica modelos em Checklists.
       </p>
-      <UiAlert v-if="apply.isError.value" tone="danger" class="sm:col-span-3">{{ checklistError(apply.error.value) }}</UiAlert>
+      <UiAlert v-if="apply.isError.value" tone="danger" class="sm:col-span-4">{{ checklistError(apply.error.value) }}</UiAlert>
     </form>
 
     <UiConfirmDialog

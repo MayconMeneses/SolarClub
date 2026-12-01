@@ -42,7 +42,8 @@ na vistoria.
   - Escopo de projeto (só projetos vinculados): engenharia, coordenador de instalação e técnico interno.
   - A leitura segue `project.record.read`; o vendedor da venda lê.
 - **NOT_RUN — invariante 6 / §11.3:** "exceção autorizada com motivo e auditoria" trata da conclusão da instalação,
-  que ainda não existe. Não foi criado estado de instalação para cumprir a regra.
+  que ainda não existe. Não foi criado estado de instalação para cumprir a regra. **Atualização:** coberta pelo
+  ADR 0023 (instalação com portão de conclusão e exceção autorizada).
 
 ## Evidência
 - **Cobertura complementar (2026-12-01):**

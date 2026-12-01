@@ -132,8 +132,8 @@ func (q *Queries) PchkClose(ctx context.Context, arg PchkCloseParams) error {
 }
 
 const pchkCreate = `-- name: PchkCreate :exec
-INSERT INTO project_checklists (id, tenant_id, project_id, version_id, survey_id, created_by_membership_id)
-VALUES ($1, app_current_tenant(), $2, $3, $4, $5)
+INSERT INTO project_checklists (id, tenant_id, project_id, version_id, survey_id, installation_id, created_by_membership_id)
+VALUES ($1, app_current_tenant(), $2, $3, $4, $5, $6)
 `
 
 type PchkCreateParams struct {
@@ -141,6 +141,7 @@ type PchkCreateParams struct {
 	ProjectID             uuid.UUID
 	VersionID             uuid.UUID
 	SurveyID              *uuid.UUID
+	InstallationID        *uuid.UUID
 	CreatedByMembershipID uuid.UUID
 }
 
@@ -150,6 +151,7 @@ func (q *Queries) PchkCreate(ctx context.Context, arg PchkCreateParams) error {
 		arg.ProjectID,
 		arg.VersionID,
 		arg.SurveyID,
+		arg.InstallationID,
 		arg.CreatedByMembershipID,
 	)
 	return err
@@ -290,7 +292,7 @@ func (q *Queries) PchkLatestOfTemplate(ctx context.Context, templateID uuid.UUID
 }
 
 const pchkList = `-- name: PchkList :many
-SELECT c.id, c.status, c.survey_id, c.version_id, t.id AS template_id, t.name AS template_name, v.number AS version_number,
+SELECT c.id, c.status, c.survey_id, c.installation_id, c.version_id, t.id AS template_id, t.name AS template_name, v.number AS version_number,
        v.requirements_source, c.closed_at, u.display_name AS closed_by_name, c.version, c.created_at
 FROM project_checklists c
 JOIN checklist_versions v ON v.tenant_id = c.tenant_id AND v.id = c.version_id
@@ -312,6 +314,7 @@ type PchkListRow struct {
 	ID                 uuid.UUID
 	Status             string
 	SurveyID           *uuid.UUID
+	InstallationID     *uuid.UUID
 	VersionID          uuid.UUID
 	TemplateID         uuid.UUID
 	TemplateName       string
@@ -336,6 +339,7 @@ func (q *Queries) PchkList(ctx context.Context, arg PchkListParams) ([]PchkListR
 			&i.ID,
 			&i.Status,
 			&i.SurveyID,
+			&i.InstallationID,
 			&i.VersionID,
 			&i.TemplateID,
 			&i.TemplateName,

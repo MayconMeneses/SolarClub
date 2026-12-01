@@ -16,6 +16,7 @@ const byCode: Record<string, string> = {
   fact_already_recorded: 'Este fato já foi registrado neste projeto.',
   survey_closed: 'Esta vistoria já foi registrada ou cancelada e não muda mais.',
   checklist_incomplete: 'Conclua o checklist ligado a esta vistoria antes de registrá-la como realizada.',
+  member_assigned: 'Tire a pessoa da equipe da instalação antes de desvinculá-la do projeto.',
   site_exists: 'Este projeto já tem local cadastrado. Recarregue a página para editar.',
   cost_closed: 'Este custo já foi pago ou cancelado e não muda mais.',
   invalid_transition: 'O custo só avança (estimado, comprometido, pago) e não muda de valor depois de comprometido.',

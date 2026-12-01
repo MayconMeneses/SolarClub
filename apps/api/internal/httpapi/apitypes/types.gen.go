@@ -312,6 +312,39 @@ func (e HealthStatusStatus) Valid() bool {
 	}
 }
 
+// Defines values for InstallationStatus.
+const (
+	InstallationStatusBlocked         InstallationStatus = "blocked"
+	InstallationStatusCancelled       InstallationStatus = "cancelled"
+	InstallationStatusCompleted       InstallationStatus = "completed"
+	InstallationStatusInField         InstallationStatus = "in_field"
+	InstallationStatusMaterialChecked InstallationStatus = "material_checked"
+	InstallationStatusPlanned         InstallationStatus = "planned"
+	InstallationStatusTeamConfirmed   InstallationStatus = "team_confirmed"
+)
+
+// Valid indicates whether the value is a known member of the InstallationStatus enum.
+func (e InstallationStatus) Valid() bool {
+	switch e {
+	case InstallationStatusBlocked:
+		return true
+	case InstallationStatusCancelled:
+		return true
+	case InstallationStatusCompleted:
+		return true
+	case InstallationStatusInField:
+		return true
+	case InstallationStatusMaterialChecked:
+		return true
+	case InstallationStatusPlanned:
+		return true
+	case InstallationStatusTeamConfirmed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MemberStatus.
 const (
 	MemberStatusActive    MemberStatus = "active"
@@ -762,6 +795,27 @@ func (e TimelineItemSource) Valid() bool {
 	}
 }
 
+// Defines values for VisitPeriod.
+const (
+	Afternoon VisitPeriod = "afternoon"
+	FullDay   VisitPeriod = "full_day"
+	Morning   VisitPeriod = "morning"
+)
+
+// Valid indicates whether the value is a known member of the VisitPeriod enum.
+func (e VisitPeriod) Valid() bool {
+	switch e {
+	case Afternoon:
+		return true
+	case FullDay:
+		return true
+	case Morning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Activity defines model for Activity.
 type Activity struct {
 	AuthorMembershipId openapi_types.UUID `json:"author_membership_id"`
@@ -786,6 +840,26 @@ type ActivityKind string
 // ActivityList defines model for ActivityList.
 type ActivityList struct {
 	Items []Activity `json:"items"`
+}
+
+// Agenda defines model for Agenda.
+type Agenda struct {
+	From  openapi_types.Date `json:"from"`
+	Items []AgendaEntry      `json:"items"`
+	To    openapi_types.Date `json:"to"`
+}
+
+// AgendaEntry defines model for AgendaEntry.
+type AgendaEntry struct {
+	InstallationId     openapi_types.UUID `json:"installation_id"`
+	InstallationStatus InstallationStatus `json:"installation_status"`
+	Notes              *string            `json:"notes"`
+	Period             VisitPeriod        `json:"period"`
+	ProjectCode        string             `json:"project_code"`
+	ProjectId          openapi_types.UUID `json:"project_id"`
+	ProjectName        string             `json:"project_name"`
+	VisitDate          openapi_types.Date `json:"visit_date"`
+	VisitId            openapi_types.UUID `json:"visit_id"`
 }
 
 // ChecklistAnswer defines model for ChecklistAnswer.
@@ -1036,6 +1110,71 @@ type HealthStatus struct {
 // HealthStatusStatus defines model for HealthStatus.Status.
 type HealthStatusStatus string
 
+// Installation defines model for Installation.
+type Installation struct {
+	BlockedReason       *string    `json:"blocked_reason"`
+	CancelReason        *string    `json:"cancel_reason"`
+	ChecklistsCompleted int        `json:"checklists_completed"`
+	ChecklistsOpen      int        `json:"checklists_open"`
+	CompletedAt         *time.Time `json:"completed_at"`
+	CompletedByName     *string    `json:"completed_by_name"`
+	CreatedAt           time.Time  `json:"created_at"`
+
+	// ExceptionReason Preenchido só quando concluída por exceção autorizada.
+	ExceptionReason        *string              `json:"exception_reason"`
+	Id                     openapi_types.UUID   `json:"id"`
+	MaterialsCheckedAt     *time.Time           `json:"materials_checked_at"`
+	MaterialsCheckedByName *string              `json:"materials_checked_by_name"`
+	Status                 InstallationStatus   `json:"status"`
+	Team                   []InstallationMember `json:"team"`
+	UpdatedAt              time.Time            `json:"updated_at"`
+	Version                int                  `json:"version"`
+	Visits                 []InstallationVisit  `json:"visits"`
+}
+
+// InstallationException defines model for InstallationException.
+type InstallationException struct {
+	Reason  string `json:"reason"`
+	Version int    `json:"version"`
+}
+
+// InstallationList defines model for InstallationList.
+type InstallationList struct {
+	Items []Installation `json:"items"`
+}
+
+// InstallationMember defines model for InstallationMember.
+type InstallationMember struct {
+	DisplayName  string             `json:"display_name"`
+	MembershipId openapi_types.UUID `json:"membership_id"`
+}
+
+// InstallationStatus defines model for InstallationStatus.
+type InstallationStatus string
+
+// InstallationUpdate defines model for InstallationUpdate.
+type InstallationUpdate struct {
+	BlockedReason *string            `json:"blocked_reason"`
+	CancelReason  *string            `json:"cancel_reason"`
+	Status        InstallationStatus `json:"status"`
+	Version       int                `json:"version"`
+}
+
+// InstallationVisit defines model for InstallationVisit.
+type InstallationVisit struct {
+	Id        openapi_types.UUID `json:"id"`
+	Notes     *string            `json:"notes"`
+	Period    VisitPeriod        `json:"period"`
+	VisitDate openapi_types.Date `json:"visit_date"`
+}
+
+// InstallationVisitCreate defines model for InstallationVisitCreate.
+type InstallationVisitCreate struct {
+	Notes     *string            `json:"notes"`
+	Period    VisitPeriod        `json:"period"`
+	VisitDate openapi_types.Date `json:"visit_date"`
+}
+
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
 	Email    string `json:"email"`
@@ -1196,6 +1335,7 @@ type ProjectChecklist struct {
 	ClosedByName       *string                `json:"closed_by_name"`
 	CreatedAt          time.Time              `json:"created_at"`
 	Id                 openapi_types.UUID     `json:"id"`
+	InstallationId     *openapi_types.UUID    `json:"installation_id"`
 	Items              []ProjectChecklistItem `json:"items"`
 	RequirementsSource *string                `json:"requirements_source"`
 	Status             ProjectChecklistStatus `json:"status"`
@@ -1208,8 +1348,9 @@ type ProjectChecklist struct {
 
 // ProjectChecklistCreate defines model for ProjectChecklistCreate.
 type ProjectChecklistCreate struct {
-	SurveyId   *openapi_types.UUID `json:"survey_id,omitempty"`
-	TemplateId openapi_types.UUID  `json:"template_id"`
+	InstallationId *openapi_types.UUID `json:"installation_id,omitempty"`
+	SurveyId       *openapi_types.UUID `json:"survey_id,omitempty"`
+	TemplateId     openapi_types.UUID  `json:"template_id"`
 }
 
 // ProjectChecklistItem Item da versão fixada e a resposta atual (campos de resposta null = sem resposta).
@@ -1712,6 +1853,9 @@ type UploadIntentCreate struct {
 	Size         int64               `json:"size"`
 }
 
+// VisitPeriod defines model for VisitPeriod.
+type VisitPeriod string
+
 // CsrfToken defines model for CsrfToken.
 type CsrfToken = string
 
@@ -1724,11 +1868,17 @@ type CustomerId = openapi_types.UUID
 // DocumentId defines model for DocumentId.
 type DocumentId = openapi_types.UUID
 
+// InstallationIdPath defines model for InstallationIdPath.
+type InstallationIdPath = openapi_types.UUID
+
 // Limit defines model for Limit.
 type Limit = int
 
 // OpportunityId defines model for OpportunityId.
 type OpportunityId = openapi_types.UUID
+
+// ProjectIdPath defines model for ProjectIdPath.
+type ProjectIdPath = openapi_types.UUID
 
 // ProposalId defines model for ProposalId.
 type ProposalId = openapi_types.UUID
@@ -1738,6 +1888,12 @@ type TemplateId = openapi_types.UUID
 
 // VersionNumber defines model for VersionNumber.
 type VersionNumber = int
+
+// GetAgendaParams defines parameters for GetAgenda.
+type GetAgendaParams struct {
+	From *openapi_types.Date `form:"from,omitempty" json:"from,omitempty"`
+	Days *int                `form:"days,omitempty" json:"days,omitempty"`
+}
 
 // LogoutParams defines parameters for Logout.
 type LogoutParams struct {
@@ -1926,6 +2082,48 @@ type RecordProjectFactParams struct {
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
 
+// PlanInstallationParams defines parameters for PlanInstallation.
+type PlanInstallationParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// UpdateInstallationParams defines parameters for UpdateInstallation.
+type UpdateInstallationParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// CompleteInstallationWithExceptionParams defines parameters for CompleteInstallationWithException.
+type CompleteInstallationWithExceptionParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// UnassignInstallationMemberParams defines parameters for UnassignInstallationMember.
+type UnassignInstallationMemberParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// AssignInstallationMemberParams defines parameters for AssignInstallationMember.
+type AssignInstallationMemberParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// AddInstallationVisitParams defines parameters for AddInstallationVisit.
+type AddInstallationVisitParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// RemoveInstallationVisitParams defines parameters for RemoveInstallationVisit.
+type RemoveInstallationVisitParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
 // AddProjectMemberParams defines parameters for AddProjectMember.
 type AddProjectMemberParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
@@ -2063,6 +2261,15 @@ type CreateProjectUploadIntentJSONRequestBody = UploadIntentCreate
 
 // RecordProjectFactJSONRequestBody defines body for RecordProjectFact for application/json ContentType.
 type RecordProjectFactJSONRequestBody = ProjectFactCreate
+
+// UpdateInstallationJSONRequestBody defines body for UpdateInstallation for application/json ContentType.
+type UpdateInstallationJSONRequestBody = InstallationUpdate
+
+// CompleteInstallationWithExceptionJSONRequestBody defines body for CompleteInstallationWithException for application/json ContentType.
+type CompleteInstallationWithExceptionJSONRequestBody = InstallationException
+
+// AddInstallationVisitJSONRequestBody defines body for AddInstallationVisit for application/json ContentType.
+type AddInstallationVisitJSONRequestBody = InstallationVisitCreate
 
 // AddProjectMemberJSONRequestBody defines body for AddProjectMember for application/json ContentType.
 type AddProjectMemberJSONRequestBody = ProjectMemberAdd

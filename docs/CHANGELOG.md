@@ -1,5 +1,13 @@
 # Histórico de mudanças
 
+## 2026-12-01 — Release 3 provisório, fatia 6a: instalação, equipe e agenda (ADR 0023)
+- Migration 00026: `installations` (planejada → equipe confirmada → material conferido → em campo ↔ bloqueada →
+  concluída | cancelada), `installation_assignments` (só vinculados ao projeto) e `installation_visits` (dias de campo).
+- Conclusão exige checklist ligado concluído e nenhum aberto, salvo exceção autorizada (proprietário e administrador),
+  com motivo e auditoria própria. Gatilhos no banco.
+- Permissões `project.installation.write` (coordenador de instalação no projeto) e `project.installation.exception`.
+  Contrato 0.15.0. Telas: painel "Instalação" no projeto e página "Agenda".
+
 ## 2026-12-01 — Cobertura dos checklists (ADR 0022)
 - Migration 00025: a conclusão do checklist confere de novo, no banco, que cada foto ainda é foto verificada do projeto.
 - Testes novos: reconferência da foto na conclusão (API e banco) e papéis (gestor comercial, financeiro, técnico

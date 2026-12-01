@@ -147,6 +147,43 @@ type Document struct {
 	VerifiedAt             *time.Time
 }
 
+type Installation struct {
+	ID                    uuid.UUID
+	TenantID              uuid.UUID
+	ProjectID             uuid.UUID
+	Status                string
+	BlockedReason         *string
+	MaterialsCheckedAt    *time.Time
+	MaterialsCheckedBy    *uuid.UUID
+	CompletedAt           *time.Time
+	CompletedBy           *uuid.UUID
+	ExceptionReason       *string
+	CancelReason          *string
+	Version               int32
+	CreatedByMembershipID uuid.UUID
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+}
+
+type InstallationAssignment struct {
+	TenantID              uuid.UUID
+	InstallationID        uuid.UUID
+	MembershipID          uuid.UUID
+	CreatedByMembershipID uuid.UUID
+	CreatedAt             time.Time
+}
+
+type InstallationVisit struct {
+	ID                    uuid.UUID
+	TenantID              uuid.UUID
+	InstallationID        uuid.UUID
+	VisitDate             pgtype.Date
+	Period                string
+	Notes                 *string
+	CreatedByMembershipID uuid.UUID
+	CreatedAt             time.Time
+}
+
 type Opportunity struct {
 	ID                  uuid.UUID
 	TenantID            uuid.UUID
@@ -260,6 +297,7 @@ type ProjectChecklist struct {
 	CreatedByMembershipID uuid.UUID
 	CreatedAt             time.Time
 	UpdatedAt             time.Time
+	InstallationID        *uuid.UUID
 }
 
 type ProjectCost struct {

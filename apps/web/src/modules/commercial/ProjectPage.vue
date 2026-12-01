@@ -5,6 +5,7 @@ import { api, call } from '@/shared/api/client'
 import { useSession } from '@/shared/session/session'
 import UiAlert from '@/shared/ui/UiAlert.vue'
 import ChecklistsPanel from '@/modules/checklists/ChecklistsPanel.vue'
+import InstallationPanel from '@/modules/installations/InstallationPanel.vue'
 import CostsPanel from './CostsPanel.vue'
 import DocumentsPanel from './DocumentsPanel.vue'
 import PendingsPanel from './PendingsPanel.vue'
@@ -70,6 +71,7 @@ const project = useQuery({
       </div>
       <p v-if="!hasValues" class="mt-2 text-sm text-ink-muted" data-testid="no-values">Valores visíveis só para o comercial e o financeiro.</p>
       <SitePanel class="mt-8" :project-id="id" />
+      <InstallationPanel class="mt-8" :project-id="id" />
       <ChecklistsPanel class="mt-8" :project-id="id" />
       <PendingsPanel v-if="can('project.pending.read', 'self')" class="mt-8" :project-id="id" />
       <CostsPanel v-if="can('project.cost.read', 'tenant')" class="mt-8" :project-id="id" />
