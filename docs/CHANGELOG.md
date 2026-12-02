@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-02 — Armazenamento Cloudflare R2 (ADR 0025)
+- Driver `STORAGE_DRIVER=s3` (minio-go) para o Cloudflare R2: gravação com limite e SHA-256 antes de subir, uso único,
+  bucket privado (o navegador só fala com a API). API e worker conferem o bucket ao iniciar.
+- Testes contra servidor S3 em memória (gofakes3, só teste). Runbook `docs/runbooks/cloudflare-r2.md`.
+- Antivírus continua pendente: documentos em produção ainda não ligam.
+
 ## 2026-12-01 — Release 3 provisório, fatia 6b: equipamentos com número de série (ADR 0024)
 - Migration 00027: `serialized_assets` (serial imutável; instalado → substituído | anulado) e `asset_events` (só
   inclusão). Substituir guarda o anterior ligado ao novo; o mesmo serial não fica instalado duas vezes na empresa.

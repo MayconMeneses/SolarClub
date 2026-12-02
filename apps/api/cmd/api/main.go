@@ -46,6 +46,12 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	cctx, ccancel := context.WithTimeout(ctx, 10*time.Second)
+	err = docs.Check(cctx)
+	ccancel()
+	if err != nil {
+		return fmt.Errorf("armazenamento de documentos inacessível: %w", err)
+	}
 	pctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	pool, err := pgxpool.New(pctx, cfg.DatabaseURL)
 	cancel()

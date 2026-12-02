@@ -43,6 +43,12 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("configuração de documentos inválida:\n%w", err)
 	}
+	cctx, ccancel := context.WithTimeout(ctx, 10*time.Second)
+	err = docs.Check(cctx)
+	ccancel()
+	if err != nil {
+		return fmt.Errorf("armazenamento de documentos inacessível: %w", err)
+	}
 	client, err := jobs.NewWorkerClient(pool, jobs.WorkerOptions{Logger: log,
 		Extra: []jobs.Extra{commercial.RegisterWorkers(pool, docs, log)}, ExtraPeriodic: commercial.PeriodicJobs()})
 	if err != nil {

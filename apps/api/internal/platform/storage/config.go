@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -43,7 +44,22 @@ func LoadRuntime(getenv func(string) string) (Runtime, error) {
 		}
 		rt.Store = Local{Dir: dir}
 	case "s3":
-		errs = append(errs, errors.New("STORAGE_DRIVER=s3 ainda não implementado: depende da escolha do provedor (ADR 0013)"))
+		// Cloudflare R2 ou outro compatível com S3 (ADR 0025). Em produção, só https.
+		host, secure, err := endpointHost(getenv("S3_ENDPOINT"))
+		switch {
+		case err != nil:
+			errs = append(errs, fmt.Errorf("S3_ENDPOINT obrigatório e válido: %v", err))
+		case !secure && env == "production":
+			errs = append(errs, errors.New("S3_ENDPOINT precisa de https em produção"))
+		default:
+			s3, err := NewS3(S3Config{Endpoint: host, Insecure: !secure, Bucket: getenv("S3_BUCKET"), Region: getenv("S3_REGION"),
+				AccessKey: getenv("S3_ACCESS_KEY_ID"), SecretKey: getenv("S3_SECRET_ACCESS_KEY"), TmpDir: getenv("STORAGE_TMP_DIR")})
+			if err != nil {
+				errs = append(errs, errors.New("S3_BUCKET, S3_ACCESS_KEY_ID e S3_SECRET_ACCESS_KEY obrigatórios com STORAGE_DRIVER=s3"))
+			} else {
+				rt.Store = s3
+			}
+		}
 	default:
 		errs = append(errs, fmt.Errorf("STORAGE_DRIVER inválido: %q", driver))
 	}
@@ -75,4 +91,12 @@ func LoadRuntime(getenv func(string) string) (Runtime, error) {
 		return Runtime{}, errors.Join(errs...)
 	}
 	return rt, nil
+}
+
+// Check confere, ao iniciar, que o armazenamento responde (bucket existe e credenciais valem). Local: nada a conferir.
+func (rt Runtime) Check(ctx context.Context) error {
+	if c, ok := rt.Store.(interface{ Check(context.Context) error }); ok && rt.Enabled {
+		return c.Check(ctx)
+	}
+	return nil
 }

@@ -334,4 +334,8 @@ externo (e-mail) e comissionamento/dossiê (armazenamento S3), dependentes do do
 - Links quebrados (item 19): `e2e/links.spec.ts` (varredura automática; mutação detectada). axe no WebKit com
   `E2E_AXE_ALL=1` nas telas novas: sem violações.
 - Repositório: privado (404 de fora). Tornar público é decisão do dono.
-- Continuam com o dono: armazenamento S3 e antivírus (ADR 0013), provedor de e-mail, Pacote MVP, compactação dos VHDs.
+- Decisões do dono em 2026-12-02: Cloudflare R2 (feito, ADR 0025; falta a conta e as chaves, e o antivírus); e-mail
+  depois; tornar o repositório público (varredura de segredos no histórico limpa; a mudança é feita pelo dono no GitHub);
+  compactar os VHDs (o WSL recusou o modo esparso por risco de corrupção; script com diskpart em
+  `%USERPROFILE%\.solar-dev\compactar-discos.ps1`, a rodar como administrador pelo dono).
+- Continuam com o dono: antivírus, provedor de e-mail, Pacote MVP, dados da empresa e revisão jurídica da política e dos termos.

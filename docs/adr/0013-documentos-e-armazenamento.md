@@ -36,8 +36,8 @@ provedor de armazenamento compatível com S3 e o de antivírus dependem da escol
 - **H21 — Limite** de 20 MB por arquivo (`DOCUMENT_MAX_BYTES`).
 
 ## Pendências (BLOCKED na escolha do provedor)
-- Driver S3 real (bucket privado, bloqueio de acesso público, URL pré-assinada do provedor). Ao ligar, o domínio
-  do bucket entra no `connect-src` da CSP.
+- ~~Driver S3 real~~ — feito em 2026-12-02 (ADR 0025, Cloudflare R2). O navegador não fala com o bucket (os links
+  continuam passando pela API), então a CSP não muda.
 - Antivírus real no worker.
 - ~~Limpeza física~~ — feita em 2026-11-28 (migration 00017): job periódico do worker (a cada hora) chama
   `documents_expire_stale`, que percorre as empresas ativando o contexto de cada uma (o RLS continua valendo);
