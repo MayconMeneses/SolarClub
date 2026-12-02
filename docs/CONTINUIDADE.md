@@ -252,7 +252,7 @@ de dados).
   rota, só no Chromium; e o worker busca a navegação com `cache: 'no-store'`). Depois: PWA 24/24 nos 4 navegadores,
   Firefox 15/15 (a11y + comercial) e rodada completa final 63/63.
 - README com capturas de tela (`docs/images`, dados sintéticos) geradas por `e2e/readme-shots.spec.ts`.
-- Repositório: https://github.com/MayconMeneses/SolarClub (público para consulta, todos os direitos reservados;
+- Repositório: https://github.com/MayconMeneses/SolarClub (**privado**: conferido em 2026-12-01, responde 404 de fora; todos os direitos reservados;
   ver `LICENSE`), branch `main`. Commits com o e-mail privado do GitHub.
 
 ## 14. Documentos — 2026-11-27 (ADR 0013, provisório)
@@ -328,3 +328,10 @@ externo (e-mail) e comissionamento/dossiê (armazenamento S3), dependentes do do
    (ADR 0013, BLOCKED).
 3. Despacho externo do outbox (`published_at`) quando houver integração (e-mail/WhatsApp adiados).
 
+## 16. Pendências do dono — revisão em 2026-12-01
+- Política de privacidade e termos: rascunhos em `docs/legal/*-rascunho.md`. Aguardam dados da empresa, decisões
+  (papel controlador/operador, bases legais, prazos, suboperadores) e revisão de advogado antes de virar página pública.
+- Links quebrados (item 19): `e2e/links.spec.ts` (varredura automática; mutação detectada). axe no WebKit com
+  `E2E_AXE_ALL=1` nas telas novas: sem violações.
+- Repositório: privado (404 de fora). Tornar público é decisão do dono.
+- Continuam com o dono: armazenamento S3 e antivírus (ADR 0013), provedor de e-mail, Pacote MVP, compactação dos VHDs.
