@@ -190,8 +190,9 @@ func (h *Handlers) assignProjectTicket(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		if closedTicket(cur.Status) {
-			return conflictError{"ticket_closed", "Chamado resolvido ou fechado não muda de responsável"}
+		// Resolvido ainda aceita responsável: a reabertura exige um (ADR 0026).
+		if cur.Status == "closed" {
+			return conflictError{"ticket_closed", "Chamado fechado não muda de responsável"}
 		}
 		member := req.MembershipId
 		eligible, err := q.TicketAssigneeEligible(ctx, dbgen.TicketAssigneeEligibleParams{MembershipID: member, ProjectID: projectID})

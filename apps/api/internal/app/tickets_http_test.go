@@ -136,6 +136,11 @@ func TestServiceTickets(t *testing.T) {
 	expectStatus(t, "técnico atribui", res, body, http.StatusForbidden)
 	res, body = assign(c.post, tk.Version, c.ten.SellerMember)
 	expectField(t, "vendedor não é elegível", res, body, "membership_id", "not_eligible")
+	// Vinculado ao projeto, mas sem permissão de chamados (financeiro): não pode ser responsável.
+	res, body = cs.owner.do(http.MethodPost, cs.path+"/members", map[string]any{"membership_id": c.ten.FinanceMember})
+	expectStatus(t, "vincular financeiro", res, body, http.StatusOK)
+	res, body = assign(c.post, tk.Version, c.ten.FinanceMember)
+	expectField(t, "financeiro vinculado não é elegível", res, body, "membership_id", "not_eligible")
 	res, body = assign(c.post, tk.Version, c.ten.Seller2Member)
 	expectStatus(t, "atribuir técnico", res, body, http.StatusOK)
 	mustJSON(t, body, &tk)
@@ -168,8 +173,10 @@ func TestServiceTickets(t *testing.T) {
 	if tk.Status != "resolved" || tk.ResolvedAt == nil || tk.NextAction != nil || tk.Resolution == nil || tk.Priority != "urgent" {
 		t.Fatalf("resolvido: %s", body)
 	}
-	res, body = assign(c.post, tk.Version, c.ten.EngineerMember)
-	expectProblem(t, "reatribuir resolvido", res, body, http.StatusConflict, "ticket_closed")
+	// Resolvido ainda aceita responsável (a reabertura exige um).
+	res, body = assign(c.post, tk.Version, c.ten.Seller2Member)
+	expectStatus(t, "reatribuir resolvido", res, body, http.StatusOK)
+	mustJSON(t, body, &tk)
 
 	// Reabrir (desvio do ADR 0026) limpa a resolução; resolver de novo e fechar.
 	res, body = c.patch(c.tech, tk, "in_progress", map[string]any{"note": "Voltou a desligar"})
@@ -189,6 +196,8 @@ func TestServiceTickets(t *testing.T) {
 	}
 	res, body = c.patch(c.post, tk, "closed", map[string]any{"resolution": "Outra"})
 	expectProblem(t, "alterar fechado", res, body, http.StatusConflict, "ticket_closed")
+	res, body = assign(c.post, tk.Version, c.ten.EngineerMember)
+	expectProblem(t, "reatribuir fechado", res, body, http.StatusConflict, "ticket_closed")
 	res, body = cs.owner.do(http.MethodDelete, cs.path+"/members/"+c.ten.Seller2Member.String(), nil)
 	expectStatus(t, "desvincular depois de fechado", res, body, http.StatusNoContent)
 
@@ -197,11 +206,11 @@ func TestServiceTickets(t *testing.T) {
 	expectStatus(t, "ler chamado", res, body, http.StatusOK)
 	mustJSON(t, body, &tk)
 	// aberto, triado, atribuído (responsável), atribuído (estado), aguardando peça, em atendimento, resolvido,
-	// reaberto, resolvido, fechado.
-	if len(tk.Events) != 10 {
+	// responsável de novo, reaberto, resolvido, fechado.
+	if len(tk.Events) != 11 {
 		t.Fatalf("trilha: %d eventos: %s", len(tk.Events), body)
 	}
-	if n := ownerQueryInt(t, c.ten.ID, "SELECT count(*) FROM audit_events WHERE action LIKE 'project.ticket.%' AND action IN ('project.ticket.open', 'project.ticket.update', 'project.ticket.assign') AND outcome = 'success'"); n != 10 {
+	if n := ownerQueryInt(t, c.ten.ID, "SELECT count(*) FROM audit_events WHERE action LIKE 'project.ticket.%' AND action IN ('project.ticket.open', 'project.ticket.update', 'project.ticket.assign') AND outcome = 'success'"); n != 11 {
 		t.Fatalf("auditoria: %d", n)
 	}
 
@@ -301,4 +310,25 @@ func TestServiceTicketsDatabaseAndReach(t *testing.T) {
 		strings.Replace(upd, "%s", "status = 'resolved', resolved_at = now(), next_action = NULL, next_action_due = NULL", 1), late.Id, c.ten.OwnerMember)
 	requireAppSQLState(t, c.ten, "trocar projeto", "23514",
 		strings.Replace(upd, "%s", "project_id = '"+cs.project.Id.String()+"'", 1), late.Id, c.ten.OwnerMember)
+
+	// Chamado inválido é resolvido direto do "aberto", mas resolver exige responsável (API e banco); com ele, reabrir funciona.
+	lp := other.path + "/tickets/" + late.Id.String()
+	patchLate := func(version int, status string, resolution any) (*http.Response, []byte) {
+		return cs.owner.do(http.MethodPatch, lp, map[string]any{"version": version, "title": late.Title, "description": late.Description,
+			"priority": late.Priority, "status": status, "next_action": "Retornar", "next_action_due": "2030-01-01", "resolution": resolution, "note": nil})
+	}
+	res, body = patchLate(late.Version, "resolved", "Duplicado de outro chamado")
+	expectField(t, "resolver sem responsável", res, body, "assignee", "required")
+	res, body = c.post.do(http.MethodPut, lp+"/assignee", map[string]any{"version": late.Version, "membership_id": c.ten.EngineerMember})
+	expectStatus(t, "responsável no aberto", res, body, http.StatusOK)
+	mustJSON(t, body, &late)
+	res, body = patchLate(late.Version, "resolved", "Duplicado de outro chamado")
+	expectStatus(t, "resolver direto do aberto", res, body, http.StatusOK)
+	mustJSON(t, body, &late)
+	res, body = patchLate(late.Version, "in_progress", nil)
+	expectStatus(t, "reabrir", res, body, http.StatusOK)
+	mustJSON(t, body, &late)
+	if late.Resolution != nil || late.AssigneeMembershipId == nil {
+		t.Fatalf("reaberto: %+v", late)
+	}
 }

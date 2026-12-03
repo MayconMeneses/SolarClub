@@ -180,7 +180,7 @@ const assign = useMutation({
             <UiButton size="sm" variant="secondary" :aria-label="`Atualizar chamado ${t.title}`" @click="startEdit(t)">Atualizar</UiButton>
           </div>
           <div v-if="editing?.id === t.id" class="grid gap-3 rounded-md border border-border p-3" :data-testid="`ticket-edit-${t.title}`">
-            <form v-if="canAssign && !isClosed(t.status)" class="flex flex-wrap items-end gap-2" novalidate @submit.prevent="edit.assignee && assign.mutate(t)">
+            <form v-if="canAssign" class="flex flex-wrap items-end gap-2" novalidate @submit.prevent="edit.assignee && assign.mutate(t)">
               <UiSelect v-model="edit.assignee" label="Responsável" :options="[{ value: '', label: 'Escolha' }, ...assigneeOptions]" class="min-w-56" />
               <UiButton type="submit" size="sm" variant="secondary" :loading="assign.isPending.value">Definir responsável</UiButton>
             </form>

@@ -57,17 +57,18 @@ LEFT JOIN users au ON au.id = am.user_id
 WHERE e.tenant_id = app_current_tenant() AND e.ticket_id = @ticket_id
 ORDER BY e.occurred_at, e.id;
 
--- Quem pode ser responsável: membro ativo vinculado ao projeto ou com chamados no escopo da empresa.
+-- Quem pode ser responsável: membro ativo com ticket.record.write no escopo da empresa, ou com essa permissão em
+-- escopo de projeto e vinculado ao projeto. Vinculado sem a permissão (ex.: financeiro) não vê chamados.
 -- name: TicketAssigneeEligible :one
 SELECT EXISTS (
   SELECT 1 FROM tenant_memberships tm
+  JOIN role_assignments ra ON ra.tenant_id = tm.tenant_id AND ra.membership_id = tm.id AND ra.revoked_at IS NULL
+   AND ra.valid_from <= now() AND (ra.expires_at IS NULL OR ra.expires_at > now())
+  JOIN permission_grants g ON g.role_id = ra.role_id AND g.permission_code = 'ticket.record.write'
   WHERE tm.tenant_id = app_current_tenant() AND tm.id = @membership_id AND tm.status = 'active'
-    AND (EXISTS (SELECT 1 FROM project_members pm WHERE pm.tenant_id = tm.tenant_id AND pm.project_id = @project_id
-                 AND pm.membership_id = tm.id)
-      OR EXISTS (SELECT 1 FROM role_assignments ra JOIN permission_grants g ON g.role_id = ra.role_id
-                 WHERE ra.tenant_id = tm.tenant_id AND ra.membership_id = tm.id AND ra.revoked_at IS NULL
-                   AND ra.valid_from <= now() AND (ra.expires_at IS NULL OR ra.expires_at > now())
-                   AND ra.scope_type = 'tenant' AND g.scope = 'tenant' AND g.permission_code = 'ticket.record.write'))
+    AND ((ra.scope_type = 'tenant' AND g.scope = 'tenant')
+      OR EXISTS (SELECT 1 FROM project_members pm WHERE pm.tenant_id = tm.tenant_id AND pm.project_id = @project_id
+                 AND pm.membership_id = tm.id))
 ) AS eligible;
 
 -- Responsável por chamado ativo do projeto que perderia o acesso ao ser desvinculado.

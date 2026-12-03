@@ -1683,8 +1683,9 @@ export interface paths {
         get?: never;
         /**
          * Definir o responsável pelo chamado
-         * @description Exige `ticket.record.assign` e alcance. O responsável é membro ativo vinculado ao projeto ou com chamados no
-         *     escopo da empresa (422 `membership_id`). Resolvido ou fechado → 409 `ticket_closed`.
+         * @description Exige `ticket.record.assign` e alcance. O responsável é membro ativo com `ticket.record.write` na empresa, ou
+         *     com essa permissão no projeto e vinculado a ele (422 `membership_id`). Fechado → 409 `ticket_closed`; resolvido
+         *     ainda aceita (a reabertura exige responsável).
          */
         put: operations["assignProjectTicket"];
         post?: never;

@@ -30,15 +30,17 @@ a validade jurídica dela. Garantia e RMA avançados são P1.
   - fechado é definitivo: nada muda.
 - **Desvios da §11.4, registrados aqui:**
   - qualquer estado ativo pode ir direto a "resolvido". Chamado inválido ou duplicado é resolvido com o motivo, sem
-    estado "cancelado" novo;
+    estado "cancelado" novo. Resolver exige responsável (API e banco), mesmo vindo de "aberto" ou "triado";
   - "resolvido" pode voltar a "em atendimento" (reabertura). A resolução sai, e a trilha guarda as duas.
 - **Permissões (matriz §5.4, linha "Ativos/garantia/RMA"):**
   - `ticket.record.read` e `ticket.record.write`: proprietário, administrador e pós-venda (empresa); coordenador de
     instalação e técnico interno (projetos vinculados).
   - Definir o responsável usa `ticket.record.assign`, que já existia (00004): proprietário, administrador e pós-venda.
   - Vendedor, engenharia e financeiro não veem chamados.
-- **Responsável:** membro ativo vinculado ao projeto, ou com `ticket.record.write` no escopo da empresa (pós-venda).
-  Desvincular do projeto quem é responsável por chamado ativo e perderia o acesso → 409 `member_assigned`.
+- **Responsável:** membro ativo com `ticket.record.write` no escopo da empresa (pós-venda), ou com essa permissão no
+  escopo de projeto e vinculado ao projeto. Vinculado sem a permissão (engenharia, financeiro) não pode, porque não
+  veria o chamado. Desvincular do projeto quem é responsável por chamado ativo e perderia o acesso → 409
+  `member_assigned`. Fechado não muda de responsável; resolvido ainda muda, para permitir a reabertura.
 - **Rotas:** seguem o padrão do repositório (ADR 0023), aninhadas no projeto, mais uma lista geral:
   - `GET/POST /projects/{id}/tickets`, `GET/PATCH /projects/{id}/tickets/{ticketId}`,
     `PUT /projects/{id}/tickets/{ticketId}/assignee`;
@@ -56,13 +58,16 @@ a validade jurídica dela. Garantia e RMA avançados são P1.
   - validação de título, data e equipamento (inexistente ou anulado → 422);
   - transições, responsável exigido, resolução exigida, versão velha (409), fechado definitivo (409);
   - elegibilidade do responsável e bloqueio ao desvincular;
+  - financeiro vinculado ao projeto não é elegível; resolvido aceita responsável, fechado não;
   - reabertura limpa a resolução;
-  - trilha com 10 eventos e 10 auditorias;
+  - trilha com 11 eventos e 11 auditorias;
   - banco como `app_runtime`: reabrir fechado, editar fechado, alterar ou apagar a trilha, apagar chamado.
 - `TestServiceTicketsDatabaseAndReach`:
   - lista geral: pós-venda vê tudo; técnico só o projeto vinculado; outra empresa 404; atraso calculado;
   - banco: começar fora de "aberto", equipamento de outro projeto, pular estado, ativo sem próxima ação, atribuído
-    sem responsável, resolvido sem resolução, trocar o projeto.
-- Mutações: 12 de 12 detectadas (seis no handler, duas nas consultas, quatro no gatilho).
+    sem responsável, resolvido sem resolução, trocar o projeto;
+  - chamado resolvido direto do "aberto": exige responsável; com ele, resolve e reabre.
+- Mutações: 15 de 15 detectadas (sete no handler, quatro nas consultas, quatro no gatilho). A primeira rodada pegou
+  11 de 12; o teste "editar fechado" foi incluído para a regra "fechado é definitivo" do gatilho.
 - E2E "chamado de pós-venda" em Chromium, celular e WebKit: abertura com equipamento, triagem, responsável exigido,
   resolução exigida, fechamento e a lista geral; axe claro e escuro; sem rolagem horizontal de 320 a 1920 px.
