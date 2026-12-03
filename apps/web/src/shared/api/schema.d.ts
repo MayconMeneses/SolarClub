@@ -1596,6 +1596,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chamados de pós-venda ativos, no alcance da pessoa
+         * @description Exige `ticket.record.read`: empresa vê todos; escopo de projeto, os dos projetos vinculados (ADR 0026).
+         *     Ordem: prioridade, depois a data da próxima ação.
+         */
+        get: operations["listActiveTickets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Chamados do projeto, com a trilha de cada um
+         * @description Exige `ticket.record.read` e alcance sobre o projeto (ADR 0026).
+         */
+        get: operations["listProjectTickets"];
+        put?: never;
+        /**
+         * Abrir chamado de pós-venda
+         * @description Exige `ticket.record.write` e alcance. Começa "aberto", com próxima ação e data. `asset_id`, se informado, é
+         *     de equipamento instalado do projeto.
+         */
+        post: operations["openProjectTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/tickets/{ticketId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        /** Um chamado, com a trilha */
+        get: operations["getProjectTicket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Atualizar chamado (estado completo)
+         * @description Exige `ticket.record.write`. Estados da §11.4; transição inválida → 422 `status`. Do "atribuído" em diante
+         *     precisa de responsável (422 `assignee`). Resolvido exige `resolution`; ativo exige próxima ação com data.
+         *     Fechado é definitivo (409 `ticket_closed`). Versão diferente → 409 `version_conflict`.
+         */
+        patch: operations["updateProjectTicket"];
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/tickets/{ticketId}/assignee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Definir o responsável pelo chamado
+         * @description Exige `ticket.record.assign` e alcance. O responsável é membro ativo vinculado ao projeto ou com chamados no
+         *     escopo da empresa (422 `membership_id`). Resolvido ou fechado → 409 `ticket_closed`.
+         */
+        put: operations["assignProjectTicket"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2630,6 +2728,111 @@ export interface components {
         AssetVoid: {
             version: number;
             reason: string;
+        };
+        /** @enum {string} */
+        TicketStatus: "open" | "triaged" | "assigned" | "waiting_customer" | "waiting_part" | "in_progress" | "resolved" | "closed";
+        /** @enum {string} */
+        TicketPriority: "low" | "normal" | "high" | "urgent";
+        /** @enum {string} */
+        TicketChannel: "phone" | "whatsapp" | "email" | "in_person" | "internal" | "other";
+        /** @enum {string} */
+        TicketEventKind: "opened" | "updated" | "status_changed" | "assigned";
+        TicketEvent: {
+            kind: components["schemas"]["TicketEventKind"];
+            from_status: components["schemas"]["TicketStatus"] | null;
+            to_status: components["schemas"]["TicketStatus"] | null;
+            assignee_name: string | null;
+            note: string | null;
+            actor_name: string;
+            /** Format: date-time */
+            occurred_at: string;
+        };
+        TicketAsset: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["AssetKind"];
+            manufacturer: string;
+            serial: string;
+        };
+        Ticket: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project_id: string;
+            asset: components["schemas"]["TicketAsset"] | null;
+            title: string;
+            description: string;
+            opened_via: components["schemas"]["TicketChannel"];
+            priority: components["schemas"]["TicketPriority"];
+            status: components["schemas"]["TicketStatus"];
+            /** Format: uuid */
+            assignee_membership_id: string | null;
+            assignee_name: string | null;
+            next_action: string | null;
+            /** Format: date */
+            next_action_due: string | null;
+            overdue: boolean;
+            resolution: string | null;
+            /** Format: date-time */
+            resolved_at: string | null;
+            /** Format: date-time */
+            closed_at: string | null;
+            version: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            events: components["schemas"]["TicketEvent"][];
+        };
+        TicketList: {
+            items: components["schemas"]["Ticket"][];
+        };
+        TicketCreate: {
+            title: string;
+            description: string;
+            opened_via: components["schemas"]["TicketChannel"];
+            priority: components["schemas"]["TicketPriority"];
+            /** Format: uuid */
+            asset_id: string | null;
+            next_action: string;
+            /** Format: date */
+            next_action_due: string;
+        };
+        TicketUpdate: {
+            version: number;
+            title: string;
+            description: string;
+            priority: components["schemas"]["TicketPriority"];
+            status: components["schemas"]["TicketStatus"];
+            next_action: string | null;
+            /** Format: date */
+            next_action_due: string | null;
+            resolution: string | null;
+            note: string | null;
+        };
+        TicketAssign: {
+            version: number;
+            /** Format: uuid */
+            membership_id: string;
+        };
+        TicketOverview: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            priority: components["schemas"]["TicketPriority"];
+            status: components["schemas"]["TicketStatus"];
+            next_action: string | null;
+            /** Format: date */
+            next_action_due: string | null;
+            overdue: boolean;
+            assignee_name: string | null;
+            /** Format: uuid */
+            project_id: string;
+            project_code: string;
+            project_name: string;
+        };
+        TicketOverviewList: {
+            items: components["schemas"]["TicketOverview"][];
         };
     };
     responses: {
@@ -5481,6 +5684,198 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Asset"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listActiveTickets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chamados ativos (não resolvidos nem fechados). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketOverviewList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listProjectTickets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chamados do projeto. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    openProjectTicket: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketCreate"];
+            };
+        };
+        responses: {
+            /** @description Chamado aberto. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ticket"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getProjectTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chamado. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ticket"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateProjectTicket: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketUpdate"];
+            };
+        };
+        responses: {
+            /** @description Chamado atualizado. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ticket"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    assignProjectTicket: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketAssign"];
+            };
+        };
+        responses: {
+            /** @description Responsável definido. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ticket"];
                 };
             };
             400: components["responses"]["Problem"];

@@ -38,6 +38,7 @@ export function createAppRouter(queryClient: QueryClient): Router {
           { path: 'propostas/:id', name: 'proposal', props: true, component: () => import('@/modules/commercial/ProposalPage.vue'), meta: { title: 'Proposta' } },
           { path: 'projetos', name: 'projects', component: () => import('@/modules/commercial/ProjectsPage.vue'), meta: { title: 'Projetos' } },
           { path: 'agenda', name: 'agenda', component: () => import('@/modules/installations/AgendaPage.vue'), meta: { title: 'Agenda de campo' } },
+          { path: 'chamados', name: 'tickets', component: () => import('@/modules/tickets/TicketsPage.vue'), meta: { title: 'Chamados de pós-venda' } },
           { path: 'checklists', name: 'checklist-templates', component: () => import('@/modules/checklists/ChecklistTemplatesPage.vue'), meta: { title: 'Modelos de checklist' } },
           { path: 'checklists/:id', name: 'checklist-template', props: true, component: () => import('@/modules/checklists/ChecklistTemplatePage.vue'), meta: { title: 'Modelo de checklist' } },
           { path: 'projetos/:id', name: 'project', props: true, component: () => import('@/modules/commercial/ProjectPage.vue'), meta: { title: 'Projeto' } },

@@ -33,6 +33,8 @@ const labels: Record<string, string> = {
   'project.installation.write': 'Conduzir a instalação: equipe, agenda e estados',
   'project.installation.exception': 'Concluir instalação por exceção autorizada',
   'project.asset.write': 'Registrar e substituir equipamentos com número de série',
+  'ticket.record.read': 'Ver chamados de pós-venda',
+  'ticket.record.write': 'Abrir e atualizar chamados de pós-venda',
 }
 
 export function permissionLabel(code: string): string {

@@ -322,6 +322,11 @@ Fatia 6b (equipamentos com número de série, ADR 0024, migration 00027): feita 
 guardando o anterior (invariante 4), anulação com motivo, histórico só de inclusão. Restam no Release 3: prestador
 externo (e-mail) e comissionamento/dossiê (armazenamento S3), dependentes do dono.
 
+Release 4 provisório, fatia 7a (chamados de pós-venda, ADR 0026, migration 00028): feita em 2026-12-03. Chamado ligado
+ao projeto e, opcionalmente, a um equipamento instalado; estados da §11.4 com dois desvios registrados (resolver direto
+de qualquer estado ativo; reabrir um resolvido); trilha só de inclusão; lista geral no alcance. Próxima sugerida: 7b
+(ordens de serviço do chamado) ou exportação de dados essenciais e auditoria (Release 4).
+
 ## 10. Próximas etapas sugeridas
 1. Quando o Pacote MVP chegar: comparar com o ADR 0011 (H4–H14) e migrar o comercial provisório.
 2. Escolher o provedor de armazenamento (S3 compatível) e de antivírus para ligar documentos em produção

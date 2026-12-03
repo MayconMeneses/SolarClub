@@ -7,6 +7,7 @@ import UiAlert from '@/shared/ui/UiAlert.vue'
 import ChecklistsPanel from '@/modules/checklists/ChecklistsPanel.vue'
 import InstallationPanel from '@/modules/installations/InstallationPanel.vue'
 import AssetsPanel from '@/modules/installations/AssetsPanel.vue'
+import TicketsPanel from '@/modules/tickets/TicketsPanel.vue'
 import CostsPanel from './CostsPanel.vue'
 import DocumentsPanel from './DocumentsPanel.vue'
 import PendingsPanel from './PendingsPanel.vue'
@@ -74,6 +75,7 @@ const project = useQuery({
       <SitePanel class="mt-8" :project-id="id" />
       <InstallationPanel class="mt-8" :project-id="id" />
       <AssetsPanel class="mt-8" :project-id="id" />
+      <TicketsPanel v-if="can('ticket.record.read', 'project')" class="mt-8" :project-id="id" />
       <ChecklistsPanel class="mt-8" :project-id="id" />
       <PendingsPanel v-if="can('project.pending.read', 'self')" class="mt-8" :project-id="id" />
       <CostsPanel v-if="can('project.cost.read', 'tenant')" class="mt-8" :project-id="id" />

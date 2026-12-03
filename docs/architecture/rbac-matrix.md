@@ -22,6 +22,8 @@ Escopos: `self` (registros atribuídos ao próprio usuário), `team`, `project`,
 | document.file.read | tenant | tenant | tenant | self | project | | | | | | |
 | document.file.upload | tenant | tenant | tenant | self | project | | | | | | |
 | ticket.record.assign | tenant | tenant | | | | | | | | tenant | |
+| ticket.record.read | tenant | tenant | | | | project | project | | | tenant | |
+| ticket.record.write | tenant | tenant | | | | project | project | | | tenant | |
 | project.contractor.invite | tenant | tenant | | | | project | | | | | |
 | opportunity.record.read | tenant | tenant | tenant | self | | | | | | | |
 | opportunity.record.write | tenant | tenant | tenant | self | | | | | | | |

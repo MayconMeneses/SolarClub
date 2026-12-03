@@ -25,21 +25,11 @@ func newChecklistSetup(t *testing.T, s *server, ten tenantFixture) checklistSetu
 	f := docFlow{t: t, s: s, c: c, opp: opp, kind: "site_photo"}
 	photo := f.sendAndComplete(pdfSintetico("foto "+ten.OwnerEmail), "application/pdf")
 	f.verify(photo, commercial.VerifyDocumentArgs{TenantID: ten.ID, ActorUserID: ten.SellerUser})
-	_, body := c.do(http.MethodPost, "/api/v1/opportunities/"+opp.Id.String()+"/proposals", map[string]any{"title": "P"})
-	var prop apitypes.Proposal
-	mustJSON(t, body, &prop)
-	v1 := "/api/v1/proposals/" + prop.Id.String() + "/versions/1"
-	c.do(http.MethodPut, v1, map[string]any{"revision": 1, "valid_until": validUntil(), "notes": nil,
-		"lines": []map[string]any{{"description": "Kit", "quantity": "1", "unit": "un", "unit_price_cents": 100}}})
-	c.do(http.MethodPost, v1+"/send", nil)
-	res, body := c.do(http.MethodPost, v1+"/accept", nil)
-	expectStatus(t, "aceite", res, body, http.StatusCreated)
-	var prj apitypes.Project
-	mustJSON(t, body, &prj)
+	prj := acceptOpportunity(t, c, opp)
 
 	owner := s.newClient()
 	owner.login(ten.OwnerEmail, ownerPassword)
-	res, body = owner.do(http.MethodPost, "/api/v1/checklist-templates", map[string]any{"name": "Conferência"})
+	res, body := owner.do(http.MethodPost, "/api/v1/checklist-templates", map[string]any{"name": "Conferência"})
 	expectStatus(t, "modelo", res, body, http.StatusCreated)
 	var tpl apitypes.ChecklistTemplate
 	mustJSON(t, body, &tpl)
@@ -55,6 +45,23 @@ func newChecklistSetup(t *testing.T, s *server, ten tenantFixture) checklistSetu
 	res, body = owner.do(http.MethodPost, tv+"/publish", map[string]any{"revision": ver.Revision})
 	expectStatus(t, "publicar", res, body, http.StatusOK)
 	return checklistSetup{seller: c, owner: owner, path: "/api/v1/projects/" + prj.Id.String(), project: prj, template: tpl, photo: photo}
+}
+
+// acceptOpportunity faz proposta, envio e aceite; devolve o projeto criado.
+func acceptOpportunity(t *testing.T, c *client, opp apitypes.Opportunity) apitypes.Project {
+	t.Helper()
+	_, body := c.do(http.MethodPost, "/api/v1/opportunities/"+opp.Id.String()+"/proposals", map[string]any{"title": "P"})
+	var prop apitypes.Proposal
+	mustJSON(t, body, &prop)
+	v1 := "/api/v1/proposals/" + prop.Id.String() + "/versions/1"
+	c.do(http.MethodPut, v1, map[string]any{"revision": 1, "valid_until": validUntil(), "notes": nil,
+		"lines": []map[string]any{{"description": "Kit", "quantity": "1", "unit": "un", "unit_price_cents": 100}}})
+	c.do(http.MethodPost, v1+"/send", nil)
+	res, body := c.do(http.MethodPost, v1+"/accept", nil)
+	expectStatus(t, "aceite", res, body, http.StatusCreated)
+	var prj apitypes.Project
+	mustJSON(t, body, &prj)
+	return prj
 }
 
 // grantSystemRole dá a um membro um papel de sistema a mais (preparo de teste, como dono do schema).

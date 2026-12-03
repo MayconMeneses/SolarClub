@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.16.0
+  version: 0.17.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -32,6 +32,7 @@ tags:
   - name: checklists
   - name: installations
   - name: assets
+  - name: tickets
 
 paths:
   /health/live:
@@ -2334,6 +2335,161 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
 
 
+  /api/v1/tickets:
+    get:
+      tags: [tickets]
+      operationId: listActiveTickets
+      summary: Chamados de pós-venda ativos, no alcance da pessoa
+      description: |
+        Exige `ticket.record.read`: empresa vê todos; escopo de projeto, os dos projetos vinculados (ADR 0026).
+        Ordem: prioridade, depois a data da próxima ação.
+      responses:
+        "200":
+          description: Chamados ativos (não resolvidos nem fechados).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TicketOverviewList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/tickets:
+    parameters:
+      - $ref: "#/components/parameters/ProjectIdPath"
+    get:
+      tags: [tickets]
+      operationId: listProjectTickets
+      summary: Chamados do projeto, com a trilha de cada um
+      description: Exige `ticket.record.read` e alcance sobre o projeto (ADR 0026).
+      responses:
+        "200":
+          description: Chamados do projeto.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TicketList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [tickets]
+      operationId: openProjectTicket
+      summary: Abrir chamado de pós-venda
+      description: |
+        Exige `ticket.record.write` e alcance. Começa "aberto", com próxima ação e data. `asset_id`, se informado, é
+        de equipamento instalado do projeto.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TicketCreate" }
+      responses:
+        "201":
+          description: Chamado aberto.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ticket" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/tickets/{ticketId}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectIdPath"
+      - name: ticketId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [tickets]
+      operationId: getProjectTicket
+      summary: Um chamado, com a trilha
+      responses:
+        "200":
+          description: Chamado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ticket" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    patch:
+      tags: [tickets]
+      operationId: updateProjectTicket
+      summary: Atualizar chamado (estado completo)
+      description: |
+        Exige `ticket.record.write`. Estados da §11.4; transição inválida → 422 `status`. Do "atribuído" em diante
+        precisa de responsável (422 `assignee`). Resolvido exige `resolution`; ativo exige próxima ação com data.
+        Fechado é definitivo (409 `ticket_closed`). Versão diferente → 409 `version_conflict`.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TicketUpdate" }
+      responses:
+        "200":
+          description: Chamado atualizado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ticket" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/tickets/{ticketId}/assignee:
+    parameters:
+      - $ref: "#/components/parameters/ProjectIdPath"
+      - name: ticketId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      tags: [tickets]
+      operationId: assignProjectTicket
+      summary: Definir o responsável pelo chamado
+      description: |
+        Exige `ticket.record.assign` e alcance. O responsável é membro ativo vinculado ao projeto ou com chamados no
+        escopo da empresa (422 `membership_id`). Resolvido ou fechado → 409 `ticket_closed`.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TicketAssign" }
+      responses:
+        "200":
+          description: Responsável definido.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ticket" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
 components:
   securitySchemes:
     sessionCookie:
@@ -3566,3 +3722,117 @@ components:
       properties:
         version: { type: integer, minimum: 1 }
         reason: { type: string, minLength: 1, maxLength: 500 }
+    TicketStatus: { type: string, enum: [open, triaged, assigned, waiting_customer, waiting_part, in_progress, resolved, closed] }
+    TicketPriority: { type: string, enum: [low, normal, high, urgent] }
+    TicketChannel: { type: string, enum: [phone, whatsapp, email, in_person, internal, other] }
+    TicketEventKind: { type: string, enum: [opened, updated, status_changed, assigned] }
+    TicketEvent:
+      type: object
+      required: [kind, from_status, to_status, assignee_name, note, actor_name, occurred_at]
+      additionalProperties: false
+      properties:
+        kind: { $ref: "#/components/schemas/TicketEventKind" }
+        from_status: { oneOf: [{ $ref: "#/components/schemas/TicketStatus" }, { type: "null" }] }
+        to_status: { oneOf: [{ $ref: "#/components/schemas/TicketStatus" }, { type: "null" }] }
+        assignee_name: { type: [string, "null"] }
+        note: { type: [string, "null"] }
+        actor_name: { type: string }
+        occurred_at: { type: string, format: date-time }
+    TicketAsset:
+      type: object
+      required: [id, kind, manufacturer, serial]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/AssetKind" }
+        manufacturer: { type: string }
+        serial: { type: string }
+    Ticket:
+      type: object
+      required: [id, project_id, asset, title, description, opened_via, priority, status, assignee_membership_id,
+        assignee_name, next_action, next_action_due, overdue, resolution, resolved_at, closed_at, version, created_at,
+        updated_at, events]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        asset: { oneOf: [{ $ref: "#/components/schemas/TicketAsset" }, { type: "null" }] }
+        title: { type: string }
+        description: { type: string }
+        opened_via: { $ref: "#/components/schemas/TicketChannel" }
+        priority: { $ref: "#/components/schemas/TicketPriority" }
+        status: { $ref: "#/components/schemas/TicketStatus" }
+        assignee_membership_id: { type: [string, "null"], format: uuid }
+        assignee_name: { type: [string, "null"] }
+        next_action: { type: [string, "null"] }
+        next_action_due: { type: [string, "null"], format: date }
+        overdue: { type: boolean }
+        resolution: { type: [string, "null"] }
+        resolved_at: { type: [string, "null"], format: date-time }
+        closed_at: { type: [string, "null"], format: date-time }
+        version: { type: integer, minimum: 1 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        events: { type: array, items: { $ref: "#/components/schemas/TicketEvent" } }
+    TicketList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Ticket" } }
+    TicketCreate:
+      type: object
+      required: [title, description, opened_via, priority, asset_id, next_action, next_action_due]
+      additionalProperties: false
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, minLength: 1, maxLength: 2000 }
+        opened_via: { $ref: "#/components/schemas/TicketChannel" }
+        priority: { $ref: "#/components/schemas/TicketPriority" }
+        asset_id: { type: [string, "null"], format: uuid }
+        next_action: { type: string, minLength: 1, maxLength: 300 }
+        next_action_due: { type: string, format: date }
+    TicketUpdate:
+      type: object
+      required: [version, title, description, priority, status, next_action, next_action_due, resolution, note]
+      additionalProperties: false
+      properties:
+        version: { type: integer, minimum: 1 }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, minLength: 1, maxLength: 2000 }
+        priority: { $ref: "#/components/schemas/TicketPriority" }
+        status: { $ref: "#/components/schemas/TicketStatus" }
+        next_action: { type: [string, "null"], maxLength: 300 }
+        next_action_due: { type: [string, "null"], format: date }
+        resolution: { type: [string, "null"], maxLength: 1000 }
+        note: { type: [string, "null"], maxLength: 1000 }
+    TicketAssign:
+      type: object
+      required: [version, membership_id]
+      additionalProperties: false
+      properties:
+        version: { type: integer, minimum: 1 }
+        membership_id: { type: string, format: uuid }
+    TicketOverview:
+      type: object
+      required: [id, title, priority, status, next_action, next_action_due, overdue, assignee_name, project_id,
+        project_code, project_name]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        priority: { $ref: "#/components/schemas/TicketPriority" }
+        status: { $ref: "#/components/schemas/TicketStatus" }
+        next_action: { type: [string, "null"] }
+        next_action_due: { type: [string, "null"], format: date }
+        overdue: { type: boolean }
+        assignee_name: { type: [string, "null"] }
+        project_id: { type: string, format: uuid }
+        project_code: { type: string }
+        project_name: { type: string }
+    TicketOverviewList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/TicketOverview" } }

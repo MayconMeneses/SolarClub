@@ -66,6 +66,30 @@ async function widths(page: Page, where: string, projectName: string) {
   if (original) await page.setViewportSize(original)
 }
 
+// Vendedor faz cliente → lead → proposta → aceite; devolve o endereço do projeto criado.
+async function sellProject(page: Page, name: string, tag: string): Promise<string> {
+  await login(page, seed.sellerA)
+  await page.getByRole('link', { name: 'Clientes' }).click()
+  await page.getByLabel('Nome do cliente').fill(`Cliente ${name} ${tag}`)
+  await page.getByRole('button', { name: 'Cadastrar cliente' }).click()
+  await page.getByLabel('Título do lead').fill(`Obra ${name} ${tag}`)
+  await page.getByRole('button', { name: 'Cadastrar lead' }).click()
+  await page.getByLabel('Título da nova proposta').fill('Proposta')
+  await page.getByRole('button', { name: 'Criar proposta' }).click()
+  await page.getByRole('button', { name: 'Adicionar item' }).click()
+  await page.getByLabel('Descrição do item 1').fill('Kit solar')
+  await page.getByLabel('Quantidade do item 1').fill('1')
+  await page.getByLabel('Unidade do item 1').fill('un')
+  await page.getByLabel('Preço unitário do item 1').fill('9.000,00')
+  await page.getByLabel('Válida até').fill(isoInDays(10))
+  await page.getByRole('button', { name: 'Enviar versão' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Enviar versão' }).click()
+  await page.getByRole('button', { name: 'Registrar aceite do cliente' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Registrar aceite' }).click()
+  await expect(page.getByTestId('project-title')).toBeVisible()
+  return page.url()
+}
+
 function isoInDays(days: number): string {
   const d = new Date()
   d.setDate(d.getDate() + days)
@@ -578,26 +602,7 @@ test('modelo de checklist: rascunho, origem obrigatória, publicação definitiv
 test('instalação: equipe, agenda, conclusão barrada sem checklist e exceção autorizada', async ({ page, browser }, testInfo) => {
   test.setTimeout((['webkit', 'firefox'].includes(testInfo.project.name) ? 240_000 : 120_000) * (process.env.E2E_AXE_ALL ? 2 : 1))
   const tag = `${testInfo.project.name}-${Date.now().toString(36)}`
-  await login(page, seed.sellerA)
-  await page.getByRole('link', { name: 'Clientes' }).click()
-  await page.getByLabel('Nome do cliente').fill(`Cliente Instalação ${tag}`)
-  await page.getByRole('button', { name: 'Cadastrar cliente' }).click()
-  await page.getByLabel('Título do lead').fill(`Obra Instalação ${tag}`)
-  await page.getByRole('button', { name: 'Cadastrar lead' }).click()
-  await page.getByLabel('Título da nova proposta').fill('Proposta')
-  await page.getByRole('button', { name: 'Criar proposta' }).click()
-  await page.getByRole('button', { name: 'Adicionar item' }).click()
-  await page.getByLabel('Descrição do item 1').fill('Kit solar')
-  await page.getByLabel('Quantidade do item 1').fill('1')
-  await page.getByLabel('Unidade do item 1').fill('un')
-  await page.getByLabel('Preço unitário do item 1').fill('9.000,00')
-  await page.getByLabel('Válida até').fill(isoInDays(10))
-  await page.getByRole('button', { name: 'Enviar versão' }).click()
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Enviar versão' }).click()
-  await page.getByRole('button', { name: 'Registrar aceite do cliente' }).click()
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Registrar aceite' }).click()
-  await expect(page.getByTestId('project-title')).toBeVisible()
-  const projectUrl = page.url()
+  const projectUrl = await sellProject(page, 'Instalação', tag)
 
   const opts = { viewport: testInfo.project.use.viewport, userAgent: testInfo.project.use.userAgent, isMobile: testInfo.project.use.isMobile,
     hasTouch: testInfo.project.use.hasTouch, baseURL: testInfo.project.use.baseURL, ignoreHTTPSErrors: true }
@@ -683,4 +688,96 @@ test('instalação: equipe, agenda, conclusão barrada sem checklist e exceção
   await page.goto(projectUrl)
   await expect(page.getByTestId('installation-history')).toContainText('Concluída')
   await expect(page.getByRole('button', { name: 'Planejar instalação' })).toHaveCount(0)
+})
+
+test('chamado de pós-venda: abertura com equipamento, triagem, responsável, resolução e fechamento', async ({ page, browser }, testInfo) => {
+  test.setTimeout((['webkit', 'firefox'].includes(testInfo.project.name) ? 240_000 : 120_000) * (process.env.E2E_AXE_ALL ? 2 : 1))
+  const tag = `${testInfo.project.name}-${Date.now().toString(36)}`
+  const projectUrl = await sellProject(page, 'Chamado', tag)
+  // O vendedor não tem chamados (ADR 0026): nem o painel, nem o menu.
+  await expect(page.getByRole('heading', { name: 'Chamados de pós-venda' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Chamados' })).toHaveCount(0)
+
+  const opts = { viewport: testInfo.project.use.viewport, userAgent: testInfo.project.use.userAgent, isMobile: testInfo.project.use.isMobile,
+    hasTouch: testInfo.project.use.hasTouch, baseURL: testInfo.project.use.baseURL, ignoreHTTPSErrors: true }
+  const ownerCtx = await browser.newContext(opts)
+  const owner = await ownerCtx.newPage()
+  await login(owner, seed.ownerA)
+  await owner.getByRole('button', { name: seed.tenantAName }).click()
+  await expect(owner.getByRole('heading', { level: 1, name: seed.tenantAName })).toBeVisible()
+  await owner.goto(projectUrl)
+
+  const assetForm = owner.getByTestId('asset-form')
+  await assetForm.getByLabel('Tipo').selectOption({ label: 'Inversor' })
+  await assetForm.getByLabel('Fabricante').fill('Fabricante Sintético')
+  await assetForm.getByLabel('Modelo').fill('INV-5K')
+  await assetForm.getByLabel('Nº de série').fill(`CH-${tag}`)
+  await assetForm.getByRole('button', { name: 'Registrar' }).click()
+  await expect(owner.getByTestId('assets-installed')).toContainText(`CH-${tag}`)
+
+  // Abertura: campos obrigatórios; equipamento instalado do projeto.
+  const title = `Inversor desligando ${tag}`
+  const form = owner.getByTestId('ticket-form')
+  await form.getByRole('button', { name: 'Abrir chamado' }).click()
+  await expect(owner.getByText('Informe título, descrição, próxima ação e a data dela.')).toBeVisible()
+  await form.getByLabel('Título').fill(title)
+  await form.getByLabel('Descrição do problema').fill('Desliga sozinho à tarde')
+  await form.getByLabel('Recebido por').selectOption({ label: 'WhatsApp' })
+  await form.getByLabel('Prioridade').selectOption({ label: 'Alta' })
+  await form.getByLabel('Equipamento').selectOption({ label: `Fabricante Sintético · CH-${tag}` })
+  await form.getByLabel('Próxima ação', { exact: true }).fill('Ligar para o cliente')
+  await form.getByLabel('Data da próxima ação').fill(isoInDays(3))
+  await form.getByRole('button', { name: 'Abrir chamado' }).click()
+  const list = owner.getByTestId('tickets')
+  await expect(list).toContainText(title)
+  await expect(list).toContainText(`equipamento CH-${tag}`)
+  await expect(list.getByTestId('ticket-status')).toHaveText('Aberto')
+  await axe(owner, 'chamados do projeto', testInfo.project.name)
+  await widths(owner, 'chamados do projeto', testInfo.project.name)
+
+  // Aparece na lista geral enquanto ativo.
+  await owner.getByRole('link', { name: 'Chamados' }).click()
+  await expect(owner.getByRole('heading', { level: 1, name: 'Chamados de pós-venda' })).toBeVisible()
+  await expect(owner.getByTestId('tickets-active')).toContainText(title)
+  await axe(owner, 'chamados ativos', testInfo.project.name)
+  await owner.goto(projectUrl)
+
+  const edit = owner.getByTestId(`ticket-edit-${title}`)
+  const save = async (status: string, fill?: () => Promise<void>) => {
+    await owner.getByRole('button', { name: `Atualizar chamado ${title}` }).click()
+    await edit.getByLabel('Estado').selectOption({ label: status })
+    if (fill) await fill()
+    await edit.getByRole('button', { name: 'Salvar' }).click()
+  }
+  await save('Triado', () => edit.getByLabel('Observação (vai para o histórico)').fill('Triado por telefone'))
+  await expect(list.getByTestId('ticket-status')).toHaveText('Triado')
+
+  // Atribuído exige responsável: a API recusa e a tela explica.
+  await save('Atribuído')
+  await expect(owner.getByText('Defina o responsável antes de avançar o chamado.')).toBeVisible()
+  await edit.getByLabel('Responsável').selectOption({ label: 'Eu' })
+  await edit.getByRole('button', { name: 'Definir responsável' }).click()
+  await expect(list).toContainText('responsável: Ana')
+  await edit.getByRole('button', { name: 'Desistir' }).click()
+  await save('Atribuído')
+  await expect(list.getByTestId('ticket-status')).toHaveText('Atribuído')
+
+  await save('Resolvido')
+  await expect(owner.getByText('Descreva a resolução.')).toBeVisible()
+  await edit.getByLabel('Resolução').fill('Disjuntor trocado')
+  await edit.getByRole('button', { name: 'Salvar' }).click()
+  await expect(list.getByTestId('ticket-status')).toHaveText('Resolvido')
+  await expect(list).toContainText('Resolução: Disjuntor trocado')
+  await save('Fechado')
+  await expect(list.getByTestId('ticket-status')).toHaveText('Fechado')
+  await expect(owner.getByRole('button', { name: `Atualizar chamado ${title}` })).toHaveCount(0)
+  await list.getByText(/Histórico/).click()
+  await expect(list).toContainText('Resolvido → Fechado')
+  await expect(list).toContainText('Triado por telefone')
+
+  // Fechado sai da lista geral.
+  await owner.getByRole('link', { name: 'Chamados' }).click()
+  await expect(owner.getByRole('heading', { level: 1, name: 'Chamados de pós-venda' })).toBeVisible()
+  await expect(owner.getByText(title)).toHaveCount(0)
+  await ownerCtx.close()
 })

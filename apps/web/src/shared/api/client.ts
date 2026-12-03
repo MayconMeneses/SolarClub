@@ -26,6 +26,11 @@ export type VisitPeriod = components['schemas']['VisitPeriod']
 export type AgendaEntry = components['schemas']['AgendaEntry']
 export type Asset = components['schemas']['Asset']
 export type AssetKind = components['schemas']['AssetKind']
+export type Ticket = components['schemas']['Ticket']
+export type TicketStatus = components['schemas']['TicketStatus']
+export type TicketPriority = components['schemas']['TicketPriority']
+export type TicketChannel = components['schemas']['TicketChannel']
+export type TicketOverview = components['schemas']['TicketOverview']
 type Problem = components['schemas']['Problem']
 
 /** Erro de API já classificado: status HTTP (0 = sem conexão), código do Problem Details e Retry-After. */

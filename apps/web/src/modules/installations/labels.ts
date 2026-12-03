@@ -29,7 +29,7 @@ const byCode: Record<string, string> = {
   checklist_missing: 'Sem checklist concluído ligado, a instalação só pode ser concluída por exceção autorizada.',
   team_empty: 'A equipe confirmada não pode ficar vazia.',
   visit_taken: 'Este dia e período já estão na agenda.',
-  member_assigned: 'Tire a pessoa da equipe da instalação antes de desvinculá-la do projeto.',
+  member_assigned: 'Esta pessoa está na equipe da instalação ou é responsável por chamado ativo. Ajuste isso antes de desvinculá-la do projeto.',
 }
 const byField: Record<string, string> = {
   team: 'Inclua pelo menos uma pessoa na equipe antes de confirmar.',

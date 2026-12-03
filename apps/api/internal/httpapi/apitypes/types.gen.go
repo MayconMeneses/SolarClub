@@ -852,6 +852,120 @@ func (e TenantStatus) Valid() bool {
 	}
 }
 
+// Defines values for TicketChannel.
+const (
+	TicketChannelEmail    TicketChannel = "email"
+	TicketChannelInPerson TicketChannel = "in_person"
+	TicketChannelInternal TicketChannel = "internal"
+	TicketChannelOther    TicketChannel = "other"
+	TicketChannelPhone    TicketChannel = "phone"
+	TicketChannelWhatsapp TicketChannel = "whatsapp"
+)
+
+// Valid indicates whether the value is a known member of the TicketChannel enum.
+func (e TicketChannel) Valid() bool {
+	switch e {
+	case TicketChannelEmail:
+		return true
+	case TicketChannelInPerson:
+		return true
+	case TicketChannelInternal:
+		return true
+	case TicketChannelOther:
+		return true
+	case TicketChannelPhone:
+		return true
+	case TicketChannelWhatsapp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TicketEventKind.
+const (
+	TicketEventKindAssigned      TicketEventKind = "assigned"
+	TicketEventKindOpened        TicketEventKind = "opened"
+	TicketEventKindStatusChanged TicketEventKind = "status_changed"
+	TicketEventKindUpdated       TicketEventKind = "updated"
+)
+
+// Valid indicates whether the value is a known member of the TicketEventKind enum.
+func (e TicketEventKind) Valid() bool {
+	switch e {
+	case TicketEventKindAssigned:
+		return true
+	case TicketEventKindOpened:
+		return true
+	case TicketEventKindStatusChanged:
+		return true
+	case TicketEventKindUpdated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TicketPriority.
+const (
+	High   TicketPriority = "high"
+	Low    TicketPriority = "low"
+	Normal TicketPriority = "normal"
+	Urgent TicketPriority = "urgent"
+)
+
+// Valid indicates whether the value is a known member of the TicketPriority enum.
+func (e TicketPriority) Valid() bool {
+	switch e {
+	case High:
+		return true
+	case Low:
+		return true
+	case Normal:
+		return true
+	case Urgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TicketStatus.
+const (
+	TicketStatusAssigned        TicketStatus = "assigned"
+	TicketStatusClosed          TicketStatus = "closed"
+	TicketStatusInProgress      TicketStatus = "in_progress"
+	TicketStatusOpen            TicketStatus = "open"
+	TicketStatusResolved        TicketStatus = "resolved"
+	TicketStatusTriaged         TicketStatus = "triaged"
+	TicketStatusWaitingCustomer TicketStatus = "waiting_customer"
+	TicketStatusWaitingPart     TicketStatus = "waiting_part"
+)
+
+// Valid indicates whether the value is a known member of the TicketStatus enum.
+func (e TicketStatus) Valid() bool {
+	switch e {
+	case TicketStatusAssigned:
+		return true
+	case TicketStatusClosed:
+		return true
+	case TicketStatusInProgress:
+		return true
+	case TicketStatusOpen:
+		return true
+	case TicketStatusResolved:
+		return true
+	case TicketStatusTriaged:
+		return true
+	case TicketStatusWaitingCustomer:
+		return true
+	case TicketStatusWaitingPart:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TimelineItemSource.
 const (
 	TimelineItemSourceActivity TimelineItemSource = "activity"
@@ -1952,6 +2066,116 @@ type TenantSummary struct {
 	Name         string             `json:"name"`
 }
 
+// Ticket defines model for Ticket.
+type Ticket struct {
+	Asset                *TicketAsset        `json:"asset"`
+	AssigneeMembershipId *openapi_types.UUID `json:"assignee_membership_id"`
+	AssigneeName         *string             `json:"assignee_name"`
+	ClosedAt             *time.Time          `json:"closed_at"`
+	CreatedAt            time.Time           `json:"created_at"`
+	Description          string              `json:"description"`
+	Events               []TicketEvent       `json:"events"`
+	Id                   openapi_types.UUID  `json:"id"`
+	NextAction           *string             `json:"next_action"`
+	NextActionDue        *openapi_types.Date `json:"next_action_due"`
+	OpenedVia            TicketChannel       `json:"opened_via"`
+	Overdue              bool                `json:"overdue"`
+	Priority             TicketPriority      `json:"priority"`
+	ProjectId            openapi_types.UUID  `json:"project_id"`
+	Resolution           *string             `json:"resolution"`
+	ResolvedAt           *time.Time          `json:"resolved_at"`
+	Status               TicketStatus        `json:"status"`
+	Title                string              `json:"title"`
+	UpdatedAt            time.Time           `json:"updated_at"`
+	Version              int                 `json:"version"`
+}
+
+// TicketAsset defines model for TicketAsset.
+type TicketAsset struct {
+	Id           openapi_types.UUID `json:"id"`
+	Kind         AssetKind          `json:"kind"`
+	Manufacturer string             `json:"manufacturer"`
+	Serial       string             `json:"serial"`
+}
+
+// TicketAssign defines model for TicketAssign.
+type TicketAssign struct {
+	MembershipId openapi_types.UUID `json:"membership_id"`
+	Version      int                `json:"version"`
+}
+
+// TicketChannel defines model for TicketChannel.
+type TicketChannel string
+
+// TicketCreate defines model for TicketCreate.
+type TicketCreate struct {
+	AssetId       *openapi_types.UUID `json:"asset_id"`
+	Description   string              `json:"description"`
+	NextAction    string              `json:"next_action"`
+	NextActionDue openapi_types.Date  `json:"next_action_due"`
+	OpenedVia     TicketChannel       `json:"opened_via"`
+	Priority      TicketPriority      `json:"priority"`
+	Title         string              `json:"title"`
+}
+
+// TicketEvent defines model for TicketEvent.
+type TicketEvent struct {
+	ActorName    string          `json:"actor_name"`
+	AssigneeName *string         `json:"assignee_name"`
+	FromStatus   *TicketStatus   `json:"from_status"`
+	Kind         TicketEventKind `json:"kind"`
+	Note         *string         `json:"note"`
+	OccurredAt   time.Time       `json:"occurred_at"`
+	ToStatus     *TicketStatus   `json:"to_status"`
+}
+
+// TicketEventKind defines model for TicketEventKind.
+type TicketEventKind string
+
+// TicketList defines model for TicketList.
+type TicketList struct {
+	Items []Ticket `json:"items"`
+}
+
+// TicketOverview defines model for TicketOverview.
+type TicketOverview struct {
+	AssigneeName  *string             `json:"assignee_name"`
+	Id            openapi_types.UUID  `json:"id"`
+	NextAction    *string             `json:"next_action"`
+	NextActionDue *openapi_types.Date `json:"next_action_due"`
+	Overdue       bool                `json:"overdue"`
+	Priority      TicketPriority      `json:"priority"`
+	ProjectCode   string              `json:"project_code"`
+	ProjectId     openapi_types.UUID  `json:"project_id"`
+	ProjectName   string              `json:"project_name"`
+	Status        TicketStatus        `json:"status"`
+	Title         string              `json:"title"`
+}
+
+// TicketOverviewList defines model for TicketOverviewList.
+type TicketOverviewList struct {
+	Items []TicketOverview `json:"items"`
+}
+
+// TicketPriority defines model for TicketPriority.
+type TicketPriority string
+
+// TicketStatus defines model for TicketStatus.
+type TicketStatus string
+
+// TicketUpdate defines model for TicketUpdate.
+type TicketUpdate struct {
+	Description   string              `json:"description"`
+	NextAction    *string             `json:"next_action"`
+	NextActionDue *openapi_types.Date `json:"next_action_due"`
+	Note          *string             `json:"note"`
+	Priority      TicketPriority      `json:"priority"`
+	Resolution    *string             `json:"resolution"`
+	Status        TicketStatus        `json:"status"`
+	Title         string              `json:"title"`
+	Version       int                 `json:"version"`
+}
+
 // TimelineItem defines model for TimelineItem.
 type TimelineItem struct {
 	ActorName *string            `json:"actor_name"`
@@ -2324,6 +2548,24 @@ type UpdateSiteSurveyParams struct {
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
 
+// OpenProjectTicketParams defines parameters for OpenProjectTicket.
+type OpenProjectTicketParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// UpdateProjectTicketParams defines parameters for UpdateProjectTicket.
+type UpdateProjectTicketParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// AssignProjectTicketParams defines parameters for AssignProjectTicket.
+type AssignProjectTicketParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
 // CreateProposalVersionParams defines parameters for CreateProposalVersion.
 type CreateProposalVersionParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
@@ -2455,6 +2697,15 @@ type ScheduleSiteSurveyJSONRequestBody = SiteSurveyCreate
 
 // UpdateSiteSurveyJSONRequestBody defines body for UpdateSiteSurvey for application/json ContentType.
 type UpdateSiteSurveyJSONRequestBody = SiteSurveyUpdate
+
+// OpenProjectTicketJSONRequestBody defines body for OpenProjectTicket for application/json ContentType.
+type OpenProjectTicketJSONRequestBody = TicketCreate
+
+// UpdateProjectTicketJSONRequestBody defines body for UpdateProjectTicket for application/json ContentType.
+type UpdateProjectTicketJSONRequestBody = TicketUpdate
+
+// AssignProjectTicketJSONRequestBody defines body for AssignProjectTicket for application/json ContentType.
+type AssignProjectTicketJSONRequestBody = TicketAssign
 
 // SaveProposalDraftJSONRequestBody defines body for SaveProposalDraft for application/json ContentType.
 type SaveProposalDraftJSONRequestBody = ProposalDraftUpdate

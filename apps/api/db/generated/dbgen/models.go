@@ -483,6 +483,28 @@ type SerializedAsset struct {
 	UpdatedAt             time.Time
 }
 
+type ServiceTicket struct {
+	ID                    uuid.UUID
+	TenantID              uuid.UUID
+	ProjectID             uuid.UUID
+	AssetID               *uuid.UUID
+	Title                 string
+	Description           string
+	OpenedVia             string
+	Priority              string
+	Status                string
+	AssigneeMembershipID  *uuid.UUID
+	NextAction            *string
+	NextActionDue         pgtype.Date
+	Resolution            *string
+	ResolvedAt            *time.Time
+	ClosedAt              *time.Time
+	Version               int32
+	CreatedByMembershipID uuid.UUID
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+}
+
 type SiteSurvey struct {
 	ID                    uuid.UUID
 	TenantID              uuid.UUID
@@ -526,6 +548,19 @@ type TenantMembership struct {
 	InvitedByUserID *uuid.UUID
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+}
+
+type TicketEvent struct {
+	ID                   uuid.UUID
+	TenantID             uuid.UUID
+	TicketID             uuid.UUID
+	Kind                 string
+	FromStatus           *string
+	ToStatus             *string
+	AssigneeMembershipID *uuid.UUID
+	Note                 *string
+	ActorMembershipID    uuid.UUID
+	OccurredAt           time.Time
 }
 
 type User struct {

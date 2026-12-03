@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 2026-12-03 — Release 4 provisório, fatia 7a: chamados de pós-venda (ADR 0026)
+- Migration 00028: `service_tickets` (estados da §11.4; responsável do "atribuído" em diante; próxima ação com data
+  enquanto ativo; resolução ao resolver; fechado definitivo) e `ticket_events` (trilha só de inclusão). Gatilho no banco.
+- Permissões `ticket.record.read` e `ticket.record.write` (pós-venda na empresa; coordenador e técnico nos projetos
+  vinculados). Responsável com `ticket.record.assign`. Contrato 0.17.0.
+- Telas: painel "Chamados de pós-venda" no projeto e página "Chamados" (ativos no alcance da pessoa).
+
 ## 2026-12-02 — Armazenamento Cloudflare R2 (ADR 0025)
 - Driver `STORAGE_DRIVER=s3` (minio-go) para o Cloudflare R2: gravação com limite e SHA-256 antes de subir, uso único,
   bucket privado (o navegador só fala com a API). API e worker conferem o bucket ao iniciar.
