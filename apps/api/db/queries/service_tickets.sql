@@ -42,12 +42,13 @@ UPDATE service_tickets SET assignee_membership_id = @assignee_membership_id, ver
 WHERE tenant_id = app_current_tenant() AND id = @id AND version = @expected_version;
 
 -- name: TicketEvent :exec
-INSERT INTO ticket_events (id, tenant_id, ticket_id, kind, from_status, to_status, assignee_membership_id, note, actor_membership_id)
+INSERT INTO ticket_events (id, tenant_id, ticket_id, kind, from_status, to_status, assignee_membership_id, note,
+                           work_order_id, actor_membership_id)
 VALUES (@id, app_current_tenant(), @ticket_id, @kind, sqlc.narg(from_status), sqlc.narg(to_status),
-        sqlc.narg(assignee_membership_id), sqlc.narg(note), @actor_membership_id);
+        sqlc.narg(assignee_membership_id), sqlc.narg(note), sqlc.narg(work_order_id), @actor_membership_id);
 
 -- name: TicketEvents :many
-SELECT e.id, e.kind, e.from_status, e.to_status, au.display_name AS assignee_name, e.note,
+SELECT e.id, e.kind, e.from_status, e.to_status, au.display_name AS assignee_name, e.note, e.work_order_id,
        u.display_name AS actor_name, e.occurred_at
 FROM ticket_events e
 JOIN tenant_memberships m ON m.tenant_id = e.tenant_id AND m.id = e.actor_membership_id
@@ -71,14 +72,17 @@ SELECT EXISTS (
                  AND pm.membership_id = tm.id))
 ) AS eligible;
 
--- Responsável por chamado ativo do projeto que perderia o acesso ao ser desvinculado.
+-- Responsável por chamado ativo do projeto, ou técnico de ordem de serviço aberta (ADR 0027), que perderia o acesso
+-- ao ser desvinculado (sem ticket.record.write no escopo da empresa).
 -- name: TicketMemberAssignedActive :one
 SELECT EXISTS (
   SELECT 1 FROM service_tickets t
-  WHERE t.tenant_id = app_current_tenant() AND t.project_id = @project_id AND t.assignee_membership_id = @membership_id
-    AND t.status NOT IN ('resolved', 'closed')
+  WHERE t.tenant_id = app_current_tenant() AND t.project_id = @project_id
+    AND ((t.assignee_membership_id = @membership_id AND t.status NOT IN ('resolved', 'closed'))
+      OR EXISTS (SELECT 1 FROM work_orders o WHERE o.tenant_id = t.tenant_id AND o.ticket_id = t.id
+                 AND o.technician_membership_id = @membership_id AND o.status IN ('scheduled', 'in_progress')))
     AND NOT EXISTS (SELECT 1 FROM role_assignments ra JOIN permission_grants g ON g.role_id = ra.role_id
-                    WHERE ra.tenant_id = t.tenant_id AND ra.membership_id = t.assignee_membership_id AND ra.revoked_at IS NULL
+                    WHERE ra.tenant_id = t.tenant_id AND ra.membership_id = @membership_id AND ra.revoked_at IS NULL
                       AND ra.valid_from <= now() AND (ra.expires_at IS NULL OR ra.expires_at > now())
                       AND ra.scope_type = 'tenant' AND g.scope = 'tenant' AND g.permission_code = 'ticket.record.write')
 ) AS assigned;

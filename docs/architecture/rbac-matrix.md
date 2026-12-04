@@ -63,3 +63,5 @@ projeto; conduzir com `project.installation.write`; concluir sem checklist só c
 - `document.file.download` para campo e pós-venda depende da classificação de documentos (engenharia: ADR 0019).
 - Prestador externo e cliente: acesso por concessão explícita com validade (P1 para cliente).
 - SaaS Support não é papel de tenant: fluxo de acesso assistido auditado (Fase 2+).
+- Ordens de serviço (ADR 0027): agendar e trocar o técnico com `ticket.record.assign`; remarcar, mudar o estado e
+  registrar o resultado com `ticket.record.write`; leitura dentro do chamado (`ticket.record.read`).

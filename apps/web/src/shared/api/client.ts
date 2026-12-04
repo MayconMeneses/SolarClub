@@ -31,6 +31,8 @@ export type TicketStatus = components['schemas']['TicketStatus']
 export type TicketPriority = components['schemas']['TicketPriority']
 export type TicketChannel = components['schemas']['TicketChannel']
 export type TicketOverview = components['schemas']['TicketOverview']
+export type WorkOrder = components['schemas']['WorkOrder']
+export type WorkOrderStatus = components['schemas']['WorkOrderStatus']
 type Problem = components['schemas']['Problem']
 
 /** Erro de API já classificado: status HTTP (0 = sem conexão), código do Problem Details e Retry-After. */

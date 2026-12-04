@@ -145,6 +145,17 @@ func (h *Handlers) updateProjectTicket(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
+		// Ordem de serviço aberta impede resolver ou fechar (ADR 0027). O chamado já está travado: agendar ao mesmo
+		// tempo espera esta transação.
+		if string(req.Status) != cur.Status && closedTicket(string(req.Status)) {
+			open, err := q.WorkOrdersOpen(ctx, id)
+			if err != nil {
+				return err
+			}
+			if open {
+				return conflictError{"work_orders_open", "Conclua ou cancele as ordens de serviço antes de resolver o chamado"}
+			}
+		}
 		n, err := q.TicketUpdate(ctx, dbgen.TicketUpdateParams{Title: v.title, Description: v.description,
 			Priority: string(req.Priority), Status: string(req.Status), NextAction: v.nextAction, NextActionDue: v.nextDue,
 			Resolution: v.resolution, ID: id, ExpectedVersion: cur.Version})
@@ -382,6 +393,9 @@ func loadTickets(ctx context.Context, q *dbgen.Queries, projectID uuid.UUID, onl
 			NextAction: t.NextAction, NextActionDue: apiDate(t.NextActionDue), Overdue: ticketOverdue(t.Status, t.NextActionDue, today),
 			Resolution: t.Resolution, ResolvedAt: t.ResolvedAt, ClosedAt: t.ClosedAt, Version: int(t.Version),
 			CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt, Events: []apitypes.TicketEvent{}}
+		if x.WorkOrders, err = loadWorkOrders(ctx, q, t.ID); err != nil {
+			return nil, err
+		}
 		if t.AssetID != nil && t.AssetKind != nil && t.AssetManufacturer != nil && t.AssetSerial != nil {
 			x.Asset = &apitypes.TicketAsset{Id: *t.AssetID, Kind: apitypes.AssetKind(*t.AssetKind),
 				Manufacturer: *t.AssetManufacturer, Serial: *t.AssetSerial}
@@ -391,9 +405,15 @@ func loadTickets(ctx context.Context, q *dbgen.Queries, projectID uuid.UUID, onl
 			return nil, err
 		}
 		for _, e := range evs {
-			x.Events = append(x.Events, apitypes.TicketEvent{Kind: apitypes.TicketEventKind(e.Kind),
-				FromStatus: (*apitypes.TicketStatus)(e.FromStatus), ToStatus: (*apitypes.TicketStatus)(e.ToStatus),
-				AssigneeName: e.AssigneeName, Note: e.Note, ActorName: e.ActorName, OccurredAt: e.OccurredAt})
+			ev := apitypes.TicketEvent{Kind: apitypes.TicketEventKind(e.Kind), AssigneeName: e.AssigneeName, Note: e.Note,
+				ActorName: e.ActorName, OccurredAt: e.OccurredAt, WorkOrderId: e.WorkOrderID}
+			// A trilha guarda em from/to os estados do chamado ou, nos eventos de ordem de serviço, os da ordem.
+			if e.WorkOrderID != nil {
+				ev.WorkOrderFrom, ev.WorkOrderTo = (*apitypes.WorkOrderStatus)(e.FromStatus), (*apitypes.WorkOrderStatus)(e.ToStatus)
+			} else {
+				ev.FromStatus, ev.ToStatus = (*apitypes.TicketStatus)(e.FromStatus), (*apitypes.TicketStatus)(e.ToStatus)
+			}
+			x.Events = append(x.Events, ev)
 		}
 		out = append(out, x)
 	}

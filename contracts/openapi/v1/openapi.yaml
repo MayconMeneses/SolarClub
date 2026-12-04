@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.17.0
+  version: 0.18.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -2433,7 +2433,8 @@ paths:
       description: |
         Exige `ticket.record.write`. Estados da §11.4; transição inválida → 422 `status`. Do "atribuído" em diante
         precisa de responsável (422 `assignee`). Resolvido exige `resolution`; ativo exige próxima ação com data.
-        Fechado é definitivo (409 `ticket_closed`). Versão diferente → 409 `version_conflict`.
+        Fechado é definitivo (409 `ticket_closed`). Versão diferente → 409 `version_conflict`. Resolver ou fechar
+        com ordem de serviço agendada ou em execução → 409 `work_orders_open` (ADR 0027).
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
       requestBody:
@@ -2480,6 +2481,82 @@ paths:
       responses:
         "200":
           description: Responsável definido.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ticket" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/tickets/{ticketId}/work-orders:
+    parameters:
+      - $ref: "#/components/parameters/ProjectIdPath"
+      - name: ticketId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [tickets]
+      operationId: createTicketWorkOrder
+      summary: Agendar ordem de serviço do chamado
+      description: |
+        PROVISÓRIO (ADR 0027). Exige `ticket.record.assign` e alcance. O técnico segue a regra do responsável
+        (422 `technician_membership_id`). Chamado resolvido ou fechado → 409 `ticket_not_active`. Começa agendada.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkOrderCreate" }
+      responses:
+        "201":
+          description: Ordem de serviço agendada; devolve o chamado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ticket" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/tickets/{ticketId}/work-orders/{workOrderId}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectIdPath"
+      - name: ticketId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: workOrderId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      tags: [tickets]
+      operationId: updateTicketWorkOrder
+      summary: Atualizar ordem de serviço (estado completo)
+      description: |
+        PROVISÓRIO (ADR 0027). Exige `ticket.record.write`; trocar o técnico exige também `ticket.record.assign`.
+        Estados: agendada → em execução → concluída; agendada ou em execução → cancelada (422 `status`).
+        Concluída e cancelada exigem `outcome` e são finais (409 `work_order_final`). Chamado resolvido ou fechado
+        → 409 `ticket_not_active`. Versão diferente → 409 `version_conflict`.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkOrderUpdate" }
+      responses:
+        "200":
+          description: Ordem de serviço atualizada; devolve o chamado.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Ticket" }
@@ -3726,13 +3803,58 @@ components:
     TicketStatus: { type: string, enum: [open, triaged, assigned, waiting_customer, waiting_part, in_progress, resolved, closed] }
     TicketPriority: { type: string, enum: [low, normal, high, urgent] }
     TicketChannel: { type: string, enum: [phone, whatsapp, email, in_person, internal, other] }
-    TicketEventKind: { type: string, enum: [opened, updated, status_changed, assigned] }
+    TicketEventKind: { type: string, enum: [opened, updated, status_changed, assigned, work_order_created, work_order_updated,
+      work_order_status_changed] }
+    WorkOrderStatus: { type: string, enum: [scheduled, in_progress, completed, cancelled] }
+    WorkOrder:
+      type: object
+      required: [id, technician_membership_id, technician_name, scheduled_date, period, description, status, outcome,
+        finished_at, version, created_at, updated_at]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        technician_membership_id: { type: string, format: uuid }
+        technician_name: { type: string }
+        scheduled_date: { type: string, format: date }
+        period: { $ref: "#/components/schemas/VisitPeriod" }
+        description: { type: string }
+        status: { $ref: "#/components/schemas/WorkOrderStatus" }
+        outcome: { type: [string, "null"] }
+        finished_at: { type: [string, "null"], format: date-time }
+        version: { type: integer, minimum: 1 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    WorkOrderCreate:
+      type: object
+      required: [technician_membership_id, scheduled_date, period, description]
+      additionalProperties: false
+      properties:
+        technician_membership_id: { type: string, format: uuid }
+        scheduled_date: { type: string, format: date }
+        period: { $ref: "#/components/schemas/VisitPeriod" }
+        description: { type: string, minLength: 1, maxLength: 1000 }
+    WorkOrderUpdate:
+      type: object
+      required: [version, technician_membership_id, scheduled_date, period, description, status, outcome]
+      additionalProperties: false
+      properties:
+        version: { type: integer, minimum: 1 }
+        technician_membership_id: { type: string, format: uuid }
+        scheduled_date: { type: string, format: date }
+        period: { $ref: "#/components/schemas/VisitPeriod" }
+        description: { type: string, minLength: 1, maxLength: 1000 }
+        status: { $ref: "#/components/schemas/WorkOrderStatus" }
+        outcome: { type: [string, "null"], maxLength: 1000 }
     TicketEvent:
       type: object
-      required: [kind, from_status, to_status, assignee_name, note, actor_name, occurred_at]
+      required: [kind, from_status, to_status, assignee_name, note, actor_name, occurred_at, work_order_id,
+        work_order_from, work_order_to]
       additionalProperties: false
       properties:
         kind: { $ref: "#/components/schemas/TicketEventKind" }
+        work_order_id: { type: [string, "null"], format: uuid }
+        work_order_from: { oneOf: [{ $ref: "#/components/schemas/WorkOrderStatus" }, { type: "null" }] }
+        work_order_to: { oneOf: [{ $ref: "#/components/schemas/WorkOrderStatus" }, { type: "null" }] }
         from_status: { oneOf: [{ $ref: "#/components/schemas/TicketStatus" }, { type: "null" }] }
         to_status: { oneOf: [{ $ref: "#/components/schemas/TicketStatus" }, { type: "null" }] }
         assignee_name: { type: [string, "null"] }
@@ -3752,7 +3874,7 @@ components:
       type: object
       required: [id, project_id, asset, title, description, opened_via, priority, status, assignee_membership_id,
         assignee_name, next_action, next_action_due, overdue, resolution, resolved_at, closed_at, version, created_at,
-        updated_at, events]
+        updated_at, events, work_orders]
       additionalProperties: false
       properties:
         id: { type: string, format: uuid }
@@ -3775,6 +3897,7 @@ components:
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         events: { type: array, items: { $ref: "#/components/schemas/TicketEvent" } }
+        work_orders: { type: array, items: { $ref: "#/components/schemas/WorkOrder" } }
     TicketList:
       type: object
       required: [items]

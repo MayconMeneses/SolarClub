@@ -179,9 +179,10 @@ func (q *Queries) TicketCreate(ctx context.Context, arg TicketCreateParams) erro
 }
 
 const ticketEvent = `-- name: TicketEvent :exec
-INSERT INTO ticket_events (id, tenant_id, ticket_id, kind, from_status, to_status, assignee_membership_id, note, actor_membership_id)
+INSERT INTO ticket_events (id, tenant_id, ticket_id, kind, from_status, to_status, assignee_membership_id, note,
+                           work_order_id, actor_membership_id)
 VALUES ($1, app_current_tenant(), $2, $3, $4, $5,
-        $6, $7, $8)
+        $6, $7, $8, $9)
 `
 
 type TicketEventParams struct {
@@ -192,6 +193,7 @@ type TicketEventParams struct {
 	ToStatus             *string
 	AssigneeMembershipID *uuid.UUID
 	Note                 *string
+	WorkOrderID          *uuid.UUID
 	ActorMembershipID    uuid.UUID
 }
 
@@ -204,13 +206,14 @@ func (q *Queries) TicketEvent(ctx context.Context, arg TicketEventParams) error 
 		arg.ToStatus,
 		arg.AssigneeMembershipID,
 		arg.Note,
+		arg.WorkOrderID,
 		arg.ActorMembershipID,
 	)
 	return err
 }
 
 const ticketEvents = `-- name: TicketEvents :many
-SELECT e.id, e.kind, e.from_status, e.to_status, au.display_name AS assignee_name, e.note,
+SELECT e.id, e.kind, e.from_status, e.to_status, au.display_name AS assignee_name, e.note, e.work_order_id,
        u.display_name AS actor_name, e.occurred_at
 FROM ticket_events e
 JOIN tenant_memberships m ON m.tenant_id = e.tenant_id AND m.id = e.actor_membership_id
@@ -228,6 +231,7 @@ type TicketEventsRow struct {
 	ToStatus     *string
 	AssigneeName *string
 	Note         *string
+	WorkOrderID  *uuid.UUID
 	ActorName    string
 	OccurredAt   time.Time
 }
@@ -248,6 +252,7 @@ func (q *Queries) TicketEvents(ctx context.Context, ticketID uuid.UUID) ([]Ticke
 			&i.ToStatus,
 			&i.AssigneeName,
 			&i.Note,
+			&i.WorkOrderID,
 			&i.ActorName,
 			&i.OccurredAt,
 		); err != nil {
@@ -381,10 +386,12 @@ func (q *Queries) TicketLock(ctx context.Context, arg TicketLockParams) (TicketL
 const ticketMemberAssignedActive = `-- name: TicketMemberAssignedActive :one
 SELECT EXISTS (
   SELECT 1 FROM service_tickets t
-  WHERE t.tenant_id = app_current_tenant() AND t.project_id = $1 AND t.assignee_membership_id = $2
-    AND t.status NOT IN ('resolved', 'closed')
+  WHERE t.tenant_id = app_current_tenant() AND t.project_id = $1
+    AND ((t.assignee_membership_id = $2 AND t.status NOT IN ('resolved', 'closed'))
+      OR EXISTS (SELECT 1 FROM work_orders o WHERE o.tenant_id = t.tenant_id AND o.ticket_id = t.id
+                 AND o.technician_membership_id = $2 AND o.status IN ('scheduled', 'in_progress')))
     AND NOT EXISTS (SELECT 1 FROM role_assignments ra JOIN permission_grants g ON g.role_id = ra.role_id
-                    WHERE ra.tenant_id = t.tenant_id AND ra.membership_id = t.assignee_membership_id AND ra.revoked_at IS NULL
+                    WHERE ra.tenant_id = t.tenant_id AND ra.membership_id = $2 AND ra.revoked_at IS NULL
                       AND ra.valid_from <= now() AND (ra.expires_at IS NULL OR ra.expires_at > now())
                       AND ra.scope_type = 'tenant' AND g.scope = 'tenant' AND g.permission_code = 'ticket.record.write')
 ) AS assigned
@@ -395,7 +402,8 @@ type TicketMemberAssignedActiveParams struct {
 	MembershipID *uuid.UUID
 }
 
-// Responsável por chamado ativo do projeto que perderia o acesso ao ser desvinculado.
+// Responsável por chamado ativo do projeto, ou técnico de ordem de serviço aberta (ADR 0027), que perderia o acesso
+// ao ser desvinculado (sem ticket.record.write no escopo da empresa).
 func (q *Queries) TicketMemberAssignedActive(ctx context.Context, arg TicketMemberAssignedActiveParams) (bool, error) {
 	row := q.db.QueryRow(ctx, ticketMemberAssignedActive, arg.ProjectID, arg.MembershipID)
 	var assigned bool

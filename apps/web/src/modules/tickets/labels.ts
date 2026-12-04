@@ -1,4 +1,4 @@
-import { ApiError, type Ticket, type TicketChannel, type TicketPriority, type TicketStatus } from '@/shared/api/client'
+import { ApiError, type Ticket, type TicketChannel, type TicketPriority, type TicketStatus, type WorkOrderStatus } from '@/shared/api/client'
 import { commercialError } from '@/modules/commercial/errors'
 
 // Chamados de pós-venda (ADR 0026). O texto não fala em garantia: o sistema registra, não decide cobertura.
@@ -40,6 +40,21 @@ export const nextStatuses: Record<TicketStatus, TicketStatus[]> = {
 
 export const isClosed = (s: TicketStatus) => s === 'resolved' || s === 'closed'
 
+// Ordens de serviço (ADR 0027): agendada → em execução → concluída; agendada ou em execução → cancelada.
+export const workOrderStatusLabel: Record<WorkOrderStatus, string> = {
+  scheduled: 'Agendada',
+  in_progress: 'Em execução',
+  completed: 'Concluída',
+  cancelled: 'Cancelada',
+}
+export const workOrderNext: Record<WorkOrderStatus, WorkOrderStatus[]> = {
+  scheduled: ['in_progress', 'cancelled'],
+  in_progress: ['completed', 'cancelled'],
+  completed: [],
+  cancelled: [],
+}
+export const isFinalWorkOrder = (s: WorkOrderStatus) => s === 'completed' || s === 'cancelled'
+
 export const eventText = (e: Ticket['events'][number]): string => {
   switch (e.kind) {
     case 'opened':
@@ -48,6 +63,12 @@ export const eventText = (e: Ticket['events'][number]): string => {
       return `Responsável: ${e.assignee_name ?? '—'}`
     case 'status_changed':
       return `${e.from_status ? statusLabel[e.from_status] : ''} → ${e.to_status ? statusLabel[e.to_status] : ''}`
+    case 'work_order_created':
+      return `Ordem de serviço agendada com ${e.assignee_name ?? '—'}`
+    case 'work_order_updated':
+      return `Ordem de serviço alterada (técnico: ${e.assignee_name ?? '—'})`
+    case 'work_order_status_changed':
+      return `Ordem de serviço: ${e.work_order_from ? workOrderStatusLabel[e.work_order_from] : ''} → ${e.work_order_to ? workOrderStatusLabel[e.work_order_to] : ''}`
     default:
       return 'Atualizado'
   }
@@ -55,6 +76,9 @@ export const eventText = (e: Ticket['events'][number]): string => {
 
 const byCode: Record<string, string> = {
   ticket_closed: 'Este chamado já foi resolvido ou fechado e não aceita esta mudança.',
+  ticket_not_active: 'Este chamado já foi resolvido ou fechado e não aceita ordens de serviço.',
+  work_orders_open: 'Conclua ou cancele as ordens de serviço antes de resolver o chamado.',
+  work_order_final: 'Esta ordem de serviço já foi concluída ou cancelada.',
 }
 const byField: Record<string, string> = {
   status: 'Esta mudança de estado não é permitida agora.',
@@ -66,6 +90,10 @@ const byField: Record<string, string> = {
   asset_id: 'Escolha um equipamento instalado deste projeto.',
   title: 'Informe o título.',
   description: 'Descreva o problema.',
+  technician_membership_id: 'Esta pessoa não pode ser o técnico: vincule-a ao projeto antes.',
+  scheduled_date: 'Informe a data da visita.',
+  period: 'Escolha o período da visita.',
+  outcome: 'Descreva o resultado ou o motivo.',
 }
 
 export function ticketError(err: unknown, fallback?: string): string {

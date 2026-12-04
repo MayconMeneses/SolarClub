@@ -324,8 +324,11 @@ externo (e-mail) e comissionamento/dossiê (armazenamento S3), dependentes do do
 
 Release 4 provisório, fatia 7a (chamados de pós-venda, ADR 0026, migration 00028): feita em 2026-12-03. Chamado ligado
 ao projeto e, opcionalmente, a um equipamento instalado; estados da §11.4 com dois desvios registrados (resolver direto
-de qualquer estado ativo; reabrir um resolvido); trilha só de inclusão; lista geral no alcance. Próxima sugerida: 7b
-(ordens de serviço do chamado) ou exportação de dados essenciais e auditoria (Release 4).
+de qualquer estado ativo; reabrir um resolvido); trilha só de inclusão; lista geral no alcance.
+
+Release 4 provisório, fatia 7b (ordens de serviço do chamado, ADR 0027, migration 00029): feita em 2026-12-03. Visita
+com técnico, data e período; agendada → em execução → concluída ou cancelada, com resultado; o chamado não resolve com
+ordem aberta; eventos na trilha do chamado. Próxima sugerida: exportação de dados essenciais e auditoria (Release 4).
 
 ## 10. Próximas etapas sugeridas
 1. Quando o Pacote MVP chegar: comparar com o ADR 0011 (H4–H14) e migrar o comercial provisório.

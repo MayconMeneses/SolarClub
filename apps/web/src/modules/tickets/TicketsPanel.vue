@@ -11,6 +11,7 @@ import UiTextArea from '@/shared/ui/UiTextArea.vue'
 import UiTextField from '@/shared/ui/UiTextField.vue'
 import { formatDate, formatDateTime } from '@/modules/commercial/format'
 import { channelLabel, eventText, isClosed, nextStatuses, priorityLabel, statusLabel, ticketError } from './labels'
+import WorkOrders from './WorkOrders.vue'
 
 // Chamados de pós-venda do projeto (ADR 0026): próxima ação com data enquanto ativo, responsável do "atribuído" em
 // diante, resolução ao resolver, fechado definitivo. A trilha de cada chamado só cresce.
@@ -199,6 +200,16 @@ const assign = useMutation({
               </div>
             </form>
           </div>
+
+          <WorkOrders
+            :project-id="projectId"
+            :ticket="t"
+            :can-write="canWrite"
+            :can-assign="canAssign"
+            :technicians="assigneeOptions"
+            @changed="refresh"
+            @failed="(m) => (failure = m)"
+          />
 
           <details class="text-sm">
             <summary class="cursor-pointer text-ink-muted">Histórico ({{ t.events.length }})</summary>

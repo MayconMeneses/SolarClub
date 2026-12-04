@@ -561,6 +561,7 @@ type TicketEvent struct {
 	Note                 *string
 	ActorMembershipID    uuid.UUID
 	OccurredAt           time.Time
+	WorkOrderID          *uuid.UUID
 }
 
 type User struct {
@@ -572,4 +573,21 @@ type User struct {
 	PasswordChangedAt *time.Time
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+}
+
+type WorkOrder struct {
+	ID                     uuid.UUID
+	TenantID               uuid.UUID
+	TicketID               uuid.UUID
+	TechnicianMembershipID uuid.UUID
+	ScheduledDate          pgtype.Date
+	Period                 string
+	Description            string
+	Status                 string
+	Outcome                *string
+	FinishedAt             *time.Time
+	Version                int32
+	CreatedByMembershipID  uuid.UUID
+	CreatedAt              time.Time
+	UpdatedAt              time.Time
 }

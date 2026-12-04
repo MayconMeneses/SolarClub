@@ -884,10 +884,13 @@ func (e TicketChannel) Valid() bool {
 
 // Defines values for TicketEventKind.
 const (
-	TicketEventKindAssigned      TicketEventKind = "assigned"
-	TicketEventKindOpened        TicketEventKind = "opened"
-	TicketEventKindStatusChanged TicketEventKind = "status_changed"
-	TicketEventKindUpdated       TicketEventKind = "updated"
+	TicketEventKindAssigned               TicketEventKind = "assigned"
+	TicketEventKindOpened                 TicketEventKind = "opened"
+	TicketEventKindStatusChanged          TicketEventKind = "status_changed"
+	TicketEventKindUpdated                TicketEventKind = "updated"
+	TicketEventKindWorkOrderCreated       TicketEventKind = "work_order_created"
+	TicketEventKindWorkOrderStatusChanged TicketEventKind = "work_order_status_changed"
+	TicketEventKindWorkOrderUpdated       TicketEventKind = "work_order_updated"
 )
 
 // Valid indicates whether the value is a known member of the TicketEventKind enum.
@@ -900,6 +903,12 @@ func (e TicketEventKind) Valid() bool {
 	case TicketEventKindStatusChanged:
 		return true
 	case TicketEventKindUpdated:
+		return true
+	case TicketEventKindWorkOrderCreated:
+		return true
+	case TicketEventKindWorkOrderStatusChanged:
+		return true
+	case TicketEventKindWorkOrderUpdated:
 		return true
 	default:
 		return false
@@ -999,6 +1008,30 @@ func (e VisitPeriod) Valid() bool {
 	case FullDay:
 		return true
 	case Morning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkOrderStatus.
+const (
+	WorkOrderStatusCancelled  WorkOrderStatus = "cancelled"
+	WorkOrderStatusCompleted  WorkOrderStatus = "completed"
+	WorkOrderStatusInProgress WorkOrderStatus = "in_progress"
+	WorkOrderStatusScheduled  WorkOrderStatus = "scheduled"
+)
+
+// Valid indicates whether the value is a known member of the WorkOrderStatus enum.
+func (e WorkOrderStatus) Valid() bool {
+	switch e {
+	case WorkOrderStatusCancelled:
+		return true
+	case WorkOrderStatusCompleted:
+		return true
+	case WorkOrderStatusInProgress:
+		return true
+	case WorkOrderStatusScheduled:
 		return true
 	default:
 		return false
@@ -2088,6 +2121,7 @@ type Ticket struct {
 	Title                string              `json:"title"`
 	UpdatedAt            time.Time           `json:"updated_at"`
 	Version              int                 `json:"version"`
+	WorkOrders           []WorkOrder         `json:"work_orders"`
 }
 
 // TicketAsset defines model for TicketAsset.
@@ -2120,13 +2154,16 @@ type TicketCreate struct {
 
 // TicketEvent defines model for TicketEvent.
 type TicketEvent struct {
-	ActorName    string          `json:"actor_name"`
-	AssigneeName *string         `json:"assignee_name"`
-	FromStatus   *TicketStatus   `json:"from_status"`
-	Kind         TicketEventKind `json:"kind"`
-	Note         *string         `json:"note"`
-	OccurredAt   time.Time       `json:"occurred_at"`
-	ToStatus     *TicketStatus   `json:"to_status"`
+	ActorName     string              `json:"actor_name"`
+	AssigneeName  *string             `json:"assignee_name"`
+	FromStatus    *TicketStatus       `json:"from_status"`
+	Kind          TicketEventKind     `json:"kind"`
+	Note          *string             `json:"note"`
+	OccurredAt    time.Time           `json:"occurred_at"`
+	ToStatus      *TicketStatus       `json:"to_status"`
+	WorkOrderFrom *WorkOrderStatus    `json:"work_order_from"`
+	WorkOrderId   *openapi_types.UUID `json:"work_order_id"`
+	WorkOrderTo   *WorkOrderStatus    `json:"work_order_to"`
 }
 
 // TicketEventKind defines model for TicketEventKind.
@@ -2219,6 +2256,44 @@ type UploadIntentCreate struct {
 
 // VisitPeriod defines model for VisitPeriod.
 type VisitPeriod string
+
+// WorkOrder defines model for WorkOrder.
+type WorkOrder struct {
+	CreatedAt              time.Time          `json:"created_at"`
+	Description            string             `json:"description"`
+	FinishedAt             *time.Time         `json:"finished_at"`
+	Id                     openapi_types.UUID `json:"id"`
+	Outcome                *string            `json:"outcome"`
+	Period                 VisitPeriod        `json:"period"`
+	ScheduledDate          openapi_types.Date `json:"scheduled_date"`
+	Status                 WorkOrderStatus    `json:"status"`
+	TechnicianMembershipId openapi_types.UUID `json:"technician_membership_id"`
+	TechnicianName         string             `json:"technician_name"`
+	UpdatedAt              time.Time          `json:"updated_at"`
+	Version                int                `json:"version"`
+}
+
+// WorkOrderCreate defines model for WorkOrderCreate.
+type WorkOrderCreate struct {
+	Description            string             `json:"description"`
+	Period                 VisitPeriod        `json:"period"`
+	ScheduledDate          openapi_types.Date `json:"scheduled_date"`
+	TechnicianMembershipId openapi_types.UUID `json:"technician_membership_id"`
+}
+
+// WorkOrderStatus defines model for WorkOrderStatus.
+type WorkOrderStatus string
+
+// WorkOrderUpdate defines model for WorkOrderUpdate.
+type WorkOrderUpdate struct {
+	Description            string             `json:"description"`
+	Outcome                *string            `json:"outcome"`
+	Period                 VisitPeriod        `json:"period"`
+	ScheduledDate          openapi_types.Date `json:"scheduled_date"`
+	Status                 WorkOrderStatus    `json:"status"`
+	TechnicianMembershipId openapi_types.UUID `json:"technician_membership_id"`
+	Version                int                `json:"version"`
+}
 
 // CsrfToken defines model for CsrfToken.
 type CsrfToken = string
@@ -2566,6 +2641,18 @@ type AssignProjectTicketParams struct {
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
 
+// CreateTicketWorkOrderParams defines parameters for CreateTicketWorkOrder.
+type CreateTicketWorkOrderParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// UpdateTicketWorkOrderParams defines parameters for UpdateTicketWorkOrder.
+type UpdateTicketWorkOrderParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
 // CreateProposalVersionParams defines parameters for CreateProposalVersion.
 type CreateProposalVersionParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
@@ -2706,6 +2793,12 @@ type UpdateProjectTicketJSONRequestBody = TicketUpdate
 
 // AssignProjectTicketJSONRequestBody defines body for AssignProjectTicket for application/json ContentType.
 type AssignProjectTicketJSONRequestBody = TicketAssign
+
+// CreateTicketWorkOrderJSONRequestBody defines body for CreateTicketWorkOrder for application/json ContentType.
+type CreateTicketWorkOrderJSONRequestBody = WorkOrderCreate
+
+// UpdateTicketWorkOrderJSONRequestBody defines body for UpdateTicketWorkOrder for application/json ContentType.
+type UpdateTicketWorkOrderJSONRequestBody = WorkOrderUpdate
 
 // SaveProposalDraftJSONRequestBody defines body for SaveProposalDraft for application/json ContentType.
 type SaveProposalDraftJSONRequestBody = ProposalDraftUpdate

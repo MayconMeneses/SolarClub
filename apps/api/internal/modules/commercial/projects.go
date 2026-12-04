@@ -159,13 +159,13 @@ func (h *Handlers) removeProjectMember(w http.ResponseWriter, r *http.Request) {
 		if assigned {
 			return conflictError{"member_assigned", "Tire a pessoa da equipe da instalação antes de desvinculá-la do projeto."}
 		}
-		// Responsável por chamado ativo que perderia o acesso: reatribua antes (ADR 0026).
+		// Responsável por chamado ativo ou técnico de ordem de serviço aberta que perderia o acesso (ADR 0026/0027).
 		ticket, err := q.TicketMemberAssignedActive(ctx, dbgen.TicketMemberAssignedActiveParams{ProjectID: id, MembershipID: &member})
 		if err != nil {
 			return err
 		}
 		if ticket {
-			return conflictError{"member_assigned", "Passe os chamados ativos desta pessoa para outro responsável antes de desvinculá-la do projeto."}
+			return conflictError{"member_assigned", "Passe os chamados ativos e as ordens de serviço abertas desta pessoa para outra antes de desvinculá-la do projeto."}
 		}
 		n, err := q.PrjRemoveMember(ctx, dbgen.PrjRemoveMemberParams{ProjectID: id, MembershipID: member})
 		if err != nil {

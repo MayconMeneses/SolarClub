@@ -1,5 +1,13 @@
 # Histórico de mudanças
 
+## 2026-12-03 — Release 4 provisório, fatia 7b: ordens de serviço do chamado (ADR 0027)
+- Migration 00029: `work_orders` (agendada → em execução → concluída; cancelada com motivo; finais não mudam), ligada
+  ao chamado. O chamado não resolve com ordem aberta, e chamado resolvido não aceita ordem. Eventos das ordens na
+  trilha do chamado (`ticket_events.work_order_id`).
+- Agendar e trocar técnico com `ticket.record.assign`; estado e resultado com `ticket.record.write`. Técnico de ordem
+  aberta não é desvinculado do projeto. Contrato 0.18.0.
+- Tela: bloco "Ordens de serviço" em cada chamado do projeto.
+
 ## 2026-12-03 — Release 4 provisório, fatia 7a: chamados de pós-venda (ADR 0026)
 - Migration 00028: `service_tickets` (estados da §11.4; responsável do "atribuído" em diante; próxima ação com data
   enquanto ativo; resolução ao resolver; fechado definitivo) e `ticket_events` (trilha só de inclusão). Gatilho no banco.

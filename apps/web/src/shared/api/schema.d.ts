@@ -1665,7 +1665,8 @@ export interface paths {
          * Atualizar chamado (estado completo)
          * @description Exige `ticket.record.write`. Estados da §11.4; transição inválida → 422 `status`. Do "atribuído" em diante
          *     precisa de responsável (422 `assignee`). Resolvido exige `resolution`; ativo exige próxima ação com data.
-         *     Fechado é definitivo (409 `ticket_closed`). Versão diferente → 409 `version_conflict`.
+         *     Fechado é definitivo (409 `ticket_closed`). Versão diferente → 409 `version_conflict`. Resolver ou fechar
+         *     com ordem de serviço agendada ou em execução → 409 `work_orders_open` (ADR 0027).
          */
         patch: operations["updateProjectTicket"];
         trace?: never;
@@ -1693,6 +1694,57 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/tickets/{ticketId}/work-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Agendar ordem de serviço do chamado
+         * @description PROVISÓRIO (ADR 0027). Exige `ticket.record.assign` e alcance. O técnico segue a regra do responsável
+         *     (422 `technician_membership_id`). Chamado resolvido ou fechado → 409 `ticket_not_active`. Começa agendada.
+         */
+        post: operations["createTicketWorkOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/tickets/{ticketId}/work-orders/{workOrderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                ticketId: string;
+                workOrderId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Atualizar ordem de serviço (estado completo)
+         * @description PROVISÓRIO (ADR 0027). Exige `ticket.record.write`; trocar o técnico exige também `ticket.record.assign`.
+         *     Estados: agendada → em execução → concluída; agendada ou em execução → cancelada (422 `status`).
+         *     Concluída e cancelada exigem `outcome` e são finais (409 `work_order_final`). Chamado resolvido ou fechado
+         *     → 409 `ticket_not_active`. Versão diferente → 409 `version_conflict`.
+         */
+        patch: operations["updateTicketWorkOrder"];
         trace?: never;
     };
 }
@@ -2737,9 +2789,54 @@ export interface components {
         /** @enum {string} */
         TicketChannel: "phone" | "whatsapp" | "email" | "in_person" | "internal" | "other";
         /** @enum {string} */
-        TicketEventKind: "opened" | "updated" | "status_changed" | "assigned";
+        TicketEventKind: "opened" | "updated" | "status_changed" | "assigned" | "work_order_created" | "work_order_updated" | "work_order_status_changed";
+        /** @enum {string} */
+        WorkOrderStatus: "scheduled" | "in_progress" | "completed" | "cancelled";
+        WorkOrder: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            technician_membership_id: string;
+            technician_name: string;
+            /** Format: date */
+            scheduled_date: string;
+            period: components["schemas"]["VisitPeriod"];
+            description: string;
+            status: components["schemas"]["WorkOrderStatus"];
+            outcome: string | null;
+            /** Format: date-time */
+            finished_at: string | null;
+            version: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        WorkOrderCreate: {
+            /** Format: uuid */
+            technician_membership_id: string;
+            /** Format: date */
+            scheduled_date: string;
+            period: components["schemas"]["VisitPeriod"];
+            description: string;
+        };
+        WorkOrderUpdate: {
+            version: number;
+            /** Format: uuid */
+            technician_membership_id: string;
+            /** Format: date */
+            scheduled_date: string;
+            period: components["schemas"]["VisitPeriod"];
+            description: string;
+            status: components["schemas"]["WorkOrderStatus"];
+            outcome: string | null;
+        };
         TicketEvent: {
             kind: components["schemas"]["TicketEventKind"];
+            /** Format: uuid */
+            work_order_id: string | null;
+            work_order_from: components["schemas"]["WorkOrderStatus"] | null;
+            work_order_to: components["schemas"]["WorkOrderStatus"] | null;
             from_status: components["schemas"]["TicketStatus"] | null;
             to_status: components["schemas"]["TicketStatus"] | null;
             assignee_name: string | null;
@@ -2784,6 +2881,7 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
             events: components["schemas"]["TicketEvent"][];
+            work_orders: components["schemas"]["WorkOrder"][];
         };
         TicketList: {
             items: components["schemas"]["Ticket"][];
@@ -5871,6 +5969,81 @@ export interface operations {
         };
         responses: {
             /** @description Responsável definido. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ticket"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createTicketWorkOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkOrderCreate"];
+            };
+        };
+        responses: {
+            /** @description Ordem de serviço agendada; devolve o chamado. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ticket"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateTicketWorkOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                ticketId: string;
+                workOrderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkOrderUpdate"];
+            };
+        };
+        responses: {
+            /** @description Ordem de serviço atualizada; devolve o chamado. */
             200: {
                 headers: {
                     [name: string]: unknown;
