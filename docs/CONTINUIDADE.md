@@ -357,4 +357,6 @@ Release 4, exercício de restore (ADR 0029, sem migration): feito em 2026-12-04,
   depois; tornar o repositório público (varredura de segredos no histórico limpa; a mudança é feita pelo dono no GitHub);
   compactar os VHDs (o WSL recusou o modo esparso por risco de corrupção; script com diskpart em
   `%USERPROFILE%\.solar-dev\compactar-discos.ps1`, a rodar como administrador pelo dono).
+- Backup (ADR 0029): copiar `%USERPROFILE%\.solar-dev\backup-data.pass` e `backup-keys.pass` para fora desta máquina,
+  guardados separados um do outro e dos backups. Sem eles, nenhum backup abre.
 - Continuam com o dono: antivírus, provedor de e-mail, Pacote MVP, dados da empresa e revisão jurídica da política e dos termos.

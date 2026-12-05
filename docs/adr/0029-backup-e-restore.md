@@ -67,6 +67,13 @@ Até aqui não havia script de backup. O banco tem RLS forçada: o dono das tabe
 - O CSRF antigo é recusado (403) e o link de envio antigo é recusado (403).
 - Escrita nova e downloads funcionam com links novos.
 
+**Mutação de cada gate**, cada uma num restore novo: só o gate correspondente reprova.
+- Uma célula de `customers` alterada, com a mesma contagem: `tabelas`.
+- `DROP POLICY asset_events_tenant`: `politicas`.
+- `DISABLE TRIGGER audit_events_no_truncate`: `gatilhos`.
+- `REVOKE INSERT ON asset_events FROM app_runtime`: `grants`.
+- Depois das mutações, o restore limpo voltou a passar nos 9 gates.
+
 **Isolamento** no banco restaurado: `go test ./internal/platform/database/` com 54 testes PASS.
 
 **Negativos**, todos reprovados como esperado:
@@ -88,6 +95,18 @@ Até aqui não havia script de backup. O banco tem RLS forçada: o dono das tabe
 `solar_dev` com uma pasta de armazenamento temporária, apagada no fim de cada execução. Não afeta o restore (o
 verificador relata isso à parte), mas mistura dados do E2E com os da demonstração. Separar o banco do E2E fica como
 melhoria.
+
+## Limite do verificador
+O `restore-check` compara com a origem viva. Por isso, só vale no exercício, com a origem parada e sem mudança desde o
+backup.
+
+Num desastre real, sobram estas conferências:
+- o SHA-256 do manifest;
+- `storage_files` e `goose_version`;
+- a aplicação restaurada;
+- os testes de isolamento.
+
+Gravar no manifest a contagem e o hash de cada tabela, para conferir sem a origem, fica como melhoria.
 
 ## Fora do escopo / pendente
 - **Produção** (BLOCKED):

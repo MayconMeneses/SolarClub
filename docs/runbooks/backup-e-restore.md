@@ -43,8 +43,18 @@ sai **vazio** sem dar erro.
 ```powershell
 .\scripts\restore-check.ps1 -TargetDb solar_restore_x -TargetStorage "<pasta nova>"
 ```
-Rode **antes** de ligar a aplicação no banco restaurado. Qualquer escrita depois do restore, inclusive a dos testes,
-muda as contagens e o gate `tabelas` reprova. Gates, com código de saída 0 só com todos PASS:
+**O verificador é ferramenta do exercício.** Ele compara com a origem viva, então só vale se a origem não mudou desde o
+`backup.ps1`. Para isso, a aplicação fica parada do passo 2 ao 4 do exercício.
+
+Num desastre de verdade a origem não existe mais. Nesse caso dá para conferir:
+- o SHA-256 de cada `.gpg` contra o manifest, que o `restore.ps1` já faz;
+- a quantidade de arquivos (`storage_files`) e a versão das migrations (`goose_version`) do manifest;
+- a aplicação restaurada com o `restore-drill-client.mjs check`, se houver um arquivo de estado, ou à mão: entrar,
+  abrir registros e baixar documentos;
+- os testes de isolamento (passo 7 do exercício).
+
+Rode o verificador **antes** de ligar a aplicação no banco restaurado. Qualquer escrita depois do restore, inclusive a
+dos testes, muda as contagens e o gate `tabelas` reprova. Gates, com código de saída 0 só com todos PASS:
 - **tabelas**: mesmas tabelas, contagem e hash do conteúdo;
 - **centrais**: tabelas centrais com linhas;
 - **migrations**: mesma versão do goose;
@@ -86,6 +96,9 @@ Documento sem arquivo já na origem aparece como `INFO`: é um problema anterior
    - restore por cima de `solar_dev` ou de um banco existente.
 9. Limpeza: `DROP DATABASE` dos `solar_restore_*` e remoção das pastas restauradas e do arquivo de estado, que tem o
    cookie da sessão.
+   - O `prepare` deixa em `solar_dev`: o cliente "Exercício de restore (fictício)", a oportunidade, os documentos
+     sintéticos e uma sessão da proprietária, que vale até expirar.
+   - São dados fictícios. A sessão perde o uso quando o arquivo de estado é apagado.
 
 ## 6. Produção (ainda não existe: BLOCKED)
 Falta decidir e testar:

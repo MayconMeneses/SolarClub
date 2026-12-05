@@ -15,6 +15,9 @@
                  destino, com o SHA-256 gravado no banco; pelo menos um arquivo conferido; todo arquivo da origem
                  existe no destino igual
   Documento sem arquivo já na ORIGEM é relatado à parte (problema anterior ao backup, não do restore).
+
+  Ferramenta do exercício: compara com a origem viva, então só vale com a origem sem mudança desde o backup.
+  Num desastre real, ver a seção 4 de docs/runbooks/backup-e-restore.md.
 #>
 param(
   [string]$SourceDb = 'solar_dev',
@@ -32,14 +35,14 @@ function Write-Gate([string]$Name, [bool]$Pass, [string]$Detail) {
 }
 # Diferença entre duas listas de linhas; funciona com lista vazia (Compare-Object não aceita).
 function Get-Diff([object[]]$A, [object[]]$B) {
-  @($A | Where-Object { $B -notcontains $_ } | ForEach-Object { "<= $_" }) + @($B | Where-Object { $A -notcontains $_ } | ForEach-Object { "=> $_" })
+  @($A | Where-Object { $B -cnotcontains $_ } | ForEach-Object { "<= $_" }) + @($B | Where-Object { $A -cnotcontains $_ } | ForEach-Object { "=> $_" })
 }
 # Consulta que falha no destino (tabela ou catálogo ausente) reprova o gate em vez de interromper o resto.
 function Compare-Query([string]$Name, [string]$Sql) {
   $a = @(Invoke-Sql $SourceDb $Sql)
   try { $b = @(Invoke-Sql $TargetDb $Sql) } catch { Write-Gate $Name $false 'consulta falhou no destino'; return }
   $diff = @(Get-Diff $a $b)
-  Write-Gate $Name ($diff.Count -eq 0 -and $a.Count -gt 0) "$($a.Count) itens na origem, $($b.Count) no destino, $($diff.Count) diferenças"
+  Write-Gate $Name ($diff.Count -eq 0 -and $a.Count -gt 0 -and $a.Count -eq $b.Count) "$($a.Count) itens na origem, $($b.Count) no destino, $($diff.Count) diferenças"
   $diff | Select-Object -First 5 | ForEach-Object { Write-Output "      $_" }
 }
 
@@ -57,7 +60,7 @@ try {
   $tables = @(Invoke-Sql $SourceDb $listSql)
   $src = @(Get-TableDigest $SourceDb); $dst = @(Get-TableDigest $TargetDb)
   $diff = @(Get-Diff $src $dst)
-  Write-Gate 'tabelas' ($diff.Count -eq 0) "$($tables.Count) tabelas na origem, $($dst.Count) no destino, $($diff.Count) linhas de diferença"
+  Write-Gate 'tabelas' ($diff.Count -eq 0 -and $src.Count -eq $dst.Count -and $src.Count -gt 0) "$($tables.Count) tabelas na origem, $($dst.Count) no destino, $($diff.Count) linhas de diferença"
   $diff | Select-Object -First 6 | ForEach-Object { Write-Output "      $_" }
   $core = 'public.tenants', 'public.users', 'public.tenant_memberships', 'public.customers', 'public.opportunities',
     'public.documents', 'public.audit_events'
