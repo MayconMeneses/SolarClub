@@ -12,6 +12,7 @@ import (
 
 	"integradoras/api/internal/httpapi/apitypes"
 	"integradoras/api/internal/modules/commercial"
+	"integradoras/api/internal/modules/exports"
 	"integradoras/api/internal/modules/identity"
 	"integradoras/api/internal/platform/authn"
 	"integradoras/api/internal/platform/config"
@@ -65,6 +66,7 @@ func NewRouter(d Deps, extra ...func(chi.Router)) http.Handler {
 	}
 
 	cm := &commercial.Handlers{Pool: d.Pool, Log: d.Log, Storage: d.Storage, Jobs: d.Jobs}
+	ex := &exports.Handlers{Pool: d.Pool, Log: d.Log}
 	r := chi.NewRouter()
 	r.Use(httpserver.WithRequestID, httpserver.Recover(d.Log), httpserver.AccessLog(d.Log), httpserver.SecurityHeaders)
 	r.NotFound(func(w http.ResponseWriter, r *http.Request) { httpserver.NotFound(w, r) })
@@ -93,6 +95,7 @@ func NewRouter(d Deps, extra ...func(chi.Router)) http.Handler {
 			r.Use(httpserver.Deadline(d.Limits.RequestDeadline), httpserver.LimitBody(d.Limits.RequestBodyMax))
 			ids.Mount(r, requireSession)
 			cm.Mount(r, requireSession)
+			ex.Mount(r, requireSession)
 			for _, f := range extra {
 				f(r)
 			}

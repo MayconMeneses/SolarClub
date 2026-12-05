@@ -1747,6 +1747,50 @@ export interface paths {
         patch: operations["updateTicketWorkOrder"];
         trace?: never;
     };
+    "/api/v1/exports/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exportar os dados essenciais da empresa
+         * @description PROVISÓRIO (ADR 0028). Exige `tenant.data.export` no escopo da empresa (senão 403, auditado). Clientes, oportunidades, propostas, projetos, campo, equipamentos, chamados, membros e metadados de documentos.
+         *     Um arquivo ZIP com um CSV por conjunto (UTF-8 com BOM, separador vírgula). Lido num único retrato do banco.
+         *     A auditoria da exportação é gravada antes do envio. Não é cópia de segurança: anexos não vão, só os dados.
+         */
+        get: operations["exportTenantData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exports/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exportar a trilha de auditoria da empresa
+         * @description PROVISÓRIO (ADR 0028). Exige `tenant.audit.read` no escopo da empresa (senão 403, auditado). Eventos de auditoria da empresa (sem os eventos de segurança de sessão, que têm acesso separado).
+         *     Um arquivo ZIP com um CSV por conjunto (UTF-8 com BOM, separador vírgula). Lido num único retrato do banco.
+         *     A auditoria da exportação é gravada antes do envio. Não é cópia de segurança: anexos não vão, só os dados.
+         */
+        get: operations["exportTenantAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6058,6 +6102,58 @@ export interface operations {
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    exportTenantData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Arquivo ZIP. */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    exportTenantAudit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Arquivo ZIP. */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

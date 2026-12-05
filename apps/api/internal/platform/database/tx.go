@@ -29,7 +29,16 @@ func InTenantTx(ctx context.Context, pool *pgxpool.Pool, tenantID, userID uuid.U
 	if tenantID == uuid.Nil {
 		return ErrMissingContext
 	}
-	return run(ctx, pool, tenantID, userID, fn)
+	return run(ctx, pool, pgx.TxOptions{}, tenantID, userID, fn)
+}
+
+// InTenantSnapshotTx é InTenantTx somente leitura e em REPEATABLE READ: todas as consultas veem o mesmo retrato do
+// banco (exportação, docs/adr/0028). Nada pode ser gravado dentro dela.
+func InTenantSnapshotTx(ctx context.Context, pool *pgxpool.Pool, tenantID, userID uuid.UUID, fn TxFunc) error {
+	if tenantID == uuid.Nil {
+		return ErrMissingContext
+	}
+	return run(ctx, pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, tenantID, userID, fn)
 }
 
 // InUserTx executa fn com app.user_id e sem tenant: login, criação de sessão e escolha de empresa.
@@ -37,17 +46,17 @@ func InUserTx(ctx context.Context, pool *pgxpool.Pool, userID uuid.UUID, fn TxFu
 	if userID == uuid.Nil {
 		return ErrMissingContext
 	}
-	return run(ctx, pool, uuid.Nil, userID, fn)
+	return run(ctx, pool, pgx.TxOptions{}, uuid.Nil, userID, fn)
 }
 
 // InAnonymousTx executa fn sem tenant nem usuário. Só enxerga o que as funções auth_* expõem
 // (ex.: resolver sessão a partir do hash do token); qualquer tabela com RLS devolve zero linhas.
 func InAnonymousTx(ctx context.Context, pool *pgxpool.Pool, fn TxFunc) error {
-	return run(ctx, pool, uuid.Nil, uuid.Nil, fn)
+	return run(ctx, pool, pgx.TxOptions{}, uuid.Nil, uuid.Nil, fn)
 }
 
-func run(ctx context.Context, pool *pgxpool.Pool, tenantID, userID uuid.UUID, fn TxFunc) error {
-	return pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
+func run(ctx context.Context, pool *pgxpool.Pool, opts pgx.TxOptions, tenantID, userID uuid.UUID, fn TxFunc) error {
+	return pgx.BeginTxFunc(ctx, pool, opts, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx,
 			"SELECT set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)",
 			uuidOrEmpty(tenantID), uuidOrEmpty(userID),

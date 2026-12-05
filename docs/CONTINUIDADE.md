@@ -328,7 +328,11 @@ de qualquer estado ativo; reabrir um resolvido); trilha só de inclusão; lista 
 
 Release 4 provisório, fatia 7b (ordens de serviço do chamado, ADR 0027, migration 00029): feita em 2026-12-03. Visita
 com técnico, data e período; agendada → em execução → concluída ou cancelada, com resultado; o chamado não resolve com
-ordem aberta; eventos na trilha do chamado. Próxima sugerida: exportação de dados essenciais e auditoria (Release 4).
+ordem aberta; eventos na trilha do chamado.
+
+Release 4, exportação de dados essenciais e da auditoria (ADR 0028, migration 00030): feita em 2026-12-04. Download
+síncrono em ZIP de CSVs, sem arquivo guardado; só proprietário e administrador. Próxima sugerida: exercício de restore
+e revisão de segurança (Release 4).
 
 ## 10. Próximas etapas sugeridas
 1. Quando o Pacote MVP chegar: comparar com o ADR 0011 (H4–H14) e migrar o comercial provisório.

@@ -33,7 +33,14 @@ test('nenhum link interno quebrado e nenhum link externo nas telas autenticadas'
       broken.push(path)
       continue
     }
-    const hrefs = await page.locator('a[href]').evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href))
+    // Link de download (ex.: exportação, ADR 0028) não é tela: confere pela resposta, sem navegar.
+    const downloads = await page.locator('a[href][data-download]').evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href))
+    for (const href of downloads) {
+      const res = await page.request.get(href)
+      if (!res.ok()) broken.push(`${href} (${res.status()})`)
+      seen.add(new URL(href).pathname)
+    }
+    const hrefs = await page.locator('a[href]:not([data-download])').evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href))
     for (const href of hrefs) {
       const u = new URL(href)
       if (u.origin !== origin) {

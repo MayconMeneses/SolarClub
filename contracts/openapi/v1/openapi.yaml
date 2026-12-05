@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.18.0
+  version: 0.19.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -33,6 +33,7 @@ tags:
   - name: installations
   - name: assets
   - name: tickets
+  - name: exports
 
 paths:
   /health/live:
@@ -2566,6 +2567,52 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/exports/data:
+    get:
+      tags: [exports]
+      operationId: exportTenantData
+      summary: Exportar os dados essenciais da empresa
+      description: |
+        PROVISÓRIO (ADR 0028). Exige `tenant.data.export` no escopo da empresa (senão 403, auditado). Clientes, oportunidades, propostas, projetos, campo, equipamentos, chamados, membros e metadados de documentos.
+        Um arquivo ZIP com um CSV por conjunto (UTF-8 com BOM, separador vírgula). Lido num único retrato do banco.
+        A auditoria da exportação é gravada antes do envio. Não é cópia de segurança: anexos não vão, só os dados.
+      responses:
+        "200":
+          description: Arquivo ZIP.
+          headers:
+            Content-Disposition: { schema: { type: string } }
+            Cache-Control: { schema: { type: string } }
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/exports/audit:
+    get:
+      tags: [exports]
+      operationId: exportTenantAudit
+      summary: Exportar a trilha de auditoria da empresa
+      description: |
+        PROVISÓRIO (ADR 0028). Exige `tenant.audit.read` no escopo da empresa (senão 403, auditado). Eventos de auditoria da empresa (sem os eventos de segurança de sessão, que têm acesso separado).
+        Um arquivo ZIP com um CSV por conjunto (UTF-8 com BOM, separador vírgula). Lido num único retrato do banco.
+        A auditoria da exportação é gravada antes do envio. Não é cópia de segurança: anexos não vão, só os dados.
+      responses:
+        "200":
+          description: Arquivo ZIP.
+          headers:
+            Content-Disposition: { schema: { type: string } }
+            Cache-Control: { schema: { type: string } }
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
 components:

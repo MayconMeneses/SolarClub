@@ -14,6 +14,7 @@ Escopos: `self` (registros atribuídos ao próprio usuário), `team`, `project`,
 | tenant.member.manage | tenant | tenant | | | | | | | | | |
 | tenant.role.manage | tenant | tenant | | | | | | | | | |
 | tenant.audit.read | tenant | tenant | | | | | | | | | |
+| tenant.data.export | tenant | tenant | | | | | | | | | |
 | customer.record.read | tenant | tenant | tenant | self | project | project | project | | tenant | tenant | |
 | customer.record.write | tenant | tenant | tenant | self | | | | | | | |
 | project.cost.read | tenant | tenant | | | | | | | tenant | | |

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeftRight, Briefcase, CalendarDays, ChevronDown, FolderKanban, House, LifeBuoy, ListChecks, LogOut, Target, Users } from '@lucide/vue'
+import { ArrowLeftRight, Briefcase, CalendarDays, ChevronDown, Download, FolderKanban, House, LifeBuoy, ListChecks, LogOut, Target, Users } from '@lucide/vue'
 import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuSeparator, DropdownMenuTrigger } from 'reka-ui'
 import { useQueryClient } from '@tanstack/vue-query'
 import { computed, watch } from 'vue'
@@ -26,6 +26,7 @@ const nav = computed(() => [
   { to: { name: 'tickets' }, label: 'Chamados', icon: LifeBuoy, show: can('ticket.record.read', 'project') },
   { to: { name: 'checklist-templates' }, label: 'Checklists', icon: ListChecks, show: can('checklist.template.manage', 'tenant') },
   { to: { name: 'members' }, label: 'Membros', icon: Users, show: can('tenant.member.read') },
+  { to: { name: 'exports' }, label: 'Exportação', icon: Download, show: can('tenant.data.export', 'tenant') || can('tenant.audit.read', 'tenant') },
 ].filter((i) => i.show))
 
 // Se a sessão cair enquanto a tela está aberta (expirou, foi revogada), volta para a entrada.

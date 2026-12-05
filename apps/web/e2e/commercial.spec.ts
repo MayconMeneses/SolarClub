@@ -815,3 +815,37 @@ test('chamado de pós-venda: abertura com equipamento, triagem, responsável, re
   await expect(owner.getByText(title)).toHaveCount(0)
   await ownerCtx.close()
 })
+
+test('exportação de dados: proprietário baixa os ZIPs; vendedor não vê nem consegue', async ({ page, browser }, testInfo) => {
+  test.setTimeout(['webkit', 'firefox'].includes(testInfo.project.name) ? 180_000 : 90_000)
+  // Vendedor: sem item no menu e a API recusa (o servidor decide, não a tela).
+  await login(page, seed.sellerA)
+  // Uma empresa só: entra direto.
+  await expect(page.getByRole('heading', { level: 1, name: seed.tenantAName })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Exportação' })).toHaveCount(0)
+  expect((await page.request.get('/api/v1/exports/data')).status()).toBe(403)
+
+  const opts = { viewport: testInfo.project.use.viewport, userAgent: testInfo.project.use.userAgent, isMobile: testInfo.project.use.isMobile,
+    hasTouch: testInfo.project.use.hasTouch, baseURL: testInfo.project.use.baseURL, ignoreHTTPSErrors: true }
+  const ownerCtx = await browser.newContext(opts)
+  const owner = await ownerCtx.newPage()
+  await login(owner, seed.ownerA)
+  await owner.getByRole('button', { name: seed.tenantAName }).click()
+  await expect(owner.getByRole('heading', { level: 1, name: seed.tenantAName })).toBeVisible()
+  await owner.getByRole('link', { name: 'Exportação' }).click()
+  await expect(owner.getByRole('heading', { level: 1, name: 'Exportação de dados' })).toBeVisible()
+  await axe(owner, 'exportação de dados', testInfo.project.name)
+  await widths(owner, 'exportação de dados', testInfo.project.name)
+
+  for (const [link, name] of [['Baixar dados essenciais', 'dados'], ['Baixar auditoria', 'auditoria']] as const) {
+    const [download] = await Promise.all([owner.waitForEvent('download'), owner.getByRole('link', { name: link }).click()])
+    expect(download.suggestedFilename()).toMatch(/^exportacao-(dados|auditoria)-[0-9]{8}[.]zip$/)
+    expect(download.suggestedFilename()).toContain(`-${name}-`)
+    const file = await download.path()
+    const head = readFileSync(file).subarray(0, 2).toString('latin1')
+    expect(head).toBe('PK')
+  }
+  // A página continua aberta depois do download (nada de navegação para o arquivo).
+  await expect(owner.getByRole('heading', { level: 1, name: 'Exportação de dados' })).toBeVisible()
+  await ownerCtx.close()
+})

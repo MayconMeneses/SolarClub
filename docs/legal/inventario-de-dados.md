@@ -34,6 +34,11 @@ Atualizar a cada módulo novo.
 | Instalação e agenda | `installations` (estados, motivos de bloqueio, cancelamento e exceção, quem concluiu), `installation_assignments` (quem está na equipe), `installation_visits` (dias de campo e observação livre) | Conduzir a instalação e a agenda da equipe | Sem exclusão; concluída e cancelada não mudam | 00026, ADR 0023 |
 | Vistorias | `site_surveys` (data, responsável, telhado, área, sombreamento e resultado em texto livre) | Registrar a vistoria técnica | Sem exclusão; realizada e cancelada não mudam | 00021, ADR 0019 |
 
+**Exportação (ADR 0028):** proprietário e administrador baixam um ZIP com os dados acima (membros com nome e e-mail;
+documentos só com metadados) e, em outro ZIP, a auditoria. Nada fica guardado no servidor nem no navegador; cada
+exportação é auditada. Senhas, sessões e eventos de segurança não vão. Serve ao pedido de portabilidade da empresa
+cliente; o atendimento ao titular pessoa física continua pendente (abaixo).
+
 **Não coletado:** analytics, cookies de terceiros, rastreadores, localização, dados no armazenamento do navegador
 (o E2E confere: só o cookie de sessão e, no Cache Storage, arquivos públicos do build).
 

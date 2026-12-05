@@ -25,6 +25,7 @@ Fonte da verdade: `apps/api/db/migrations/*.sql`. Este diagrama acompanha as mig
 - 00027 (ADR 0024, provisória): equipamentos com número de série (`serialized_assets`) e histórico só de inclusão (`asset_events`).
 - 00028 (ADR 0026, provisória): chamados de pós-venda (`service_tickets`) e trilha só de inclusão (`ticket_events`).
 - 00029 (ADR 0027, provisória): ordens de serviço do chamado (`work_orders`) e `ticket_events.work_order_id`.
+- 00030 (ADR 0028, provisória): permissão `tenant.data.export` (sem tabela nova).
 Convenções (Especificação Técnica §4.5–§4.6): UUID gerado no backend (UUIDv7), `timestamptz` em UTC,
 `tenant_id NOT NULL` + `UNIQUE (tenant_id, id)` em toda tabela de empresa, FKs compostas entre tabelas de empresa,
 estados como `text` com `CHECK`.

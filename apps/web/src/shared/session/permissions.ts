@@ -6,6 +6,7 @@ const labels: Record<string, string> = {
   'tenant.member.manage': 'Gerenciar membros',
   'tenant.role.manage': 'Gerenciar papéis',
   'tenant.audit.read': 'Consultar auditoria',
+  'tenant.data.export': 'Exportar os dados da empresa',
   'customer.record.read': 'Ver clientes',
   'customer.record.write': 'Cadastrar e alterar clientes',
   'project.cost.read': 'Ver custos e margem',

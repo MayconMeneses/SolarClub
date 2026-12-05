@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 2026-12-04 — Release 4 provisório: exportação de dados essenciais e da auditoria (ADR 0028)
+- `GET /api/v1/exports/data` e `GET /api/v1/exports/audit`: ZIP com um CSV por conjunto, lido num único retrato do
+  banco, sem cópia guardada. Auditoria gravada antes do envio; fórmulas neutralizadas.
+- Permissão `tenant.data.export` (migration 00030) para proprietário e administrador; auditoria com
+  `tenant.audit.read`. Contrato 0.19.0.
+- Tela: página "Exportação" com os dois downloads.
+
 ## 2026-12-03 — Release 4 provisório, fatia 7b: ordens de serviço do chamado (ADR 0027)
 - Migration 00029: `work_orders` (agendada → em execução → concluída; cancelada com motivo; finais não mudam), ligada
   ao chamado. O chamado não resolve com ordem aberta, e chamado resolvido não aceita ordem. Eventos das ordens na
