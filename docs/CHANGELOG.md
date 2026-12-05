@@ -1,5 +1,25 @@
 # Histórico de mudanças
 
+## 2026-12-04 — Release 4: backup criptografado e exercício de restore (ADR 0029)
+- `scripts/backup.ps1`:
+  - banco inteiro (`pg_dump -Fc`), arquivos dos documentos e chaves;
+  - gpg AES-256, com uma frase-senha para os dados e outra para as chaves;
+  - manifest com o SHA-256 de cada arquivo cifrado;
+  - os backups ficam fora do OneDrive e do repositório.
+- `scripts/restore.ps1`:
+  - restaura só num banco novo `solar_restore_*` e numa pasta vazia;
+  - confere o manifest antes de decifrar.
+- `scripts/restore-check.ps1`, com o código de saída como gate. Compara origem e destino em:
+  - contagem e conteúdo de cada tabela;
+  - migrations, RLS, políticas, gatilhos e GRANTs;
+  - SHA-256 de cada anexo.
+- `scripts/restore-drill-client.mjs`: prova na aplicação restaurada a sessão antiga, o CSRF, os links assinados, uma
+  escrita nova e os downloads íntegros.
+- Exercício local: PASS. Restore com verificação em 11 s.
+  - Os casos de chaves perdidas e os negativos se comportaram como esperado.
+  - Produção continua BLOCKED.
+- Runbook: `docs/runbooks/backup-e-restore.md`.
+
 ## 2026-12-04 — Release 4 provisório: exportação de dados essenciais e da auditoria (ADR 0028)
 - `GET /api/v1/exports/data` e `GET /api/v1/exports/audit`: ZIP com um CSV por conjunto, lido num único retrato do
   banco, sem cópia guardada. Auditoria gravada antes do envio; fórmulas neutralizadas.

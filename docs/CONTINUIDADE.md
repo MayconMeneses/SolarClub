@@ -331,8 +331,15 @@ com técnico, data e período; agendada → em execução → concluída ou canc
 ordem aberta; eventos na trilha do chamado.
 
 Release 4, exportação de dados essenciais e da auditoria (ADR 0028, migration 00030): feita em 2026-12-04. Download
-síncrono em ZIP de CSVs, sem arquivo guardado; só proprietário e administrador. Próxima sugerida: exercício de restore
-e revisão de segurança (Release 4).
+síncrono em ZIP de CSVs, sem arquivo guardado; só proprietário e administrador.
+
+Release 4, exercício de restore (ADR 0029, sem migration): feito em 2026-12-04, local PASS.
+- Scripts `backup.ps1`, `restore.ps1` e `restore-check.ps1` (gpg AES-256; restore só em banco novo; verificação de
+  conteúdo, RLS, políticas, gatilhos, GRANTs e SHA-256 dos anexos). Passo a passo em `docs/runbooks/backup-e-restore.md`.
+- As frases-senha ficam em `%USERPROFILE%\.solar-dev\backup-*.pass`; o dono precisa guardar cópia fora da máquina.
+- Produção: BLOCKED (falta ambiente, backup gerenciado do banco e cópia do R2).
+- Achado: o E2E usa o banco `solar_dev` com armazenamento temporário, e 136 documentos ficaram sem arquivo.
+- Próxima sugerida: revisão de segurança e testes de regressão (Release 4).
 
 ## 10. Próximas etapas sugeridas
 1. Quando o Pacote MVP chegar: comparar com o ADR 0011 (H4–H14) e migrar o comercial provisório.
