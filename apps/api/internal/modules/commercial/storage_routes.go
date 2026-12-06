@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -151,7 +152,8 @@ func (h *Handlers) downloadDocumentContent(w http.ResponseWriter, r *http.Reques
 	hd := w.Header()
 	hd.Set("Content-Type", d.ContentType) // sempre o tipo da lista permitida, nunca adivinhado
 	// Nome em ASCII para navegadores que ignoram filename* (Safari) e o nome real em UTF-8 (RFC 5987).
-	hd.Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"; filename*=UTF-8''%s", asciiName(d.OriginalName), url.PathEscape(d.OriginalName)))
+	name := downloadName(d.OriginalName, d.ContentType)
+	hd.Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"; filename*=UTF-8''%s", asciiName(name), url.PathEscape(name)))
 	hd.Set("Cache-Control", "no-store")
 	hd.Set("X-Content-Type-Options", "nosniff")
 	if d.Size != nil {
@@ -163,6 +165,24 @@ func (h *Handlers) downloadDocumentContent(w http.ResponseWriter, r *http.Reques
 
 // asciiName troca o que não for letra, número, ponto, hífen, sublinhado ou espaço ASCII por "_" (sem aspas,
 // barras ou quebras de linha no cabeçalho).
+var typeExtensions = map[string][]string{"application/pdf": {".pdf"}, "image/jpeg": {".jpg", ".jpeg"}, "image/png": {".png"}}
+
+// downloadName garante que o arquivo salvo termine na extensão do tipo verificado (revisão de segurança, ADR 0030):
+// "fatura.pdf.exe" vira "fatura.pdf.exe.pdf" e o sistema operacional abre como PDF, nunca como programa.
+func downloadName(name, contentType string) string {
+	exts := typeExtensions[contentType]
+	lower := strings.ToLower(name)
+	for _, e := range exts {
+		if strings.HasSuffix(lower, e) {
+			return name
+		}
+	}
+	if len(exts) == 0 {
+		return name
+	}
+	return name + exts[0]
+}
+
 func asciiName(name string) string {
 	out := []rune(name)
 	for i, r := range out {

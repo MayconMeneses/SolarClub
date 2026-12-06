@@ -1,4 +1,4 @@
-# CI do Release 0. Ainda não executado: o repositório não tem remoto configurado (ver docs/CONTINUIDADE.md).
+# CI: API (Go + PostgreSQL), web (Vue) e segurança (SCA, SAST, segredos, SBOM).
 name: ci
 
 on:
@@ -88,3 +88,42 @@ jobs:
       - name: Build de produção
         run: npx vite build
       # E2E (npm run e2e) exige API Go + PostgreSQL + navegadores; ainda não roda no CI.
+
+  # Especificação §13.2, item 8 (ADR 0030): SCA, SAST, segredos e SBOM. Versões fixadas.
+  seguranca:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: SCA Go (govulncheck, só o que o código alcança)
+        working-directory: apps/api
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+      - name: SCA web (dependências de produção, alta ou crítica reprova)
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm audit --omit=dev --audit-level=high
+      - name: SAST e segredos (Semgrep)
+        run: |
+          python -m pip install --quiet semgrep==1.188.0
+          semgrep scan --metrics=off --error --config p/golang --config p/gosec --config p/typescript \
+            --config p/javascript --config p/secrets --exclude node_modules --exclude '*.gen.go' --exclude dist apps scripts
+      - name: SBOM (CycloneDX)
+        run: |
+          (cd apps/web && npm sbom --omit dev --sbom-format cyclonedx > ../../sbom-web.cdx.json)
+          (cd apps/api && go run github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.12.0 mod -json -output ../../sbom-api.cdx.json)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: sbom-*.cdx.json

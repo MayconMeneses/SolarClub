@@ -339,7 +339,16 @@ Release 4, exercício de restore (ADR 0029, sem migration): feito em 2026-12-04,
 - As frases-senha ficam em `%USERPROFILE%\.solar-dev\backup-*.pass`; o dono precisa guardar cópia fora da máquina.
 - Produção: BLOCKED (falta ambiente, backup gerenciado do banco e cópia do R2).
 - Achado: o E2E usa o banco `solar_dev` com armazenamento temporário, e 136 documentos ficaram sem arquivo.
-- Próxima sugerida: revisão de segurança e testes de regressão (Release 4).
+
+Release 4, revisão de segurança e regressão (ADR 0030, sem migration): feita em 2026-12-06.
+- Relatório em `docs/security/revisao-release4.md`.
+- Teste novo para todas as rotas: sessão, CSRF e mesma origem.
+- Achado F1 corrigido: extensão dupla no download.
+- Job `seguranca` no CI. A primeira execução no GitHub ainda não foi observada; `govulncheck` não rodou localmente.
+- Regressão completa PASS (Go, Vitest e E2E nos 4 navegadores).
+- O Release 4 fica completo no que depende só do código.
+- Gate de dados reais: BLOCKED. Falta, do dono: pentest independente, antivírus, R2, backup gerenciado, HSTS com
+  domínio e revisão jurídica.
 
 ## 10. Próximas etapas sugeridas
 1. Quando o Pacote MVP chegar: comparar com o ADR 0011 (H4–H14) e migrar o comercial provisório.

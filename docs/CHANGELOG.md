@@ -1,5 +1,23 @@
 # Histórico de mudanças
 
+## 2026-12-06 — Release 4: revisão de segurança e testes de regressão (ADR 0030)
+- Relatório: `docs/security/revisao-release4.md`. Traz o modelo de ameaças por fronteira, os casos bloqueadores da
+  §13.4 com a evidência de cada um e os achados.
+- `TestEveryRouteEnforcesSessionCSRFAndOrigin`: em toda rota, exige sessão, recusa escrita de outra origem e recusa
+  escrita sem token CSRF.
+- O download termina sempre na extensão do tipo verificado (extensão dupla, achado F1).
+- CI: novo job `seguranca`, com versões fixadas:
+  - govulncheck;
+  - `npm audit` das dependências de produção;
+  - Semgrep para código e segredos;
+  - SBOM CycloneDX da web e da API.
+- Dependências de desenvolvimento: `cross-spawn` 7.1.2 (crítica), ESLint 10.16.0 e typescript-eslint 8.74.0.
+- Teste de login do Vitest estabilizado: só o prazo de espera mudou.
+- Regressão:
+  - `go vet` OK e Go com banco PASS em 9 pacotes;
+  - Vitest 62 PASS;
+  - E2E com 69 PASS (Chromium, celular, WebKit) e 23 PASS (Firefox).
+
 ## 2026-12-04 — Release 4: backup criptografado e exercício de restore (ADR 0029)
 - `scripts/backup.ps1`:
   - banco inteiro (`pg_dump -Fc`), arquivos dos documentos e chaves;

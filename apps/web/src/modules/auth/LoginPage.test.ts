@@ -58,7 +58,8 @@ describe('tela de entrada', () => {
     await wrapper.find('input[name="password"]').setValue('frase longa e correta')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('home'))
+    // A rota inicial carrega a página sob demanda: em máquina lenta passa de 1 s (o padrão do waitFor).
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('home'), { timeout: 10_000 })
     const req = calls.find((c) => c.url.endsWith('/auth/login'))!
     expect(await req.clone().json()).toEqual({ email: 'ana@exemplo.test', password: 'frase longa e correta' })
     expect((wrapper.find('input[name="password"]').element as HTMLInputElement).value).toBe('')

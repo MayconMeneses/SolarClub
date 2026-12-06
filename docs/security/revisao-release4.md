@@ -1,0 +1,90 @@
+# Revisão de segurança — Release 4 (2026-12-06)
+
+Revisão interna, feita pelo próprio time de desenvolvimento. **Não substitui** o pentest independente nem o reteste
+exigidos pela §12.1 antes de dados reais. Decisões no ADR 0030.
+
+Estados usados: PASS (evidência executada), FAIL, BLOCKED (depende de algo de fora), NOT_RUN (não executado) e
+N/A (a função não existe ainda).
+
+## 1. Varreduras automáticas
+| Verificação | Ferramenta | Resultado |
+|---|---|---|
+| SAST | Semgrep 1.184.0 (`p/golang`, `p/gosec`, `p/typescript`, `p/javascript`) em 252 arquivos | **PASS**: 0 achados |
+| Segredos no código | Semgrep `p/secrets` | **PASS**: 0 achados |
+| Segredos no histórico | busca em todos os 48 commits, por padrões e pelos valores reais locais | **PASS**: 0 achados |
+| SCA web, produção | `npm audit --omit=dev` | **PASS**: 0 vulnerabilidades |
+| SCA web, desenvolvimento | `npm audit` | ver abaixo |
+| SCA Go | `govulncheck` | **NOT_RUN** localmente; entrou no CI |
+| SBOM | `npm sbom` (CycloneDX, 67 componentes de produção) e `cyclonedx-gomod` no CI | web PASS local; Go só no CI |
+
+**Prova de que o Semgrep funciona.** Um arquivo-isca com SQL concatenado, MD5 e HTTP sem TLS gerou 4 achados. O zero
+do projeto é real.
+
+**Dependências de desenvolvimento.** Havia 13 vulnerabilidades:
+- 1 crítica: `cross-spawn`, injeção de comando no Windows, via ESLint;
+- 12 moderadas: ReDoS no `minimatch` e no `glob`.
+
+O que foi feito:
+- `npm audit fix` sem mudança de versão maior;
+- ESLint 10.14.0 → 10.16.0;
+- typescript-eslint 8.72.2 → 8.74.0.
+
+Restam **5 moderadas**, todas via `@vue/test-utils` → `js-beautify` → `glob`/`minimatch`:
+- só rodam nos testes, com padrões escritos por nós;
+- a única "correção" oferecida é voltar a uma versão maior anterior;
+- risco aceito, revisar quando sair versão nova.
+
+**Por que o `govulncheck` não rodou aqui.** A política de permissões desta sessão barrou baixar e executar a ferramenta.
+Ele foi colocado no CI com versão fixada (v1.10.0), mas **ainda não houve execução observada no CI**.
+
+## 2. Modelo de ameaças por fronteira (§12.1)
+| Fronteira | Ameaças principais | Controles e evidência |
+|---|---|---|
+| Navegador | XSS; CSRF; clickjacking; dado pessoal guardado no aparelho | CSP estrita na API e no front (`default-src 'none'` na API); cookie `__Host-` com `HttpOnly`, `Secure` e `SameSite=Lax`; mesma origem e token CSRF em toda escrita (`TestEveryRouteEnforcesSessionCSRFAndOrigin`, novo); nada guardado no navegador (ADR 0028) |
+| API | acesso sem sessão; quebra de autorização; enumeração; força bruta | sessão obrigatória em toda rota não pública (teste novo); RBAC no servidor; login sem revelar contas (`TestLoginDoesNotRevealAccounts`); limite de tentativas (`TestLoginRateLimited`); Argon2id com mínimo de 15 caracteres (`TestPasswordPolicy`) |
+| Banco | vazamento entre empresas; papel privilegiado | RLS forçada e política em toda tabela de empresa (`TestEveryTableHasRowLevelSecurity`); papel da aplicação sem privilégio (`TestRuntimeRoleIsNotPrivileged`); conexão do pool não carrega empresa (`TestPooledConnectionDoesNotLeakTenant`) |
+| Armazenamento | link reutilizado ou adulterado; arquivo malicioso; nome enganoso | links assinados de uso único e com prazo (`TestSignerRejectsTamperExpiryAndPurpose`); conteúdo conferido pelos bytes iniciais; quarentena; tipo da lista permitida; nome do download com a extensão do tipo verificado (F1). Antivírus real: **BLOCKED** |
+| Jobs | job de outra empresa; repetição | job gravado na mesma transação do negócio (`TestInsertTxFollowsBusinessTransaction`); verificação idempotente; worker com o papel da aplicação |
+| Tempo real (SSE) | evento de outra empresa ou sem permissão | `TestStreamDeliversOnlyOwnTenantAndPermittedEvents`; o stream termina junto com a sessão |
+| Logs | segredo, token ou link nos logs | `TestLogsDoNotContainSecrets`; links de download fora do log |
+| Pipeline | dependência vulnerável; segredo no repositório | job `seguranca` no CI (novo); lockfile exato; varredura do histórico limpa |
+| Backups | cópia legível; restore falho | gpg AES-256 com frases-senha separadas; exercício de restore PASS (ADR 0029) |
+| Suporte e integrações | — | **N/A**: não existem ainda (e-mail e WhatsApp adiados) |
+
+## 3. Casos bloqueadores da §13.4
+| Caso | Estado | Evidência |
+|---|---|---|
+| Empresa A acessa recurso da B por ID, URL, API, exportação, SSE ou documento | PASS | `TestCrossTenantIsolation`, `TestCommercialOpportunityIsolation`, `TestDocumentsIsolationAndStateGuard`, `TestTenantExports`, `TestStreamDeliversOnlyOwnTenantAndPermittedEvents`, testes HTTP por módulo |
+| …por job | PASS parcial | job na transação do negócio e com o papel da aplicação; não há teste com empresa inválida forjada no argumento do job |
+| Prestador acessa projeto não compartilhado; convite expirado | N/A | prestador externo e convite não existem (dependem do e-mail) |
+| Vendedor lê margem e custos | PASS | `TestProjectCostsKeepOriginAndState`; matriz RBAC (`TestEffectivePermissionsFollowSeedMatrix`) |
+| Cliente acessa documento não publicado | N/A | portal do cliente é posterior (P1) |
+| Sessão revogada, expirada, fixada ou reutilizada após mudança de papel | PASS | `TestRevokeMemberEndsTheirTenantAccess`, `TestSessionsAreScopedAndExpire`, `TestLoginRejectsSessionFixation`, `TestSelectTenantRotatesSession`, `TestRoleChangeTakesEffectOnExistingSession` |
+| CSRF | PASS | `TestCrossOriginAndCSRFRejected` e, para todas as rotas, `TestEveryRouteEnforcesSessionCSRFAndOrigin` |
+| XSS | PASS | CSP; só PDF, JPEG e PNG (nada de SVG ou HTML) e `nosniff` |
+| Rate limit, força bruta e enumeração | PASS | `TestLoginRateLimited`, `TestLimiterWindowAndConcurrency`, `TestLoginDoesNotRevealAccounts` |
+| Recuperação de senha | N/A | a função não existe; depende do provedor de e-mail |
+| Upload com MIME falso, checksum divergente, objeto sem confirmação ou URL expirada | PASS | `TestDocumentUploadVerifyDownload`, `TestMagicBytesAndDevScanner`, `TestCleanupAbandonedDocuments`, `TestSignerRejectsTamperExpiryAndPurpose` |
+| Upload com extensão dupla | PASS, corrigido nesta revisão (F1) | `TestDownloadNameEndsWithVerifiedType` |
+| Upload com conteúdo malicioso | BLOCKED | antivírus não escolhido; o scanner de desenvolvimento recusa só o EICAR e é proibido em produção (`TestLoadRuntimeFailsClosedInProduction`) |
+| Job duplicado, retry e falha após commit | PASS parcial | verificação idempotente; job na mesma transação. Timeout e cancelamento ficam com o River, sem teste próprio |
+| Perda de rede e retomada de envio | N/A | o envio retomável não foi implementado (envio único, online) |
+| Concorrência em proposta, status e conversão | PASS | versão otimista (`TestOptimisticVersionRejectsStaleUpdate`) e testes de conflito por módulo |
+| Backup e restore com chaves e anexos | PASS local; BLOCKED em produção | ADR 0029 |
+| SQL injection e SSRF | PASS / N/A | só consultas parametrizadas (SQLC); SAST sem achado. Sem requisição de saída com URL vinda do usuário: o endpoint do R2 é configuração |
+
+## 4. Achados desta revisão
+| # | Severidade | Achado | Situação |
+|---|---|---|---|
+| F1 | Baixa | O nome do download mantinha qualquer extensão digitada (`fatura.pdf.exe`, `x.html`), embora tipo e bytes sejam conferidos | **Corrigido**: a extensão do tipo verificado vai no fim do nome; teste e mutação detectada |
+| F2 | Média (processo) | O CI não tinha SAST, SCA, varredura de segredos nem SBOM (§13.2, item 8) | **Corrigido no CI**; a primeira execução no GitHub ainda não foi observada |
+| F3 | Crítica em ferramenta de desenvolvimento | `cross-spawn` vulnerável via ESLint (só desenvolvimento, Windows) | **Corrigido** (7.1.2) |
+| F4 | Baixa (teste) | Teste de login do Vitest intermitente em máquina lenta: o prazo de 1 s era curto para carregar a página inicial | **Corrigido**: o prazo foi para 10 s e a asserção não mudou; 6 de 6 rodadas PASS |
+| F5 | Informativo | Os dados do E2E caem no banco da demonstração (ADR 0029) | Aberto; melhoria |
+
+## 5. Pendências antes de dados reais (gate do Release 4)
+- Pentest independente e reteste (§12.1): **BLOCKED**, contratação pelo dono.
+- Antivírus, R2, backup gerenciado e HSTS com domínio definitivo: **BLOCKED**, dependem do dono.
+- Revisão jurídica da política de privacidade e dos termos: **BLOCKED**, depende do dono.
+- `govulncheck` e o job `seguranca`: primeira execução no CI a observar.
+- Teste de job com empresa inválida no argumento: melhoria sugerida.
