@@ -81,10 +81,14 @@ Ele foi colocado no CI com versão fixada (v1.10.0), mas **ainda não houve exec
 | F3 | Crítica em ferramenta de desenvolvimento | `cross-spawn` vulnerável via ESLint (só desenvolvimento, Windows) | **Corrigido** (7.1.2) |
 | F4 | Baixa (teste) | Teste de login do Vitest intermitente em máquina lenta: o prazo de 1 s era curto para carregar a página inicial | **Corrigido**: o prazo foi para 10 s e a asserção não mudou; 6 de 6 rodadas PASS |
 | F5 | Informativo | Os dados do E2E caem no banco da demonstração (ADR 0029) | Aberto; melhoria |
+| F6 | Baixa | `GET /exports/data` e `/exports/audit` têm efeito: gravam auditoria e geram um ZIP com dados pessoais. O cookie `SameSite=Lax` vai junto numa navegação vinda de outro site, então uma página de fora podia disparar o download e a auditoria no navegador de quem está logado (o atacante não lê o arquivo) | **Corrigido**: `Sec-Fetch-Site` `cross-site` ou `same-site` recebe 403 sem auditoria (`TestExportsRefuseCrossSiteNavigation`, mutação detectada); E2E da exportação PASS nos 4 navegadores |
 
 ## 5. Pendências antes de dados reais (gate do Release 4)
 - Pentest independente e reteste (§12.1): **BLOCKED**, contratação pelo dono.
 - Antivírus, R2, backup gerenciado e HSTS com domínio definitivo: **BLOCKED**, dependem do dono.
 - Revisão jurídica da política de privacidade e dos termos: **BLOCKED**, depende do dono.
-- `govulncheck` e o job `seguranca`: primeira execução no CI a observar.
+- `govulncheck` e o job `seguranca`: primeira execução no CI a observar. Pontos que podem dar vermelho na primeira vez:
+  - o `govulncheck` acusar vulnerabilidade da biblioteca padrão do Go 1.27.4;
+  - regra nova do Semgrep 1.188, porque localmente rodou a 1.184.
+  - O YAML do CI foi validado localmente: 3 jobs, 9 passos no `seguranca`.
 - Teste de job com empresa inválida no argumento: melhoria sugerida.

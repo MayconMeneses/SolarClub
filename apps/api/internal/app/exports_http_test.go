@@ -171,3 +171,37 @@ func TestTenantExports(t *testing.T) {
 		}
 	}
 }
+
+// F6 (ADR 0030): navegação vinda de outro site não dispara exportação, nem grava auditoria em nome de quem está logado.
+func TestExportsRefuseCrossSiteNavigation(t *testing.T) {
+	s := newServer(t, app.DefaultLimits())
+	ten := newTenant(t, "Solar Exportação Cruzada")
+	c := s.newClient()
+	c.login(ten.OwnerEmail, ownerPassword)
+	cookie := c.sessionCookie().Name + "=" + c.sessionCookie().Value
+	count := func() int {
+		return ownerQueryInt(t, ten.ID, "SELECT count(*) FROM audit_events WHERE action IN ('tenant.data.export', 'tenant.audit.export')")
+	}
+	before := count()
+	for _, path := range []string{"/api/v1/exports/data", "/api/v1/exports/audit"} {
+		for site, want := range map[string]int{"cross-site": http.StatusForbidden, "same-site": http.StatusForbidden,
+			"same-origin": http.StatusOK, "none": http.StatusOK} {
+			req, _ := http.NewRequest(http.MethodGet, s.origin+path, nil)
+			req.Header.Set("Cookie", cookie)
+			req.Header.Set("Sec-Fetch-Site", site)
+			res, err := s.srv.Client().Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			io.Copy(io.Discard, res.Body)
+			res.Body.Close()
+			if res.StatusCode != want {
+				t.Errorf("%s com Sec-Fetch-Site %s: %d, esperava %d", path, site, res.StatusCode, want)
+			}
+		}
+	}
+	// Só as 4 navegações aceitas (same-origin e none, nas duas rotas) entram na auditoria.
+	if got := count() - before; got != 4 {
+		t.Errorf("auditorias de exportação: %d, esperava 4", got)
+	}
+}

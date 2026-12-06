@@ -13,6 +13,7 @@
   - SBOM CycloneDX da web e da API.
 - Dependências de desenvolvimento: `cross-spawn` 7.1.2 (crítica), ESLint 10.16.0 e typescript-eslint 8.74.0.
 - Teste de login do Vitest estabilizado: só o prazo de espera mudou.
+- Exportação recusa navegação vinda de outro site (`Sec-Fetch-Site`), sem gravar auditoria (achado F6).
 - Regressão:
   - `go vet` OK e Go com banco PASS em 9 pacotes;
   - Vitest 62 PASS;

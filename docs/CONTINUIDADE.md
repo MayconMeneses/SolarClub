@@ -366,6 +366,8 @@ Release 4, revisão de segurança e regressão (ADR 0030, sem migration): feita 
   depois; tornar o repositório público (varredura de segredos no histórico limpa; a mudança é feita pelo dono no GitHub);
   compactar os VHDs (o WSL recusou o modo esparso por risco de corrupção; script com diskpart em
   `%USERPROFILE%\.solar-dev\compactar-discos.ps1`, a rodar como administrador pelo dono).
+- CI (ADR 0030): abrir o GitHub Actions no último commit e conferir os jobs `api`, `web` e `seguranca`. É a primeira
+  execução do `seguranca`. Se vier vermelho, mandar o log.
 - Backup (ADR 0029): copiar `%USERPROFILE%\.solar-dev\backup-data.pass` e `backup-keys.pass` para fora desta máquina,
   guardados separados um do outro e dos backups. Sem eles, nenhum backup abre.
 - Continuam com o dono: antivírus, provedor de e-mail, Pacote MVP, dados da empresa e revisão jurídica da política e dos termos.

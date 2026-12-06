@@ -35,9 +35,23 @@ type Handlers struct {
 // Mount registra as rotas sob /api/v1, exigindo sessão.
 func (h *Handlers) Mount(r chi.Router, requireSession func(http.Handler) http.Handler) {
 	r.Group(func(r chi.Router) {
-		r.Use(requireSession)
+		r.Use(refuseCrossSite, requireSession)
 		r.Get("/exports/data", h.export("tenant.data.export", "tenant.data.export", "dados", dataSets))
 		r.Get("/exports/audit", h.export("tenant.audit.read", "tenant.audit.export", "auditoria", auditSets))
+	})
+}
+
+// refuseCrossSite (revisão de segurança, ADR 0030, F6): a exportação é um GET com efeito, porque grava auditoria e
+// gera um ZIP com dados pessoais. O cookie SameSite=Lax vai junto numa navegação vinda de outro site, então uma
+// página de fora poderia disparar o download no navegador de quem está logado. A tela usa link da própria origem
+// (same-origin); acesso direto pela barra de endereço (none) e navegador sem o cabeçalho continuam aceitos.
+func refuseCrossSite(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s := r.Header.Get("Sec-Fetch-Site"); s == "cross-site" || s == "same-site" {
+			httpserver.WriteProblem(w, r, http.StatusForbidden, "cross_site_request", "Exportação só pela própria aplicação")
+			return
+		}
+		next.ServeHTTP(w, r)
 	})
 }
 

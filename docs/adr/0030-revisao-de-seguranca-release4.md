@@ -39,7 +39,15 @@ O relatório completo está em `docs/security/revisao-release4.md`.
 - Mutações dos testes novos, todas detectadas:
   - sem o middleware de mesma origem: 95 falhas;
   - sem a checagem de CSRF: 53 falhas;
-  - sem o ajuste de extensão: 4 falhas.
+  - sessão sem cookie deixando passar: 95 rotas sem 401;
+  - exportação montada fora da sessão: 2 rotas sem 401;
+  - sem o ajuste de extensão: 4 falhas;
+  - sem a recusa de outro site na exportação: 5 falhas.
+- Nas duas mutações de sessão, os handlers sem sessão devolvem 409 ("escolha uma empresa"), sem dado. É uma defesa a
+  mais, mas o 401 é a garantia testada.
+- **Exportação recusa navegação de outro site** (F6): `Sec-Fetch-Site` igual a `cross-site` ou `same-site` recebe 403,
+  antes da sessão e sem auditoria. `same-origin`, `none` e cabeçalho ausente continuam aceitos.
+  - O E2E da exportação passou nos 4 navegadores com essa mudança.
 - Vitest: 62 PASS em 6 de 6 rodadas.
 - Regressão completa (Go com banco, E2E nos 4 navegadores): na seção de evidência do CHANGELOG e da CONTINUIDADE
   desta data.
