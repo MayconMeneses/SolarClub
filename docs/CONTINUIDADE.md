@@ -371,3 +371,12 @@ Release 4, revisão de segurança e regressão (ADR 0030, sem migration): feita 
 - Backup (ADR 0029): copiar `%USERPROFILE%\.solar-dev\backup-data.pass` e `backup-keys.pass` para fora desta máquina,
   guardados separados um do outro e dos backups. Sem eles, nenhum backup abre.
 - Continuam com o dono: antivírus, provedor de e-mail, Pacote MVP, dados da empresa e revisão jurídica da política e dos termos.
+
+## 17. Portal do cliente — 2026-12-07 (ADR 0031, migration 00031)
+- Feito: convite por link, resgate, portal com projetos e documentos publicados, publicação pela equipe e barreira
+  por sessão nos dois sentidos. Evidência no CHANGELOG e no adendo (seção 6) do relatório de segurança.
+- Ainda abertos:
+  - recuperação de senha da conta de portal: depende do provedor de e-mail;
+  - decidir se a exportação (ADR 0028) inclui as tabelas do portal;
+  - incluir o portal no escopo do pentest independente.
+

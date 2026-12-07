@@ -36,6 +36,9 @@ const labels: Record<string, string> = {
   'project.asset.write': 'Registrar e substituir equipamentos com número de série',
   'ticket.record.read': 'Ver chamados de pós-venda',
   'ticket.record.write': 'Abrir e atualizar chamados de pós-venda',
+  'customer.portal.invite': 'Convidar clientes para o portal',
+  'customer.portal.read': 'Acompanhar o próprio projeto no portal do cliente',
+  'document.customer.publish': 'Publicar documentos no portal do cliente',
 }
 
 export function permissionLabel(code: string): string {

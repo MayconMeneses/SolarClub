@@ -44,6 +44,9 @@ Escopos: `self` (registros atribuídos ao próprio usuário), `team`, `project`,
 | project.installation.write | tenant | tenant | | | | project | | | | | |
 | project.installation.exception | tenant | tenant | | | | | | | | | |
 | project.asset.write | tenant | tenant | | | | project | project | | | project | |
+| customer.portal.invite | tenant | tenant | | | | | | | | | |
+| document.customer.publish | tenant | tenant | | | | | | | | | |
+| customer.portal.read | | | | | | | | | | | self |
 
 Permissões comerciais da Fase 4 (provisórias, ADR 0011, migration 00011). `self` = registros em que a pessoa é a
 responsável; propostas e projetos herdam a posse da oportunidade. Escopo `project` ainda dá acesso a nada (não existe
@@ -63,6 +66,9 @@ projeto; conduzir com `project.installation.write`; concluir sem checklist só c
   permissão; precisa de regra de campo no backend.
 - `document.file.download` para campo e pós-venda depende da classificação de documentos (engenharia: ADR 0019).
 - Prestador externo e cliente: acesso por concessão explícita com validade (P1 para cliente).
+- Portal do cliente (ADR 0031, migration 00031): o papel `customer` só tem `customer.portal.read` com escopo `self`,
+  que vale apenas para o cliente ligado à conta. Conta de portal é barrada em toda rota da equipe, e a equipe em toda
+  rota do portal (`TestPortalAccountBlockedOnEveryStaffRoute`).
 - SaaS Support não é papel de tenant: fluxo de acesso assistido auditado (Fase 2+).
 - Ordens de serviço (ADR 0027): agendar e trocar o técnico com `ticket.record.assign`; remarcar, mudar o estado e
   registrar o resultado com `ticket.record.write`; leitura dentro do chamado (`ticket.record.read`).

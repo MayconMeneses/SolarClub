@@ -10,9 +10,10 @@ import UiButton from '@/shared/ui/UiButton.vue'
 import UiTextField from '@/shared/ui/UiTextField.vue'
 import { commercialError } from './errors'
 import { formatCents, parseMoney, stageLabel } from './format'
+import PortalAccessPanel from './PortalAccessPanel.vue'
 
 const props = defineProps<{ id: string }>()
-const { canWork } = useSession()
+const { can, canWork } = useSession()
 const store = useSessionStore()
 const router = useRouter()
 const queryClient = useQueryClient()
@@ -129,6 +130,7 @@ function submitOpp() {
           </form>
         </div>
       </div>
+      <PortalAccessPanel v-if="can('customer.portal.invite', 'tenant')" :customer-id="id" class="mt-8" />
     </template>
   </section>
 </template>

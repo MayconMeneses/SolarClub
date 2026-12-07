@@ -19,6 +19,7 @@ const byCode: Record<string, string> = {
   member_assigned: 'Esta pessoa está na equipe da instalação ou é responsável por chamado ativo. Ajuste isso antes de desvinculá-la do projeto.',
   site_exists: 'Este projeto já tem local cadastrado. Recarregue a página para editar.',
   cost_closed: 'Este custo já foi pago ou cancelado e não muda mais.',
+  invite_final: 'Este convite já foi usado ou cancelado.',
   invalid_transition: 'O custo só avança (estimado, comprometido, pago) e não muda de valor depois de comprometido.',
 }
 

@@ -1,5 +1,28 @@
 # Histórico de mudanças
 
+## 2026-12-07 — Portal do cliente (ADR 0031, migration 00031)
+- Equipe:
+  - na tela do cliente, gera um link de convite (uso único, 72 h, mostrado uma vez só), vê contas e convites e
+    cancela convite;
+  - nos documentos verificados, publica no portal ou tira de lá.
+- Cliente:
+  - cria o acesso pelo link `/convite#…`; o token sai da barra de endereço e não fica no navegador;
+  - entra pelo login normal e cai em `/portal`;
+  - vê os próprios projetos, com a situação da instalação, e baixa os documentos publicados. Não vê valores, equipe
+    nem histórico interno.
+- Barreira nos dois sentidos, no servidor e na tela: conta de portal não abre tela nem rota da equipe, e a equipe
+  não abre o portal.
+- API: nova rota pública de resgate, com `Origin` exigido, limite por IP e resposta única 410. Rotas `/portal/*`,
+  publicação, convites e link de download com propósito próprio, que revalida a publicação.
+- Relatório de segurança: adendo na seção 6. O escopo do pentest independente aumenta.
+- Evidência:
+  - Go com banco: 9 pacotes ok. Inclui os 3 testes do portal e as mutações descritas no adendo;
+  - Vitest: 71 PASS. Inclui guarda de rota e tela de resgate, com mutações detectadas;
+  - E2E `portal.spec.ts`: PASS no Chromium, no celular, no WebKit e no Firefox;
+  - Firefox completo: 24 PASS;
+  - Chromium, celular e WebKit completo: 70 PASS e 2 falhas por tempo esgotado no WebKit, nos testes longos
+    "engenharia vinculada" e "chamado de pós-venda", com 0,9 GB livres. Isolados, os dois passaram no WebKit.
+
 ## 2026-12-07 — E2E local com 2 navegadores em paralelo
 - Investigação do teste longo "engenharia vinculada", que estourava o prazo nas rodadas completas:
   - sem defeito no sistema: no trace, toda requisição respondeu 2xx em menos de 0,6 s, e nenhuma ficou pendente;

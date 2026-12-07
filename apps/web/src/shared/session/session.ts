@@ -12,6 +12,14 @@ export async function fetchSession(store: ReturnType<typeof useSessionStore>): P
   return info
 }
 
+/**
+ * Conta de portal do cliente (ADR 0031): só ela recebe `customer.portal.read`. Serve para levar a pessoa à tela
+ * certa; o backend barra a conta de portal em toda rota da equipe, e a equipe em toda rota do portal.
+ */
+export function isPortalSession(s: SessionInfo | undefined): boolean {
+  return !!s?.permissions.some((p) => p.code === 'customer.portal.read')
+}
+
 export function useSession() {
   const store = useSessionStore()
   const query = useQuery({ queryKey: sessionKey, queryFn: () => fetchSession(store), staleTime: 30_000 })

@@ -55,6 +55,18 @@ const unavailable = computed(() => docs.error.value instanceof ApiError && docs.
 const canUpload = computed(() => (props.opportunityId ? canWork('document.file.upload') : !!props.projectId && can('document.file.upload', 'project')))
 const photoOnly = computed(() => !!props.projectId && !canWork('document.file.upload'))
 // No projeto, a engenharia vinculada também baixa (só os tipos técnicos chegam a ela; ADR 0019 H33).
+// Publicar no portal do cliente (ADR 0031): só documento verificado; retirar corta o download na hora.
+const canPublish = computed(() => can('document.customer.publish', 'tenant'))
+const publish = useMutation({
+  mutationFn: (d: Doc) => {
+    const opts = { params: { path: { documentId: d.id }, header: store.csrfHeader() } }
+    return call(() => (d.customer_published_at ? api.DELETE('/api/v1/documents/{documentId}/customer-publication', opts) : api.PUT('/api/v1/documents/{documentId}/customer-publication', opts)))
+  },
+  onSuccess: async () => {
+    await queryClient.invalidateQueries({ queryKey: ['documents'] })
+    await queryClient.invalidateQueries({ queryKey: ['timeline'] })
+  },
+})
 const canDownload = computed(() => canWork('document.file.download') || (!!props.projectId && can('document.file.download', 'project')))
 
 const kindOptions = (Object.keys(kindLabel) as Kind[]).map((value) => ({ value, label: kindLabel[value] }))
@@ -151,6 +163,7 @@ const uploadError = computed(() => {
               {{ kindLabel[d.kind] }} · {{ d.uploaded_by_name }} · {{ formatDateTime(d.created_at) }} ·
               <span :data-testid="`document-status-${d.status}`">{{ statusLabel[d.status] }}</span>
               <template v-if="d.status === 'rejected'"> (motivo: {{ d.reject_reason }})</template>
+              <template v-if="d.customer_published_at"> · <span data-testid="document-published">No portal do cliente</span></template>
             </span>
           </span>
           <UiButton
@@ -164,8 +177,20 @@ const uploadError = computed(() => {
           >
             Baixar
           </UiButton>
+          <UiButton
+            v-if="d.status === 'verified' && canPublish"
+            size="sm"
+            variant="ghost"
+            class="w-fit"
+            :aria-label="`${d.customer_published_at ? 'Tirar do portal' : 'Publicar no portal'}: ${d.original_name}`"
+            :loading="publish.isPending.value && publish.variables.value?.id === d.id"
+            @click="publish.mutate(d)"
+          >
+            {{ d.customer_published_at ? 'Tirar do portal' : 'Publicar no portal' }}
+          </UiButton>
         </li>
       </ul>
+      <UiAlert v-if="publish.isError.value" tone="danger" class="mt-2">{{ commercialError(publish.error.value, 'Não foi possível mudar a publicação agora.') }}</UiAlert>
       <UiAlert v-if="download.isError.value" tone="danger" class="mt-2">{{ commercialError(download.error.value, 'Não foi possível baixar agora.') }}</UiAlert>
       <form v-if="canUpload" class="mt-4 grid gap-3 rounded-lg border border-border bg-surface p-4" novalidate @submit.prevent="submit">
         <div class="grid gap-3" :class="photoOnly ? '' : 'sm:grid-cols-[12rem_minmax(0,1fr)]'">

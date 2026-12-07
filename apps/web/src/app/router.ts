@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/vue-query'
 import { createRouter, createWebHistory, type Router } from 'vue-router'
 import { ApiError, type SessionInfo } from '@/shared/api/client'
-import { fetchSession, sessionKey } from '@/shared/session/session'
+import { fetchSession, isPortalSession, sessionKey } from '@/shared/session/session'
 import { useSessionStore } from '@/shared/session/store'
 
 declare module 'vue-router' {
@@ -10,6 +10,8 @@ declare module 'vue-router' {
     public?: boolean
     /** Telas que funcionam sem empresa ativa (escolha de empresa). */
     noTenant?: boolean
+    /** Telas do portal do cliente (ADR 0031): só conta de portal entra, e conta de portal só entra nelas. */
+    portal?: boolean
     title?: string
   }
 }
@@ -19,6 +21,13 @@ export function createAppRouter(queryClient: QueryClient): Router {
     history: createWebHistory(),
     routes: [
       { path: '/entrar', name: 'login', component: () => import('@/modules/auth/LoginPage.vue'), meta: { public: true, title: 'Entrar' } },
+      {
+        path: '/convite',
+        name: 'redeem-invite',
+        component: () => import('@/modules/portal/RedeemInvitePage.vue'),
+        meta: { public: true, title: 'Criar acesso ao portal' },
+      },
+      { path: '/portal', name: 'portal', component: () => import('@/modules/portal/PortalPage.vue'), meta: { portal: true, title: 'Portal do cliente' } },
       {
         path: '/empresas',
         name: 'select-tenant',
@@ -59,10 +68,14 @@ export function createAppRouter(queryClient: QueryClient): Router {
       if (!(err instanceof ApiError && err.status === 401)) throw err
     }
     if (to.meta.public) {
-      return to.name === 'login' && session ? { name: session.active_tenant ? 'home' : 'select-tenant' } : true
+      if (to.name === 'login' && session) return { name: !session.active_tenant ? 'select-tenant' : isPortalSession(session) ? 'portal' : 'home' }
+      return true
     }
     if (!session) return { name: 'login', query: to.fullPath !== '/' ? { voltar: to.fullPath } : {} }
     if (!session.active_tenant && !to.meta.noTenant) return { name: 'select-tenant' }
+    if (session.active_tenant && isPortalSession(session) !== !!to.meta.portal && !to.meta.noTenant) {
+      return { name: isPortalSession(session) ? 'portal' : 'home' }
+    }
     return true
   })
   router.afterEach((to) => {

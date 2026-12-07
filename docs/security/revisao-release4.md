@@ -56,9 +56,9 @@ Ele foi colocado no CI com versão fixada (v1.10.0), mas **ainda não houve exec
 |---|---|---|
 | Empresa A acessa recurso da B por ID, URL, API, exportação, SSE ou documento | PASS | `TestCrossTenantIsolation`, `TestCommercialOpportunityIsolation`, `TestDocumentsIsolationAndStateGuard`, `TestTenantExports`, `TestStreamDeliversOnlyOwnTenantAndPermittedEvents`, testes HTTP por módulo |
 | …por job | PASS parcial | job na transação do negócio e com o papel da aplicação; não há teste com empresa inválida forjada no argumento do job |
-| Prestador acessa projeto não compartilhado; convite expirado | N/A | prestador externo e convite não existem (dependem do e-mail) |
+| Prestador acessa projeto não compartilhado; convite expirado | N/A (prestador); PASS (convite do portal, 2026-12-07) | prestador externo não existe. Convite do portal vencido, usado ou revogado recebe 410: `TestPortalInviteIsSingleUseHashedAndGuarded`, mutações detectadas (ver adendo) |
 | Vendedor lê margem e custos | PASS | `TestProjectCostsKeepOriginAndState`; matriz RBAC (`TestEffectivePermissionsFollowSeedMatrix`) |
-| Cliente acessa documento não publicado | N/A | portal do cliente é posterior (P1) |
+| Cliente acessa documento não publicado | PASS (adendo de 2026-12-07) | `TestPortalCustomerSeesOnlyOwnPublishedData` e E2E `portal.spec.ts`: não publicado, retirado ou de outro cliente não aparece nem baixa; o download revalida a publicação |
 | Sessão revogada, expirada, fixada ou reutilizada após mudança de papel | PASS | `TestRevokeMemberEndsTheirTenantAccess`, `TestSessionsAreScopedAndExpire`, `TestLoginRejectsSessionFixation`, `TestSelectTenantRotatesSession`, `TestRoleChangeTakesEffectOnExistingSession` |
 | CSRF | PASS | `TestCrossOriginAndCSRFRejected` e, para todas as rotas, `TestEveryRouteEnforcesSessionCSRFAndOrigin` |
 | XSS | PASS | CSP; só PDF, JPEG e PNG (nada de SVG ou HTML) e `nosniff` |
@@ -92,3 +92,41 @@ Ele foi colocado no CI com versão fixada (v1.10.0), mas **ainda não houve exec
   - regra nova do Semgrep 1.188, porque localmente rodou a 1.184.
   - O YAML do CI foi validado localmente: 3 jobs, 9 passos no `seguranca`.
 - Teste de job com empresa inválida no argumento: melhoria sugerida.
+
+## 6. Adendo de 2026-12-07 — portal do cliente (ADR 0031)
+Revisão interna da fatia nova. **Aumenta o escopo do pentest independente**, que continua pendente.
+
+**Superfícies novas**
+- `POST /api/v1/portal/invites/redeem`: a primeira rota de escrita **sem sessão** além do login.
+  - O token do convite é a credencial: 32 bytes aleatórios, guardado só como SHA-256, vale 72 h e uma vez só.
+  - Exige `Origin` da aplicação e tem limite por IP. Toda falha dá a mesma resposta (410).
+  - Entra na lista de rotas públicas de `TestEveryRouteEnforcesSessionCSRFAndOrigin`, com o motivo.
+- Rotas `/api/v1/portal/*`: só conta de portal; a conta de portal é barrada em todas as rotas da equipe.
+- Link de download com propósito próprio (`PurposeCustomerDownload`), que revalida a publicação na hora de baixar.
+- Duas tabelas de empresa **sem RLS forçada** (`customer_portal_invites` e `customer_portal_accounts`). Motivo: as
+  funções `SECURITY DEFINER` do resgate e da sessão precisam lê-las antes de existir empresa no contexto. As duas
+  têm RLS ativa e política; a exceção está nomeada em `TestEveryTableHasRowLevelSecurity`.
+
+**Evidência**
+- Go com banco: `TestPortalCustomerSeesOnlyOwnPublishedData`, `TestPortalInviteIsSingleUseHashedAndGuarded` e
+  `TestPortalAccountBlockedOnEveryStaffRoute`. Este último percorre todas as rotas: a conta de portal recebe 403 em
+  cada rota da equipe, e a equipe recebe 403 nas rotas do portal.
+- Mutações detectadas:
+  - barreira da equipe removida;
+  - filtro por cliente removido da lista;
+  - link sem exigir publicação;
+  - download sem revalidar;
+  - convite reutilizável, vencido ou revogado aceito.
+- Front:
+  - o token sai da barra de endereço pelo roteador. Vitest e E2E conferem que ele não fica na URL nem no
+    `sessionStorage`; a mutação que tira essa limpeza é detectada;
+  - a guarda de rota leva conta de portal ao portal e a equipe ao início, com mutação detectada;
+  - E2E `portal.spec.ts` no Chromium, celular, WebKit e Firefox: convite, resgate, login, download com bytes
+    iguais, tela da equipe recusada (tela e API 403), link reutilizado recusado, retirada some na hora e nada
+    guardado no navegador.
+
+**Fora desta fatia**
+- Recuperação de senha da conta de portal: continua N/A, porque depende do provedor de e-mail.
+- O convite é entregue pela própria empresa, fora do sistema.
+- A exportação de dados (ADR 0028) ainda não inclui as tabelas do portal. Decisão pendente.
+

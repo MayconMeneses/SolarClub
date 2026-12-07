@@ -49,6 +49,44 @@ describe('guardas de rota', () => {
   })
 })
 
+describe('portal do cliente (ADR 0031)', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    history.replaceState(null, '', '/')
+  })
+  const portalSession = () => sessionFixture({ permissions: [{ code: 'customer.portal.read', scope: 'self' }] })
+
+  it('conta de portal que tenta tela da equipe vai para o portal', async () => {
+    mockFetch({ 'GET /api/v1/auth/session': () => json(200, portalSession()) })
+    const { router } = await setup()
+    for (const path of ['/', '/membros', '/clientes', '/exportacao']) {
+      await router.push(path)
+      expect(router.currentRoute.value.name, path).toBe('portal')
+    }
+  })
+
+  it('conta de portal logada indo para /entrar vai para o portal', async () => {
+    mockFetch({ 'GET /api/v1/auth/session': () => json(200, portalSession()) })
+    const { router } = await setup()
+    await router.push('/entrar')
+    expect(router.currentRoute.value.name).toBe('portal')
+  })
+
+  it('equipe que tenta o portal volta para o início', async () => {
+    mockFetch({ 'GET /api/v1/auth/session': () => json(200, sessionFixture()) })
+    const { router } = await setup()
+    await router.push('/portal')
+    expect(router.currentRoute.value.name).toBe('home')
+  })
+
+  it('o convite abre sem sessão', async () => {
+    mockFetch({ 'GET /api/v1/auth/session': () => json(401, { type: '/problems/unauthenticated', title: 'x', status: 401 }) })
+    const { router } = await setup()
+    await router.push('/convite')
+    expect(router.currentRoute.value.name).toBe('redeem-invite')
+  })
+})
+
 describe('safeRedirect', () => {
   it('só aceita caminho interno', async () => {
     const { safeRedirect } = await import('./router')
