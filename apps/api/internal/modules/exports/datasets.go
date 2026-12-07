@@ -5,6 +5,7 @@ import "strings"
 // Conjunto exportado: um CSV no ZIP. Sem LIMIT de propósito: a exportação leva tudo (os testes comparam as contagens).
 // Ficam de fora: sessões, credenciais (password_hash), eventos de segurança (acesso separado, §12), outbox, filas,
 // contadores e a chave interna de armazenamento dos documentos. Os arquivos dos documentos também não vão.
+// Do portal do cliente (ADR 0031) vão contas, convites e publicações, mas não o hash do token do convite.
 type dataset struct {
 	file string
 	sql  string
@@ -76,6 +77,10 @@ var dataSets = []dataset{
 		"note, actor_membership_id, occurred_at", "id"),
 	table("ordens_de_servico.csv", "work_orders", "id, ticket_id, technician_membership_id, scheduled_date, period, description, "+
 		"status, outcome, finished_at, version, created_by_membership_id, created_at, updated_at", "id"),
+	table("portal_convites.csv", "customer_portal_invites", "id, customer_id, created_by_membership_id, expires_at, created_at, "+
+		"redeemed_at, redeemed_membership_id, revoked_at", "id"),
+	table("portal_contas.csv", "customer_portal_accounts", "membership_id, customer_id, invite_id, created_at", "membership_id"),
+	table("documentos_publicados.csv", "document_customer_publications", "document_id, published_by_membership_id, published_at", "document_id"),
 }
 
 var auditSets = []dataset{

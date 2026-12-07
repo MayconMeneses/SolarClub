@@ -22,7 +22,8 @@ const canAudit = computed(() => can('tenant.audit.read', 'tenant'))
         <h2 class="text-lg font-semibold text-ink">Dados essenciais</h2>
         <p class="text-[15px] text-ink">
           Clientes e contatos, oportunidades, propostas, projetos, vistorias, checklists, instalações, equipamentos, chamados,
-          ordens de serviço, membros e a lista de documentos.
+          ordens de serviço, membros, a lista de documentos e o acesso ao portal do cliente (contas, convites e documentos
+          publicados).
         </p>
         <p class="text-sm text-ink-muted">Os arquivos dos documentos não vão no ZIP. Esta exportação não substitui a cópia de segurança.</p>
         <div>

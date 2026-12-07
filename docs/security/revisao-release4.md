@@ -128,5 +128,6 @@ Revisão interna da fatia nova. **Aumenta o escopo do pentest independente**, qu
 **Fora desta fatia**
 - Recuperação de senha da conta de portal: continua N/A, porque depende do provedor de e-mail.
 - O convite é entregue pela própria empresa, fora do sistema.
-- A exportação de dados (ADR 0028) ainda não inclui as tabelas do portal. Decisão pendente.
+- Exportação: passou a incluir as tabelas do portal, sem o hash do token (`TestPortalDataInTenantExport`). Três
+  mutações foram detectadas: hash exportado, tabela ausente e dados cortados.
 

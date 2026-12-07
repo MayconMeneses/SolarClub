@@ -3,6 +3,7 @@ package app_test
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
 	"strings"
 	"testing"
@@ -285,5 +286,34 @@ func TestPortalAccountBlockedOnEveryStaffRoute(t *testing.T) {
 	for _, p := range []string{"/api/v1/customers", "/api/v1/projects/" + pc.prjA.Id.String(), "/api/v1/customers/" + pc.custA.Id.String()} {
 		res, body := cust.do(http.MethodGet, p, nil)
 		expectProblem(t, "conta de portal em "+p, res, body, http.StatusForbidden, "portal_account")
+	}
+}
+
+// A exportação da empresa (ADR 0028) leva o portal: convites, contas e publicações, com as contagens do banco
+// conferidas em TestTenantExports. Aqui: os registros certos aparecem, e o token do convite não sai nem como hash.
+func TestPortalDataInTenantExport(t *testing.T) {
+	pc := newPortalCase(t, "Solar Portal Exporta")
+	pc.publish(t, pc.docA.Id, true)
+	cust := pc.customerClient(t)
+	inv, token := pc.invite(t, pc.custB.Id)
+
+	res, body := cust.do(http.MethodGet, "/api/v1/exports/data", nil)
+	expectStatus(t, "conta de portal exporta", res, body, http.StatusForbidden)
+
+	res, body = pc.owner.do(http.MethodGet, "/api/v1/exports/data", nil)
+	expectZip(t, "proprietário exporta", res, body)
+	files, text := unzipCSV(t, body)
+	invites, accounts, pubs := files["portal_convites.csv"], files["portal_contas.csv"], files["documentos_publicados.csv"]
+	if len(invites) != 3 || len(accounts) != 2 || len(pubs) != 2 {
+		t.Fatalf("linhas: convites %d, contas %d, publicações %d", len(invites)-1, len(accounts)-1, len(pubs)-1)
+	}
+	if pubs[1][0] != pc.docA.Id.String() || accounts[1][1] != pc.custA.Id.String() || !strings.Contains(text, inv.Id.String()) {
+		t.Fatalf("registros errados: %v %v", pubs[1], accounts[1])
+	}
+	hash := sha256.Sum256([]byte(token))
+	for _, leak := range []string{token, hex.EncodeToString(hash[:]), "token_hash"} {
+		if strings.Contains(text, leak) {
+			t.Fatalf("token do convite na exportação: %q", leak)
+		}
 	}
 }

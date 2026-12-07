@@ -1,5 +1,17 @@
 # Histórico de mudanças
 
+## 2026-12-07 — Exportação inclui o portal do cliente (ADR 0028 e 0031)
+- O ZIP de dados essenciais ganhou três arquivos:
+  - `portal_convites.csv`: sem o hash do token;
+  - `portal_contas.csv`;
+  - `documentos_publicados.csv`.
+- A tela de exportação passou a citar o acesso ao portal.
+- Evidência:
+  - Go com banco: 9 pacotes ok. `TestTenantExports` confere a contagem de cada arquivo contra o banco, e o teste novo
+    `TestPortalDataInTenantExport` confere os registros, a ausência do token e do hash, e a recusa (403) à conta de
+    portal;
+  - mutações detectadas: hash exportado, tabela ausente e `LIMIT 0`.
+
 ## 2026-12-07 — Portal do cliente (ADR 0031, migration 00031)
 - Equipe:
   - na tela do cliente, gera um link de convite (uso único, 72 h, mostrado uma vez só), vê contas e convites e

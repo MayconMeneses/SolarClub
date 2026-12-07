@@ -48,6 +48,8 @@ documentos publicados explicitamente para ele, com permissões próprias, difere
 - Entram duas superfícies públicas novas para o pentest: o resgate de convite e a criação de senha por ele.
   "Recuperação de senha" continua não existindo.
 - Revogar a conta do cliente usa o fluxo de membros que já existe (`/members/{id}/revoke`).
+- Exportação (ADR 0028), decidida pelo dono em 2026-12-07: o ZIP de dados essenciais leva `portal_convites.csv`,
+  `portal_contas.csv` e `documentos_publicados.csv`. O hash do token do convite fica de fora, como as senhas.
 - Ficam para depois: ligar conta existente, mais de um cliente por conta, notificações, chamados abertos pelo
   cliente e acompanhamento detalhado da obra.
 
