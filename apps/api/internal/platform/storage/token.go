@@ -20,6 +20,8 @@ type Purpose byte
 const (
 	PurposeUpload   Purpose = 1
 	PurposeDownload Purpose = 2
+	// PurposeCustomerDownload: download pelo portal do cliente (ADR 0031); revalida a publicação ao baixar.
+	PurposeCustomerDownload Purpose = 3
 )
 
 // Claims são os dados carregados pelo link.

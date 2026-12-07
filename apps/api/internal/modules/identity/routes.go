@@ -24,8 +24,9 @@ type Handlers struct {
 	Log             *slog.Logger
 }
 
-// Mount registra as rotas sob /api/v1. requireSession protege tudo menos o login.
-func (h *Handlers) Mount(r chi.Router, requireSession func(http.Handler) http.Handler) {
+// Mount registra as rotas sob /api/v1. requireSession protege tudo menos o login. Sessão, saída e empresas valem
+// também para conta de portal; membros passam por staffOnly (ADR 0031).
+func (h *Handlers) Mount(r chi.Router, requireSession, staffOnly func(http.Handler) http.Handler) {
 	r.Post("/auth/login", h.login)
 	r.Group(func(r chi.Router) {
 		r.Use(requireSession)
@@ -34,7 +35,7 @@ func (h *Handlers) Mount(r chi.Router, requireSession func(http.Handler) http.Ha
 		r.Get("/tenants", h.listMyTenants)
 		r.Get("/tenants/current", h.getCurrentTenant)
 		r.Post("/tenants/{tenantId}/select", h.selectTenant)
-		r.Get("/members", h.listMembers)
-		r.Post("/members/{membershipId}/revoke", h.revokeMember)
+		r.With(staffOnly).Get("/members", h.listMembers)
+		r.With(staffOnly).Post("/members/{membershipId}/revoke", h.revokeMember)
 	})
 }

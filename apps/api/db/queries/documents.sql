@@ -8,12 +8,13 @@ VALUES (@id, app_current_tenant(), @opportunity_id, @kind, @original_name, @cont
 
 -- name: DocGet :one
 SELECT d.id, d.opportunity_id, d.kind, d.original_name, d.content_type, d.declared_size, d.size, d.sha256, d.storage_key,
-       d.status, d.reject_reason, d.created_at, d.uploaded_at, d.verified_at, d.upload_expires_at,
+       d.status, d.reject_reason, d.created_at, d.uploaded_at, d.verified_at, d.upload_expires_at, pub.published_at AS customer_published_at,
        u.display_name AS uploaded_by_name
 FROM documents d
 JOIN opportunities o ON o.tenant_id = d.tenant_id AND o.id = d.opportunity_id
 JOIN tenant_memberships m ON m.tenant_id = d.tenant_id AND m.id = d.uploaded_by_membership_id
 JOIN users u ON u.id = m.user_id
+LEFT JOIN document_customer_publications pub ON pub.tenant_id = d.tenant_id AND pub.document_id = d.id
 WHERE d.tenant_id = app_current_tenant() AND d.id = @id
   AND (sqlc.narg(owner)::uuid IS NULL OR o.owner_membership_id = sqlc.narg(owner)::uuid)
   -- Escopo de projeto (ADR 0019 H33): só documento da oportunidade de origem de projeto vinculado, e só dos tipos
@@ -29,11 +30,12 @@ FROM documents WHERE tenant_id = app_current_tenant() AND id = @id FOR UPDATE;
 
 -- name: DocList :many
 SELECT d.id, d.opportunity_id, d.kind, d.original_name, d.content_type, d.declared_size, d.size, d.sha256, d.storage_key,
-       d.status, d.reject_reason, d.created_at, d.uploaded_at, d.verified_at, d.upload_expires_at,
+       d.status, d.reject_reason, d.created_at, d.uploaded_at, d.verified_at, d.upload_expires_at, pub.published_at AS customer_published_at,
        u.display_name AS uploaded_by_name
 FROM documents d
 JOIN tenant_memberships m ON m.tenant_id = d.tenant_id AND m.id = d.uploaded_by_membership_id
 JOIN users u ON u.id = m.user_id
+LEFT JOIN document_customer_publications pub ON pub.tenant_id = d.tenant_id AND pub.document_id = d.id
 WHERE d.tenant_id = app_current_tenant() AND d.opportunity_id = @opportunity_id AND d.status <> 'expired'
   AND NOT (d.status = 'pending' AND d.upload_expires_at < now())
   AND (sqlc.narg(kinds)::text[] IS NULL OR d.kind = ANY (sqlc.narg(kinds)::text[]))

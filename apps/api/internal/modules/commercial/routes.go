@@ -40,6 +40,12 @@ func (h *Handlers) Mount(r chi.Router, requireSession func(http.Handler) http.Ha
 		r.Post("/opportunities/{opportunityId}/documents/upload-intents", h.createUploadIntent)
 		r.Post("/documents/{documentId}/complete", h.completeDocumentUpload)
 		r.Post("/documents/{documentId}/download-url", h.createDownloadURL)
+		// Portal do cliente, lado da equipe (ADR 0031).
+		r.Put("/documents/{documentId}/customer-publication", h.publishDocumentToCustomer)
+		r.Delete("/documents/{documentId}/customer-publication", h.unpublishDocumentFromCustomer)
+		r.Post("/customers/{customerId}/portal-invites", h.createPortalInvite)
+		r.Get("/customers/{customerId}/portal-access", h.getPortalAccess)
+		r.Post("/portal-invites/{inviteId}/revoke", h.revokePortalInvite)
 		r.Get("/projects/{projectId}/documents", h.listProjectDocuments)
 		r.Post("/projects/{projectId}/documents/upload-intents", h.createProjectUploadIntent)
 		r.Get("/projects", h.listProjects)

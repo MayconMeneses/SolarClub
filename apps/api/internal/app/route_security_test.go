@@ -18,8 +18,10 @@ import (
 // Públicas de propósito (cada uma com motivo):
 //   - health: sondas da hospedagem, sem dado;
 //   - login: cria a sessão;
-//   - storage: links curtos assinados (ADR 0013); o token na URL é a credencial.
+//   - storage: links curtos assinados (ADR 0013); o token na URL é a credencial;
+//   - resgate do convite do portal (ADR 0031): o token do convite, no corpo, é a credencial; uso único e limite por IP.
 var publicRoutes = map[string]bool{
+	"POST /api/v1/portal/invites/redeem":    true,
 	"GET /health/live":                      true,
 	"GET /health/ready":                     true,
 	"POST /api/v1/auth/login":               true,

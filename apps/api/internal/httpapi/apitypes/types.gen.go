@@ -299,25 +299,25 @@ func (e CustomerKind) Valid() bool {
 
 // Defines values for DocumentStatus.
 const (
-	Pending     DocumentStatus = "pending"
-	Quarantined DocumentStatus = "quarantined"
-	Rejected    DocumentStatus = "rejected"
-	Uploaded    DocumentStatus = "uploaded"
-	Verified    DocumentStatus = "verified"
+	DocumentStatusPending     DocumentStatus = "pending"
+	DocumentStatusQuarantined DocumentStatus = "quarantined"
+	DocumentStatusRejected    DocumentStatus = "rejected"
+	DocumentStatusUploaded    DocumentStatus = "uploaded"
+	DocumentStatusVerified    DocumentStatus = "verified"
 )
 
 // Valid indicates whether the value is a known member of the DocumentStatus enum.
 func (e DocumentStatus) Valid() bool {
 	switch e {
-	case Pending:
+	case DocumentStatusPending:
 		return true
-	case Quarantined:
+	case DocumentStatusQuarantined:
 		return true
-	case Rejected:
+	case DocumentStatusRejected:
 		return true
-	case Uploaded:
+	case DocumentStatusUploaded:
 		return true
-	case Verified:
+	case DocumentStatusVerified:
 		return true
 	default:
 		return false
@@ -546,6 +546,87 @@ func (e PermissionGrantScope) Valid() bool {
 	case PermissionGrantScopeTeam:
 		return true
 	case PermissionGrantScopeTenant:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalAccountStatus.
+const (
+	PortalAccountStatusActive    PortalAccountStatus = "active"
+	PortalAccountStatusInvited   PortalAccountStatus = "invited"
+	PortalAccountStatusRevoked   PortalAccountStatus = "revoked"
+	PortalAccountStatusSuspended PortalAccountStatus = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the PortalAccountStatus enum.
+func (e PortalAccountStatus) Valid() bool {
+	switch e {
+	case PortalAccountStatusActive:
+		return true
+	case PortalAccountStatusInvited:
+		return true
+	case PortalAccountStatusRevoked:
+		return true
+	case PortalAccountStatusSuspended:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalInviteStatus.
+const (
+	PortalInviteStatusExpired  PortalInviteStatus = "expired"
+	PortalInviteStatusPending  PortalInviteStatus = "pending"
+	PortalInviteStatusRedeemed PortalInviteStatus = "redeemed"
+	PortalInviteStatusRevoked  PortalInviteStatus = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the PortalInviteStatus enum.
+func (e PortalInviteStatus) Valid() bool {
+	switch e {
+	case PortalInviteStatusExpired:
+		return true
+	case PortalInviteStatusPending:
+		return true
+	case PortalInviteStatusRedeemed:
+		return true
+	case PortalInviteStatusRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalProjectInstallationStatus.
+const (
+	PortalProjectInstallationStatusBlocked         PortalProjectInstallationStatus = "blocked"
+	PortalProjectInstallationStatusCompleted       PortalProjectInstallationStatus = "completed"
+	PortalProjectInstallationStatusInField         PortalProjectInstallationStatus = "in_field"
+	PortalProjectInstallationStatusLessThannil     PortalProjectInstallationStatus = "<nil>"
+	PortalProjectInstallationStatusMaterialChecked PortalProjectInstallationStatus = "material_checked"
+	PortalProjectInstallationStatusPlanned         PortalProjectInstallationStatus = "planned"
+	PortalProjectInstallationStatusTeamConfirmed   PortalProjectInstallationStatus = "team_confirmed"
+)
+
+// Valid indicates whether the value is a known member of the PortalProjectInstallationStatus enum.
+func (e PortalProjectInstallationStatus) Valid() bool {
+	switch e {
+	case PortalProjectInstallationStatusBlocked:
+		return true
+	case PortalProjectInstallationStatusCompleted:
+		return true
+	case PortalProjectInstallationStatusInField:
+		return true
+	case PortalProjectInstallationStatusLessThannil:
+		return true
+	case PortalProjectInstallationStatusMaterialChecked:
+		return true
+	case PortalProjectInstallationStatusPlanned:
+		return true
+	case PortalProjectInstallationStatusTeamConfirmed:
 		return true
 	default:
 		return false
@@ -1351,17 +1432,18 @@ type CustomerUpdate struct {
 
 // Document defines model for Document.
 type Document struct {
-	ContentType    DocumentContentType `json:"content_type"`
-	CreatedAt      time.Time           `json:"created_at"`
-	Id             openapi_types.UUID  `json:"id"`
-	Kind           DocumentKind        `json:"kind"`
-	OpportunityId  openapi_types.UUID  `json:"opportunity_id"`
-	OriginalName   string              `json:"original_name"`
-	RejectReason   *string             `json:"reject_reason"`
-	Size           int64               `json:"size"`
-	Status         DocumentStatus      `json:"status"`
-	UploadedByName string              `json:"uploaded_by_name"`
-	VerifiedAt     *time.Time          `json:"verified_at"`
+	ContentType         DocumentContentType `json:"content_type"`
+	CreatedAt           time.Time           `json:"created_at"`
+	CustomerPublishedAt *time.Time          `json:"customer_published_at"`
+	Id                  openapi_types.UUID  `json:"id"`
+	Kind                DocumentKind        `json:"kind"`
+	OpportunityId       openapi_types.UUID  `json:"opportunity_id"`
+	OriginalName        string              `json:"original_name"`
+	RejectReason        *string             `json:"reject_reason"`
+	Size                int64               `json:"size"`
+	Status              DocumentStatus      `json:"status"`
+	UploadedByName      string              `json:"uploaded_by_name"`
+	VerifiedAt          *time.Time          `json:"verified_at"`
 }
 
 // DocumentStatus defines model for Document.Status.
@@ -1580,6 +1662,88 @@ type PermissionGrant struct {
 
 // PermissionGrantScope defines model for PermissionGrant.Scope.
 type PermissionGrantScope string
+
+// PortalAccess defines model for PortalAccess.
+type PortalAccess struct {
+	Accounts []PortalAccount `json:"accounts"`
+	Invites  []PortalInvite  `json:"invites"`
+}
+
+// PortalAccount defines model for PortalAccount.
+type PortalAccount struct {
+	CreatedAt    time.Time           `json:"created_at"`
+	DisplayName  string              `json:"display_name"`
+	Email        string              `json:"email"`
+	MembershipId openapi_types.UUID  `json:"membership_id"`
+	Status       PortalAccountStatus `json:"status"`
+}
+
+// PortalAccountStatus defines model for PortalAccount.Status.
+type PortalAccountStatus string
+
+// PortalDocument defines model for PortalDocument.
+type PortalDocument struct {
+	ContentType  DocumentContentType `json:"content_type"`
+	Id           openapi_types.UUID  `json:"id"`
+	Kind         DocumentKind        `json:"kind"`
+	OriginalName string              `json:"original_name"`
+	ProjectName  *string             `json:"project_name"`
+	PublishedAt  time.Time           `json:"published_at"`
+	Size         int64               `json:"size"`
+}
+
+// PortalDocumentList defines model for PortalDocumentList.
+type PortalDocumentList struct {
+	Items []PortalDocument `json:"items"`
+}
+
+// PortalInvite defines model for PortalInvite.
+type PortalInvite struct {
+	CreatedAt     time.Time          `json:"created_at"`
+	CreatedByName string             `json:"created_by_name"`
+	ExpiresAt     time.Time          `json:"expires_at"`
+	Id            openapi_types.UUID `json:"id"`
+	Status        PortalInviteStatus `json:"status"`
+}
+
+// PortalInviteStatus defines model for PortalInvite.Status.
+type PortalInviteStatus string
+
+// PortalInviteCreated defines model for PortalInviteCreated.
+type PortalInviteCreated struct {
+	ExpiresAt time.Time          `json:"expires_at"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Url Caminho com o token no fragmento (/convite#...). Mostrado uma única vez.
+	Url string `json:"url"`
+}
+
+// PortalInviteRedeem defines model for PortalInviteRedeem.
+type PortalInviteRedeem struct {
+	DisplayName string `json:"display_name"`
+	Email       string `json:"email"`
+	Password    string `json:"password"`
+	Token       string `json:"token"`
+}
+
+// PortalOverview defines model for PortalOverview.
+type PortalOverview struct {
+	CustomerName string          `json:"customer_name"`
+	Projects     []PortalProject `json:"projects"`
+	TenantName   string          `json:"tenant_name"`
+}
+
+// PortalProject defines model for PortalProject.
+type PortalProject struct {
+	Code                    string                           `json:"code"`
+	Id                      openapi_types.UUID               `json:"id"`
+	InstallationCompletedAt *time.Time                       `json:"installation_completed_at"`
+	InstallationStatus      *PortalProjectInstallationStatus `json:"installation_status"`
+	Name                    string                           `json:"name"`
+}
+
+// PortalProjectInstallationStatus defines model for PortalProject.InstallationStatus.
+type PortalProjectInstallationStatus string
 
 // Problem defines model for Problem.
 type Problem struct {
@@ -2394,8 +2558,26 @@ type CreateContactParams struct {
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
 
+// CreatePortalInviteParams defines parameters for CreatePortalInvite.
+type CreatePortalInviteParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
 // CompleteDocumentUploadParams defines parameters for CompleteDocumentUpload.
 type CompleteDocumentUploadParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// UnpublishDocumentFromCustomerParams defines parameters for UnpublishDocumentFromCustomer.
+type UnpublishDocumentFromCustomerParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// PublishDocumentToCustomerParams defines parameters for PublishDocumentToCustomer.
+type PublishDocumentToCustomerParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
@@ -2469,6 +2651,18 @@ type CreateTaskParams struct {
 
 // CompleteTaskParams defines parameters for CompleteTask.
 type CompleteTaskParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// RevokePortalInviteParams defines parameters for RevokePortalInvite.
+type RevokePortalInviteParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// CreatePortalDownloadUrlParams defines parameters for CreatePortalDownloadUrl.
+type CreatePortalDownloadUrlParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
@@ -2727,6 +2921,9 @@ type CreateProposalJSONRequestBody = ProposalCreate
 
 // CreateTaskJSONRequestBody defines body for CreateTask for application/json ContentType.
 type CreateTaskJSONRequestBody = TaskCreate
+
+// RedeemPortalInviteJSONRequestBody defines body for RedeemPortalInvite for application/json ContentType.
+type RedeemPortalInviteJSONRequestBody = PortalInviteRedeem
 
 // RegisterProjectAssetJSONRequestBody defines body for RegisterProjectAsset for application/json ContentType.
 type RegisterProjectAssetJSONRequestBody = AssetCreate

@@ -31,6 +31,9 @@ type Handlers struct {
 	Log     *slog.Logger
 	Storage storage.Runtime // documentos (ADR 0013); Enabled=false → rotas de documento respondem 503
 	Jobs    *jobs.Client    // insere o job de verificação na mesma transação
+	// Portal do cliente (ADR 0031): hash de senha no resgate do convite e limite de resgates por IP.
+	Hasher     *authn.Hasher
+	RedeemByIP *authn.Limiter
 }
 
 var (

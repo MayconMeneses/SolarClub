@@ -34,14 +34,16 @@ type ResolvedSession struct {
 	ActiveTenantID    *uuid.UUID
 	IdleExpiresAt     time.Time
 	AbsoluteExpiresAt time.Time
+	// PortalCustomerID: o membership da empresa ativa é conta de portal deste cliente (ADR 0031).
+	PortalCustomerID *uuid.UUID
 }
 
 // ResolveSession converte o hash do token em sessão. Revogada, expirada ou de usuário inativo → pgx.ErrNoRows.
 func ResolveSession(ctx context.Context, tx pgx.Tx, tokenHash []byte) (ResolvedSession, error) {
 	var s ResolvedSession
-	err := tx.QueryRow(ctx, `SELECT session_id, user_id, active_tenant_id, idle_expires_at, absolute_expires_at
+	err := tx.QueryRow(ctx, `SELECT session_id, user_id, active_tenant_id, idle_expires_at, absolute_expires_at, portal_customer_id
 		FROM auth_resolve_session($1)`, tokenHash).
-		Scan(&s.SessionID, &s.UserID, &s.ActiveTenantID, &s.IdleExpiresAt, &s.AbsoluteExpiresAt)
+		Scan(&s.SessionID, &s.UserID, &s.ActiveTenantID, &s.IdleExpiresAt, &s.AbsoluteExpiresAt, &s.PortalCustomerID)
 	return s, err
 }
 

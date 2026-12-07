@@ -52,7 +52,10 @@ func TestRuntimeRoleIsNotPrivileged(t *testing.T) {
 func TestEveryTableHasRowLevelSecurity(t *testing.T) {
 	requireDB(t)
 	noRLS := map[string]bool{"permissions": true, "goose_db_version": true}
-	noForce := map[string]bool{"tenants": true, "users": true, "auth_sessions": true, "tenant_memberships": true}
+	// Sem FORCE porque funções SECURITY DEFINER leem antes de existir contexto (o papel de execução segue sob RLS):
+	// identidade (00001) e portal do cliente (00031: resgate do convite e marca de portal na sessão).
+	noForce := map[string]bool{"tenants": true, "users": true, "auth_sessions": true, "tenant_memberships": true,
+		"customer_portal_invites": true, "customer_portal_accounts": true}
 	rows, err := appPool.Query(t.Context(), `
 		SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity,
 		       (SELECT count(*) FROM pg_policies p WHERE p.schemaname = 'public' AND p.tablename = c.relname),

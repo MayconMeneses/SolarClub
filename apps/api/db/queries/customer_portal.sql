@@ -1,0 +1,93 @@
+-- PROVISÓRIO (docs/adr/0031): portal do cliente.
+
+-- name: PortalInviteCreate :exec
+INSERT INTO customer_portal_invites (id, tenant_id, customer_id, token_hash, created_by_membership_id, expires_at)
+VALUES (@id, app_current_tenant(), @customer_id, @token_hash, @created_by_membership_id, @expires_at);
+
+-- name: PortalInviteList :many
+SELECT i.id, i.created_at, i.expires_at, i.redeemed_at, i.revoked_at, u.display_name AS created_by_name
+FROM customer_portal_invites i
+JOIN tenant_memberships m ON m.tenant_id = i.tenant_id AND m.id = i.created_by_membership_id
+JOIN users u ON u.id = m.user_id
+WHERE i.tenant_id = app_current_tenant() AND i.customer_id = @customer_id
+ORDER BY i.created_at DESC, i.id
+LIMIT 50;
+
+-- name: PortalInviteRevoke :one
+UPDATE customer_portal_invites SET revoked_at = now()
+WHERE tenant_id = app_current_tenant() AND id = @id AND redeemed_at IS NULL AND revoked_at IS NULL
+RETURNING customer_id;
+
+-- name: PortalInviteCustomer :one
+SELECT customer_id FROM customer_portal_invites WHERE tenant_id = app_current_tenant() AND id = @id;
+
+-- name: PortalInviteLock :one
+SELECT id, customer_id, expires_at, redeemed_at, revoked_at
+FROM customer_portal_invites
+WHERE tenant_id = app_current_tenant() AND id = @id AND token_hash = @token_hash
+FOR UPDATE;
+
+-- name: PortalInviteMarkRedeemed :exec
+UPDATE customer_portal_invites SET redeemed_at = now(), redeemed_membership_id = @membership_id
+WHERE tenant_id = app_current_tenant() AND id = @id AND redeemed_at IS NULL AND revoked_at IS NULL;
+
+-- name: PortalAccountCreate :exec
+INSERT INTO customer_portal_accounts (tenant_id, membership_id, customer_id, invite_id)
+VALUES (app_current_tenant(), @membership_id, @customer_id, @invite_id);
+
+-- name: PortalAccountList :many
+SELECT a.membership_id, a.created_at, m.status, u.display_name, u.email_normalized
+FROM customer_portal_accounts a
+JOIN tenant_memberships m ON m.tenant_id = a.tenant_id AND m.id = a.membership_id
+JOIN users u ON u.id = m.user_id
+WHERE a.tenant_id = app_current_tenant() AND a.customer_id = @customer_id
+ORDER BY a.created_at, a.membership_id;
+
+-- name: PortalAccountCustomer :one
+-- Cliente da conta de portal do membership ativo (relido a cada requisição do portal).
+SELECT a.customer_id, c.display_name AS customer_name, t.name AS tenant_name
+FROM customer_portal_accounts a
+JOIN tenant_memberships m ON m.tenant_id = a.tenant_id AND m.id = a.membership_id AND m.status = 'active'
+JOIN customers c ON c.tenant_id = a.tenant_id AND c.id = a.customer_id
+JOIN tenants t ON t.id = a.tenant_id
+WHERE a.tenant_id = app_current_tenant() AND a.membership_id = @membership_id;
+
+-- name: PortalProjects :many
+SELECT p.id, p.code, p.name, p.created_at, COALESCE(inst.status, '') AS installation_status, inst.completed_at
+FROM projects p
+LEFT JOIN LATERAL (
+  SELECT i.status, i.completed_at FROM installations i
+  WHERE i.tenant_id = p.tenant_id AND i.project_id = p.id AND i.status <> 'cancelled'
+  ORDER BY i.created_at DESC, i.id DESC LIMIT 1
+) inst ON true
+WHERE p.tenant_id = app_current_tenant() AND p.customer_id = @customer_id
+ORDER BY p.created_at DESC, p.id
+LIMIT 100;
+
+-- name: PortalDocuments :many
+SELECT d.id, d.kind, d.original_name, d.content_type, d.size, pub.published_at, p.name AS project_name
+FROM documents d
+JOIN document_customer_publications pub ON pub.tenant_id = d.tenant_id AND pub.document_id = d.id
+JOIN opportunities o ON o.tenant_id = d.tenant_id AND o.id = d.opportunity_id
+LEFT JOIN projects p ON p.tenant_id = d.tenant_id AND p.opportunity_id = d.opportunity_id
+WHERE d.tenant_id = app_current_tenant() AND o.customer_id = @customer_id
+  AND d.status = 'verified'
+ORDER BY pub.published_at DESC, d.id
+LIMIT 200;
+
+-- name: PortalDocumentGet :one
+SELECT d.id, d.original_name, d.content_type, d.size, d.storage_key
+FROM documents d
+JOIN document_customer_publications pub ON pub.tenant_id = d.tenant_id AND pub.document_id = d.id
+JOIN opportunities o ON o.tenant_id = d.tenant_id AND o.id = d.opportunity_id
+WHERE d.tenant_id = app_current_tenant() AND d.id = @id AND o.customer_id = @customer_id
+  AND d.status = 'verified';
+
+-- name: DocPublishToCustomer :execrows
+INSERT INTO document_customer_publications (tenant_id, document_id, published_by_membership_id)
+SELECT d.tenant_id, d.id, @membership_id FROM documents d
+WHERE d.tenant_id = app_current_tenant() AND d.id = @id AND d.status = 'verified'
+ON CONFLICT (tenant_id, document_id) DO NOTHING;
+
+-- name: DocUnpublishFromCustomer :execrows
+DELETE FROM document_customer_publications WHERE tenant_id = app_current_tenant() AND document_id = @id;

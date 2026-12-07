@@ -383,7 +383,8 @@ func documentDTO(d dbgen.DocGetRow) apitypes.Document {
 	}
 	return apitypes.Document{Id: d.ID, OpportunityId: d.OpportunityID, Kind: apitypes.DocumentKind(d.Kind), OriginalName: d.OriginalName,
 		ContentType: apitypes.DocumentContentType(d.ContentType), Size: size, Status: apitypes.DocumentStatus(d.Status),
-		RejectReason: d.RejectReason, UploadedByName: d.UploadedByName, CreatedAt: d.CreatedAt, VerifiedAt: d.VerifiedAt}
+		RejectReason: d.RejectReason, UploadedByName: d.UploadedByName, CreatedAt: d.CreatedAt, VerifiedAt: d.VerifiedAt,
+		CustomerPublishedAt: d.CustomerPublishedAt}
 }
 
 var _ river.JobArgs = VerifyDocumentArgs{}

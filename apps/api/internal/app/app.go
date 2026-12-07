@@ -65,7 +65,8 @@ func NewRouter(d Deps, extra ...func(chi.Router)) http.Handler {
 		Log:             d.Log,
 	}
 
-	cm := &commercial.Handlers{Pool: d.Pool, Log: d.Log, Storage: d.Storage, Jobs: d.Jobs}
+	cm := &commercial.Handlers{Pool: d.Pool, Log: d.Log, Storage: d.Storage, Jobs: d.Jobs, Hasher: d.Hasher,
+		RedeemByIP: authn.NewLimiter(d.Limits.LoginPerIP, d.Limits.LoginPerIPWindow)}
 	ex := &exports.Handlers{Pool: d.Pool, Log: d.Log}
 	r := chi.NewRouter()
 	r.Use(httpserver.WithRequestID, httpserver.Recover(d.Log), httpserver.AccessLog(d.Log), httpserver.SecurityHeaders)
@@ -88,14 +89,18 @@ func NewRouter(d Deps, extra ...func(chi.Router)) http.Handler {
 	})
 
 	requireSession := authn.RequireSession(d.Pool, csrf, d.Config.SessionIdle, d.Log)
+	// Barreira do portal (ADR 0031): rotas da equipe recusam conta de portal; as do portal, o contrário.
+	staffSession := func(next http.Handler) http.Handler { return requireSession(authn.StaffOnly(next)) }
+	portalSession := func(next http.Handler) http.Handler { return requireSession(authn.PortalOnly(next)) }
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(httpserver.SameOrigin(d.Config.PublicOrigin))
 		// Rotas comuns: prazo por requisição e limite de corpo.
 		r.Group(func(r chi.Router) {
 			r.Use(httpserver.Deadline(d.Limits.RequestDeadline), httpserver.LimitBody(d.Limits.RequestBodyMax))
-			ids.Mount(r, requireSession)
-			cm.Mount(r, requireSession)
-			ex.Mount(r, requireSession)
+			ids.Mount(r, requireSession, authn.StaffOnly)
+			cm.Mount(r, staffSession)
+			cm.MountPortal(r, portalSession)
+			ex.Mount(r, staffSession)
 			for _, f := range extra {
 				f(r)
 			}
@@ -105,7 +110,7 @@ func NewRouter(d Deps, extra ...func(chi.Router)) http.Handler {
 		r.Group(func(r chi.Router) { cm.MountStorage(r) })
 		// Stream SSE: conexão longa, sem o prazo das rotas comuns; termina com a sessão, o cliente ou o shutdown.
 		r.Group(func(r chi.Router) {
-			r.Use(authn.RequireSessionNoRenew(d.Pool, csrf, d.Log))
+			r.Use(authn.RequireSessionNoRenew(d.Pool, csrf, d.Log), authn.StaffOnly)
 			r.Get("/events", (&events.Stream{Pool: d.Pool, Hub: d.Hub, Heartbeat: d.Limits.SSEHeartbeat,
 				Stopping: d.Stopping, Log: d.Log}).ServeHTTP)
 		})

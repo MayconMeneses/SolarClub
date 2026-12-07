@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.19.0
+  version: 0.20.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -20,6 +20,7 @@ security:
   - sessionCookie: []
 tags:
   - name: health
+  - name: portal
   - name: auth
   - name: tenants
   - name: members
@@ -2615,6 +2616,205 @@ paths:
         "409": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /api/v1/customers/{customerId}/portal-invites:
+    parameters:
+      - $ref: "#/components/parameters/CustomerId"
+    post:
+      tags: [portal]
+      operationId: createPortalInvite
+      summary: Gerar link de convite do portal para o cliente (uso único, 72 h)
+      description: |
+        PROVISÓRIO (ADR 0031). Exige `customer.portal.invite` (escopo da empresa). O link só aparece nesta resposta:
+        no banco fica o hash do token. Auditado.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "201":
+          description: Convite criado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortalInviteCreated" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/customers/{customerId}/portal-access:
+    parameters:
+      - $ref: "#/components/parameters/CustomerId"
+    get:
+      tags: [portal]
+      operationId: getPortalAccess
+      summary: Contas de portal e convites do cliente
+      description: PROVISÓRIO (ADR 0031). Exige `customer.portal.invite` (escopo da empresa).
+      responses:
+        "200":
+          description: Contas e convites.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortalAccess" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/portal-invites/{inviteId}/revoke:
+    parameters:
+      - name: inviteId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [portal]
+      operationId: revokePortalInvite
+      summary: Revogar convite ainda não usado
+      description: PROVISÓRIO (ADR 0031). Exige `customer.portal.invite`. Convite usado ou já revogado → 409. Auditado.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "204": { description: Revogado. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/documents/{documentId}/customer-publication:
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+    put:
+      tags: [portal]
+      operationId: publishDocumentToCustomer
+      summary: Publicar documento verificado no portal do cliente
+      description: |
+        PROVISÓRIO (ADR 0031). Exige `document.customer.publish` (escopo da empresa). Só documento verificado
+        (409 `document_not_ready`); publicar de novo não muda nada. Auditado.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: Documento publicado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Document" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [portal]
+      operationId: unpublishDocumentFromCustomer
+      summary: Retirar documento do portal do cliente
+      description: PROVISÓRIO (ADR 0031). Exige `document.customer.publish`. O download do portal para na hora. Auditado.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: Documento retirado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Document" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/portal/invites/redeem:
+    post:
+      tags: [portal]
+      operationId: redeemPortalInvite
+      summary: Criar a conta de portal com o link de convite
+      description: |
+        PROVISÓRIO (ADR 0031). Sem sessão: o token do convite é a credencial. Token inexistente, vencido, usado ou
+        revogado recebem a mesma resposta (410 `invite_invalid`). E-mail de conta existente → 409 `email_taken`.
+        Limite por IP (429). Exige `Origin` da própria aplicação. Depois, a pessoa entra pelo login normal.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PortalInviteRedeem" }
+      responses:
+        "201": { description: Conta criada. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "410": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+        "415": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/portal/overview:
+    get:
+      tags: [portal]
+      operationId: getPortalOverview
+      summary: Portal do cliente — empresa, cliente e projetos com a situação da instalação
+      description: PROVISÓRIO (ADR 0031). Só conta de portal (`customer.portal.read`). Sem valores nem equipe.
+      responses:
+        "200":
+          description: Resumo do cliente.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortalOverview" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/portal/documents:
+    get:
+      tags: [portal]
+      operationId: listPortalDocuments
+      summary: Portal do cliente — documentos publicados para ele
+      description: PROVISÓRIO (ADR 0031). Só documentos verificados e publicados explicitamente, do próprio cliente.
+      responses:
+        "200":
+          description: Documentos publicados.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortalDocumentList" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/portal/documents/{documentId}/download-url:
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+    post:
+      tags: [portal]
+      operationId: createPortalDownloadUrl
+      summary: Portal do cliente — link de download (curto e auditado)
+      description: PROVISÓRIO (ADR 0031). Documento de outro cliente ou não publicado → 404.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: Link temporário.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DownloadUrl" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
 components:
   securitySchemes:
     sessionCookie:
@@ -3142,7 +3342,7 @@ components:
     Document:
       type: object
       required: [id, opportunity_id, kind, original_name, content_type, size, status, reject_reason, uploaded_by_name,
-        created_at, verified_at]
+        created_at, verified_at, customer_published_at]
       additionalProperties: false
       properties:
         id: { type: string, format: uuid }
@@ -3156,6 +3356,89 @@ components:
         uploaded_by_name: { type: string }
         created_at: { type: string, format: date-time }
         verified_at: { type: [string, "null"], format: date-time }
+        customer_published_at: { type: [string, "null"], format: date-time }
+    PortalInviteCreated:
+      type: object
+      required: [id, url, expires_at]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        url: { type: string, description: "Caminho com o token no fragmento (/convite#...). Mostrado uma única vez." }
+        expires_at: { type: string, format: date-time }
+    PortalInvite:
+      type: object
+      required: [id, status, created_at, expires_at, created_by_name]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [pending, redeemed, revoked, expired] }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        created_by_name: { type: string }
+    PortalAccount:
+      type: object
+      required: [membership_id, display_name, email, status, created_at]
+      additionalProperties: false
+      properties:
+        membership_id: { type: string, format: uuid }
+        display_name: { type: string }
+        email: { type: string }
+        status: { type: string, enum: [invited, active, suspended, revoked] }
+        created_at: { type: string, format: date-time }
+    PortalAccess:
+      type: object
+      required: [accounts, invites]
+      additionalProperties: false
+      properties:
+        accounts: { type: array, items: { $ref: "#/components/schemas/PortalAccount" } }
+        invites: { type: array, items: { $ref: "#/components/schemas/PortalInvite" } }
+    PortalInviteRedeem:
+      type: object
+      required: [token, display_name, email, password]
+      additionalProperties: false
+      properties:
+        token: { type: string, minLength: 20, maxLength: 100 }
+        display_name: { type: string, minLength: 1, maxLength: 120 }
+        email: { type: string, minLength: 3, maxLength: 320 }
+        password: { type: string, minLength: 1, maxLength: 1024 }
+    PortalProject:
+      type: object
+      required: [id, code, name, installation_status, installation_completed_at]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        installation_status:
+          type: [string, "null"]
+          enum: [planned, team_confirmed, material_checked, in_field, blocked, completed, null]
+        installation_completed_at: { type: [string, "null"], format: date-time }
+    PortalOverview:
+      type: object
+      required: [tenant_name, customer_name, projects]
+      additionalProperties: false
+      properties:
+        tenant_name: { type: string }
+        customer_name: { type: string }
+        projects: { type: array, items: { $ref: "#/components/schemas/PortalProject" } }
+    PortalDocument:
+      type: object
+      required: [id, kind, original_name, content_type, size, published_at, project_name]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/DocumentKind" }
+        original_name: { type: string }
+        content_type: { $ref: "#/components/schemas/DocumentContentType" }
+        size: { type: integer, format: int64 }
+        published_at: { type: string, format: date-time }
+        project_name: { type: [string, "null"] }
+    PortalDocumentList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/PortalDocument" } }
     DocumentList:
       type: object
       required: [items]

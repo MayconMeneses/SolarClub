@@ -121,6 +121,27 @@ type Customer struct {
 	UpdatedAt         time.Time
 }
 
+type CustomerPortalAccount struct {
+	TenantID     uuid.UUID
+	MembershipID uuid.UUID
+	CustomerID   uuid.UUID
+	InviteID     uuid.UUID
+	CreatedAt    time.Time
+}
+
+type CustomerPortalInvite struct {
+	ID                    uuid.UUID
+	TenantID              uuid.UUID
+	CustomerID            uuid.UUID
+	TokenHash             []byte
+	CreatedByMembershipID uuid.UUID
+	ExpiresAt             time.Time
+	CreatedAt             time.Time
+	RedeemedAt            *time.Time
+	RedeemedMembershipID  *uuid.UUID
+	RevokedAt             *time.Time
+}
+
 type CustomerSite struct {
 	ID                    uuid.UUID
 	TenantID              uuid.UUID
@@ -156,6 +177,13 @@ type Document struct {
 	CreatedAt              time.Time
 	UploadedAt             *time.Time
 	VerifiedAt             *time.Time
+}
+
+type DocumentCustomerPublication struct {
+	TenantID                uuid.UUID
+	DocumentID              uuid.UUID
+	PublishedByMembershipID uuid.UUID
+	PublishedAt             time.Time
 }
 
 type Installation struct {

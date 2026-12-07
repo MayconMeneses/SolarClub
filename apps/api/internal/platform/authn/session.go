@@ -25,6 +25,8 @@ type Principal struct {
 	TokenHash         []byte
 	IdleExpiresAt     time.Time
 	AbsoluteExpiresAt time.Time
+	// PortalCustomerID não nulo: conta de portal do cliente (ADR 0031). Só vale junto com TenantID.
+	PortalCustomerID *uuid.UUID
 }
 
 type principalKey struct{}
@@ -77,7 +79,7 @@ func requireSession(pool *pgxpool.Pool, csrf CSRF, idle time.Duration, log *slog
 				return
 			}
 			p := &Principal{SessionID: s.SessionID, UserID: s.UserID, TenantID: s.ActiveTenantID, TokenHash: hash,
-				IdleExpiresAt: s.IdleExpiresAt, AbsoluteExpiresAt: s.AbsoluteExpiresAt}
+				IdleExpiresAt: s.IdleExpiresAt, AbsoluteExpiresAt: s.AbsoluteExpiresAt, PortalCustomerID: s.PortalCustomerID}
 
 			if r.Method != http.MethodGet && r.Method != http.MethodHead && !csrf.Valid(hash, r.Header.Get("X-CSRF-Token")) {
 				httpserver.WriteProblem(w, r, http.StatusForbidden, "csrf_invalid", "Token CSRF ausente ou inválido")

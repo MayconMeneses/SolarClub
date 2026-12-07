@@ -50,12 +50,13 @@ func (q *Queries) DocCreate(ctx context.Context, arg DocCreateParams) error {
 
 const docGet = `-- name: DocGet :one
 SELECT d.id, d.opportunity_id, d.kind, d.original_name, d.content_type, d.declared_size, d.size, d.sha256, d.storage_key,
-       d.status, d.reject_reason, d.created_at, d.uploaded_at, d.verified_at, d.upload_expires_at,
+       d.status, d.reject_reason, d.created_at, d.uploaded_at, d.verified_at, d.upload_expires_at, pub.published_at AS customer_published_at,
        u.display_name AS uploaded_by_name
 FROM documents d
 JOIN opportunities o ON o.tenant_id = d.tenant_id AND o.id = d.opportunity_id
 JOIN tenant_memberships m ON m.tenant_id = d.tenant_id AND m.id = d.uploaded_by_membership_id
 JOIN users u ON u.id = m.user_id
+LEFT JOIN document_customer_publications pub ON pub.tenant_id = d.tenant_id AND pub.document_id = d.id
 WHERE d.tenant_id = app_current_tenant() AND d.id = $1
   AND ($2::uuid IS NULL OR o.owner_membership_id = $2::uuid)
   -- Escopo de projeto (ADR 0019 H33): só documento da oportunidade de origem de projeto vinculado, e só dos tipos
@@ -74,22 +75,23 @@ type DocGetParams struct {
 }
 
 type DocGetRow struct {
-	ID              uuid.UUID
-	OpportunityID   uuid.UUID
-	Kind            string
-	OriginalName    string
-	ContentType     string
-	DeclaredSize    int64
-	Size            *int64
-	Sha256          []byte
-	StorageKey      string
-	Status          string
-	RejectReason    *string
-	CreatedAt       time.Time
-	UploadedAt      *time.Time
-	VerifiedAt      *time.Time
-	UploadExpiresAt time.Time
-	UploadedByName  string
+	ID                  uuid.UUID
+	OpportunityID       uuid.UUID
+	Kind                string
+	OriginalName        string
+	ContentType         string
+	DeclaredSize        int64
+	Size                *int64
+	Sha256              []byte
+	StorageKey          string
+	Status              string
+	RejectReason        *string
+	CreatedAt           time.Time
+	UploadedAt          *time.Time
+	VerifiedAt          *time.Time
+	UploadExpiresAt     time.Time
+	CustomerPublishedAt *time.Time
+	UploadedByName      string
 }
 
 func (q *Queries) DocGet(ctx context.Context, arg DocGetParams) (DocGetRow, error) {
@@ -116,6 +118,7 @@ func (q *Queries) DocGet(ctx context.Context, arg DocGetParams) (DocGetRow, erro
 		&i.UploadedAt,
 		&i.VerifiedAt,
 		&i.UploadExpiresAt,
+		&i.CustomerPublishedAt,
 		&i.UploadedByName,
 	)
 	return i, err
@@ -123,11 +126,12 @@ func (q *Queries) DocGet(ctx context.Context, arg DocGetParams) (DocGetRow, erro
 
 const docList = `-- name: DocList :many
 SELECT d.id, d.opportunity_id, d.kind, d.original_name, d.content_type, d.declared_size, d.size, d.sha256, d.storage_key,
-       d.status, d.reject_reason, d.created_at, d.uploaded_at, d.verified_at, d.upload_expires_at,
+       d.status, d.reject_reason, d.created_at, d.uploaded_at, d.verified_at, d.upload_expires_at, pub.published_at AS customer_published_at,
        u.display_name AS uploaded_by_name
 FROM documents d
 JOIN tenant_memberships m ON m.tenant_id = d.tenant_id AND m.id = d.uploaded_by_membership_id
 JOIN users u ON u.id = m.user_id
+LEFT JOIN document_customer_publications pub ON pub.tenant_id = d.tenant_id AND pub.document_id = d.id
 WHERE d.tenant_id = app_current_tenant() AND d.opportunity_id = $1 AND d.status <> 'expired'
   AND NOT (d.status = 'pending' AND d.upload_expires_at < now())
   AND ($2::text[] IS NULL OR d.kind = ANY ($2::text[]))
@@ -141,22 +145,23 @@ type DocListParams struct {
 }
 
 type DocListRow struct {
-	ID              uuid.UUID
-	OpportunityID   uuid.UUID
-	Kind            string
-	OriginalName    string
-	ContentType     string
-	DeclaredSize    int64
-	Size            *int64
-	Sha256          []byte
-	StorageKey      string
-	Status          string
-	RejectReason    *string
-	CreatedAt       time.Time
-	UploadedAt      *time.Time
-	VerifiedAt      *time.Time
-	UploadExpiresAt time.Time
-	UploadedByName  string
+	ID                  uuid.UUID
+	OpportunityID       uuid.UUID
+	Kind                string
+	OriginalName        string
+	ContentType         string
+	DeclaredSize        int64
+	Size                *int64
+	Sha256              []byte
+	StorageKey          string
+	Status              string
+	RejectReason        *string
+	CreatedAt           time.Time
+	UploadedAt          *time.Time
+	VerifiedAt          *time.Time
+	UploadExpiresAt     time.Time
+	CustomerPublishedAt *time.Time
+	UploadedByName      string
 }
 
 func (q *Queries) DocList(ctx context.Context, arg DocListParams) ([]DocListRow, error) {
@@ -184,6 +189,7 @@ func (q *Queries) DocList(ctx context.Context, arg DocListParams) ([]DocListRow,
 			&i.UploadedAt,
 			&i.VerifiedAt,
 			&i.UploadExpiresAt,
+			&i.CustomerPublishedAt,
 			&i.UploadedByName,
 		); err != nil {
 			return nil, err

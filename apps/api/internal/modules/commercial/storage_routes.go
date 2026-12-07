@@ -118,25 +118,41 @@ func (h *Handlers) uploadDocumentContent(w http.ResponseWriter, r *http.Request)
 	}
 }
 
+// servedDoc é o que o download precisa do documento, venha o link da equipe ou do portal.
+type servedDoc struct {
+	name, contentType, key string
+	size                   *int64
+}
+
 func (h *Handlers) downloadDocumentContent(w http.ResponseWriter, r *http.Request) {
-	c, ok := h.linkClaims(w, r, storage.PurposeDownload)
-	if !ok {
+	if h.documentsOff(w, r) {
 		return
 	}
-	var d dbgen.DocGetRow
+	// Link da equipe ou do portal (ADR 0031): o propósito assinado decide qual revalidação vale.
+	tok, now := chi.URLParam(r, "token"), time.Now()
+	c, err := h.Storage.Signer.Verify(tok, storage.PurposeDownload, now)
+	portal := false
+	if err != nil {
+		c, err = h.Storage.Signer.Verify(tok, storage.PurposeCustomerDownload, now)
+		portal = err == nil
+	}
+	if err != nil {
+		httpserver.WriteProblem(w, r, http.StatusForbidden, "invalid_link", "Link inválido ou vencido. Peça um novo.")
+		return
+	}
+	var d servedDoc
 	var body io.ReadCloser
-	err := database.InTenantTx(r.Context(), h.Pool, c.TenantID, c.UserID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
-		a, err := authorizeProject(ctx, q, "document.file.download")
-		if errors.Is(err, errDenied) || errors.Is(err, authorization.ErrNoActiveMembership) {
-			return errBadLink
+	err = database.InTenantTx(r.Context(), h.Pool, c.TenantID, c.UserID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
+		var err error
+		if portal {
+			d, err = portalLinkDocument(ctx, q, c)
+		} else {
+			d, err = staffLinkDocument(ctx, q, c)
 		}
 		if err != nil {
 			return err
 		}
-		if d, err = reachDocumentIn(ctx, q, docReachFor(a), c.DocumentID); err != nil || d.Status != "verified" {
-			return errBadLink
-		}
-		body, err = h.Storage.Store.Open(ctx, d.StorageKey)
+		body, err = h.Storage.Store.Open(ctx, d.key)
 		return err
 	})
 	if errors.Is(err, errBadLink) {
@@ -150,17 +166,33 @@ func (h *Handlers) downloadDocumentContent(w http.ResponseWriter, r *http.Reques
 	}
 	defer body.Close()
 	hd := w.Header()
-	hd.Set("Content-Type", d.ContentType) // sempre o tipo da lista permitida, nunca adivinhado
+	hd.Set("Content-Type", d.contentType) // sempre o tipo da lista permitida, nunca adivinhado
 	// Nome em ASCII para navegadores que ignoram filename* (Safari) e o nome real em UTF-8 (RFC 5987).
-	name := downloadName(d.OriginalName, d.ContentType)
+	name := downloadName(d.name, d.contentType)
 	hd.Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"; filename*=UTF-8''%s", asciiName(name), url.PathEscape(name)))
 	hd.Set("Cache-Control", "no-store")
 	hd.Set("X-Content-Type-Options", "nosniff")
-	if d.Size != nil {
-		hd.Set("Content-Length", strconv.FormatInt(*d.Size, 10))
+	if d.size != nil {
+		hd.Set("Content-Length", strconv.FormatInt(*d.size, 10))
 	}
 	w.WriteHeader(http.StatusOK)
 	_, _ = io.Copy(w, body)
+}
+
+// staffLinkDocument revalida a permissão da equipe ao baixar (comportamento anterior ao portal).
+func staffLinkDocument(ctx context.Context, q *dbgen.Queries, c storage.Claims) (servedDoc, error) {
+	a, err := authorizeProject(ctx, q, "document.file.download")
+	if errors.Is(err, errDenied) || errors.Is(err, authorization.ErrNoActiveMembership) {
+		return servedDoc{}, errBadLink
+	}
+	if err != nil {
+		return servedDoc{}, err
+	}
+	d, err := reachDocumentIn(ctx, q, docReachFor(a), c.DocumentID)
+	if err != nil || d.Status != "verified" {
+		return servedDoc{}, errBadLink
+	}
+	return servedDoc{name: d.OriginalName, contentType: d.ContentType, key: d.StorageKey, size: d.Size}, nil
 }
 
 // asciiName troca o que não for letra, número, ponto, hífen, sublinhado ou espaço ASCII por "_" (sem aspas,
