@@ -31,6 +31,10 @@ O relatório completo está em `docs/security/revisao-release4.md`.
   - ESLint 10.16.0 e typescript-eslint 8.74.0;
   - as 5 moderadas restantes (via `@vue/test-utils`, só nos testes) ficam como risco aceito.
 - **Teste intermitente** do login no Vitest: o prazo de espera da navegação subiu para 10 s; a asserção é a mesma.
+- **Banco próprio do E2E** (F5): o runner apaga e recria `solar_e2e` a cada execução, com os mesmos papéis e
+  permissões de `solar_dev`. O nome é fixo no código para o `DROP` nunca apontar para outro banco, e a URL é derivada
+  da de `solar_dev` (o runner para se o formato mudar). A outra opção, limpar `solar_dev` depois de cada execução,
+  apagaria dados da demonstração e não daria um ponto de partida limpo.
 
 ## Evidência
 - SAST: 0 achados em 252 arquivos. A isca prova que as regras disparam (4 achados).

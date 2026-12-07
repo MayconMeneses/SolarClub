@@ -1,5 +1,5 @@
-// Orquestra o E2E sobre o build de produção (vite preview) e a API Go compilada, no banco solar_dev
-// com dados sintéticos novos a cada execução. Nunca usa solar_test (os testes Go recriam aquele schema).
+// Orquestra o E2E sobre o build de produção (vite preview) e a API Go compilada, no banco próprio solar_e2e
+// (recriado a cada execução, com dados sintéticos). Nunca usa solar_dev (demonstração) nem solar_test (testes Go).
 //
 //   npm run e2e            todos os navegadores (WebKit numa passada separada)
 //   npm run e2e -- --project=chromium
@@ -24,19 +24,43 @@ const devEnv = Object.fromEntries(
 const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', ...opts })
 
 const exe = process.platform === 'win32' ? '.exe' : ''
+
+// Banco próprio do E2E (revisão de segurança F5, ADR 0030): solar_e2e, recriado do zero a cada execução, com os
+// mesmos papéis de solar_dev. Assim o E2E não mistura dados com a demonstração (solar_dev) nem com os testes Go
+// (solar_test). O nome é fixo aqui de propósito: o DROP nunca pode apontar para outro banco.
+const E2E_DB = 'solar_e2e'
+const toE2E = (url) => {
+  const out = url.replace('/solar_dev?', `/${E2E_DB}?`)
+  if (out === url) throw new Error('[e2e] URL de solar_dev fora do formato esperado em dev.env')
+  return out
+}
+const e2eOwnerUrl = toE2E(devEnv.DATABASE_OWNER_URL)
+const e2eAppUrl = toE2E(devEnv.DATABASE_URL)
+const psql = join(homedir(), '.solar-dev', 'pgsql', 'bin', `psql${exe}`)
+const port = new URL(devEnv.DATABASE_URL).port
+const asSuperuser = (sql, db = 'postgres') =>
+  run(psql, ['-h', '127.0.0.1', '-p', port, '-U', 'postgres', '-d', db, '-v', 'ON_ERROR_STOP=1', '-q', '-c', sql], {
+    env: { ...process.env, PGPASSWORD: devEnv.PG_SUPERUSER_PASSWORD },
+  })
+console.log(`[e2e] recriando o banco ${E2E_DB}…`)
+asSuperuser(`DROP DATABASE IF EXISTS ${E2E_DB} WITH (FORCE);`)
+asSuperuser(`CREATE DATABASE ${E2E_DB} OWNER solar_owner;`)
+asSuperuser(`REVOKE ALL ON DATABASE ${E2E_DB} FROM PUBLIC; GRANT CONNECT ON DATABASE ${E2E_DB} TO solar_app;`)
+asSuperuser('REVOKE CREATE ON SCHEMA public FROM PUBLIC;', E2E_DB)
+
 const apiBin = join(api, 'bin', `api${exe}`)
 const workerBin = join(api, 'bin', `worker${exe}`)
 console.log('[e2e] compilando a API e o worker…')
 run('go', ['build', '-o', apiBin, './cmd/api'], { cwd: api })
 run('go', ['build', '-o', workerBin, './cmd/worker'], { cwd: api })
-console.log('[e2e] migrations em solar_dev (schema e River)…')
-run('go', ['run', './cmd/migrate', 'up'], { cwd: api, env: { ...process.env, DATABASE_OWNER_URL: devEnv.DATABASE_OWNER_URL } })
-run('go', ['run', './cmd/migrate', 'river-up'], { cwd: api, env: { ...process.env, DATABASE_OWNER_URL: devEnv.DATABASE_OWNER_URL } })
+console.log(`[e2e] migrations em ${E2E_DB} (schema e River)…`)
+run('go', ['run', './cmd/migrate', 'up'], { cwd: api, env: { ...process.env, DATABASE_OWNER_URL: e2eOwnerUrl } })
+run('go', ['run', './cmd/migrate', 'river-up'], { cwd: api, env: { ...process.env, DATABASE_OWNER_URL: e2eOwnerUrl } })
 
 // Senha sintética gerada por execução; vai só para o ambiente dos processos de teste.
 const password = `frase e2e ${randomBytes(12).toString('hex')}`
 console.log('[e2e] criando cenário sintético…')
-const seed = run('go', ['run', './cmd/seed-e2e'], { cwd: api, env: { ...process.env, DATABASE_URL: devEnv.DATABASE_URL, SEED_PASSWORD: password } })
+const seed = run('go', ['run', './cmd/seed-e2e'], { cwd: api, env: { ...process.env, DATABASE_URL: e2eAppUrl, SEED_PASSWORD: password } })
 writeFileSync(join(here, '.seed.json'), seed)
 
 console.log('[e2e] build de produção do frontend…')
@@ -56,7 +80,7 @@ const env = {
   WEB_PORT: webPort,
   API_TARGET: `http://${apiAddr}`,
   // Configuração da API do E2E (processo separado, porta própria).
-  DATABASE_URL: devEnv.DATABASE_URL,
+  DATABASE_URL: e2eAppUrl,
   HTTP_ADDR: apiAddr,
   PUBLIC_ORIGIN: `https://127.0.0.1:${webPort}`,
   E2E_TLS_CERT: join(tlsDir, 'cert.pem'),

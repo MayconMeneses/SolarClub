@@ -80,7 +80,7 @@ Ele foi colocado no CI com versão fixada (v1.10.0), mas **ainda não houve exec
 | F2 | Média (processo) | O CI não tinha SAST, SCA, varredura de segredos nem SBOM (§13.2, item 8) | **Corrigido no CI**; a primeira execução no GitHub ainda não foi observada |
 | F3 | Crítica em ferramenta de desenvolvimento | `cross-spawn` vulnerável via ESLint (só desenvolvimento, Windows) | **Corrigido** (7.1.2) |
 | F4 | Baixa (teste) | Teste de login do Vitest intermitente em máquina lenta: o prazo de 1 s era curto para carregar a página inicial | **Corrigido**: o prazo foi para 10 s e a asserção não mudou; 6 de 6 rodadas PASS |
-| F5 | Informativo | Os dados do E2E caem no banco da demonstração (ADR 0029) | Aberto; melhoria |
+| F5 | Informativo | Os dados do E2E caem no banco da demonstração (ADR 0029) | **Corrigido**: o E2E usa o banco próprio `solar_e2e`, recriado a cada execução; contagem de todas as tabelas de `solar_dev` igual antes e depois de duas passadas |
 | F6 | Baixa | `GET /exports/data` e `/exports/audit` têm efeito: gravam auditoria e geram um ZIP com dados pessoais. O cookie `SameSite=Lax` vai junto numa navegação vinda de outro site, então uma página de fora podia disparar o download e a auditoria no navegador de quem está logado (o atacante não lê o arquivo) | **Corrigido**: `Sec-Fetch-Site` `cross-site` ou `same-site` recebe 403 sem auditoria (`TestExportsRefuseCrossSiteNavigation`, mutação detectada); E2E da exportação PASS nos 4 navegadores |
 
 ## 5. Pendências antes de dados reais (gate do Release 4)

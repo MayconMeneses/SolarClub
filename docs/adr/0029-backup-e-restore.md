@@ -94,7 +94,8 @@ Até aqui não havia script de backup. O banco tem RLS forçada: o dono das tabe
 136 documentos de `solar_dev` em estado enviado, em quarentena ou verificado não têm arquivo. Causa: o E2E usa o banco
 `solar_dev` com uma pasta de armazenamento temporária, apagada no fim de cada execução. Não afeta o restore (o
 verificador relata isso à parte), mas mistura dados do E2E com os da demonstração. Separar o banco do E2E fica como
-melhoria.
+melhoria. **Feito em 2026-12-07** (ADR 0030, F5): o E2E usa `solar_e2e`. Os documentos sem arquivo que já estão em
+`solar_dev` ficaram como estavam.
 
 ## Limite do verificador
 O `restore-check` compara com a origem viva. Por isso, só vale no exercício, com a origem parada e sem mudança desde o

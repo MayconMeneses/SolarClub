@@ -1,5 +1,15 @@
 # Histórico de mudanças
 
+## 2026-12-07 — E2E em banco próprio (achado F5, ADR 0030)
+- `apps/web/e2e/run.mjs` apaga e recria o banco `solar_e2e` a cada execução, com os papéis e permissões de
+  `solar_dev`. A demonstração (`solar_dev`) e os testes Go (`solar_test`) não recebem mais dado do E2E.
+- Evidência:
+  - contagem de todas as tabelas de `solar_dev` igual antes e depois de duas passadas completas (mesmo hash);
+  - Firefox: 23 PASS;
+  - Chromium, celular e WebKit: 1ª passada 61 PASS e 8 falhas; 2ª passada 68 PASS e 1 falha. Todas por tempo
+    esgotado, com a máquina com 1,4 GB livres. Só o teste longo "engenharia vinculada" falhou nas duas passadas;
+    isolado, passou no Chromium e no celular.
+
 ## 2026-12-06 — Release 4: revisão de segurança e testes de regressão (ADR 0030)
 - Relatório: `docs/security/revisao-release4.md`. Traz o modelo de ameaças por fronteira, os casos bloqueadores da
   §13.4 com a evidência de cada um e os achados.

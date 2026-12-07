@@ -13,6 +13,8 @@ Somente dados sintéticos. Nada aqui serve para produção.
 
 Isso cria o cluster em `127.0.0.1:55432`, os papéis `solar_owner`, `app_runtime`, `solar_app` (ADR 0003),
 os bancos `solar_dev` e `solar_test`, e grava as URLs com senhas aleatórias em `%USERPROFILE%\.solar-dev\dev.env`.
+O E2E (`npm run e2e`) não usa nenhum dos dois: o runner apaga e recria o banco `solar_e2e` (mesmos papéis) a cada
+execução, com o superusuário de `dev.env`. Nada do E2E cai na demonstração (`solar_dev`).
 
 Depois de reiniciar o computador:
 
