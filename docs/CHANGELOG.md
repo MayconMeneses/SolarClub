@@ -1,5 +1,16 @@
 # Histórico de mudanças
 
+## 2026-12-07 — E2E local com 2 navegadores em paralelo
+- Investigação do teste longo "engenharia vinculada", que estourava o prazo nas rodadas completas:
+  - sem defeito no sistema: no trace, toda requisição respondeu 2xx em menos de 0,6 s, e nenhuma ficou pendente;
+  - com 3 workers e cerca de 1 GB livre, o WebKit levou até 5,8 s num preenchimento e 8,5 s num clique, e o teste
+    passou de 240 s; sozinho, ele leva cerca de 40 s no Chromium;
+  - a tela "Carregando…" era só a página no meio de uma recarga quando o prazo acabou.
+- `playwright.config.ts`: 2 workers por padrão, ajustável com `E2E_WORKERS`. Nenhum prazo nem asserção mudou.
+- Evidência (Chromium, celular e WebKit):
+  - com 3 workers: rodadas com 8, 1 e 2 falhas, todas por prazo, em 13 a 18 min;
+  - com 2 workers: duas rodadas seguidas com 69 PASS, em 9,7 min cada.
+
 ## 2026-12-07 — E2E em banco próprio (achado F5, ADR 0030)
 - `apps/web/e2e/run.mjs` apaga e recria o banco `solar_e2e` a cada execução, com os papéis e permissões de
   `solar_dev`. A demonstração (`solar_dev`) e os testes Go (`solar_test`) não recebem mais dado do E2E.

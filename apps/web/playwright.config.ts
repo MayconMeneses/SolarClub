@@ -16,7 +16,10 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   fullyParallel: true,
   // Navegadores e Argon2id disputam CPU: com 8 workers numa máquina de 8 núcleos o login passou de 5 s (medido).
-  workers: process.env.CI ? 2 : 3,
+  // Com 3 workers e ~1 GB de memória livre (máquina de 7,9 GB), o WebKit chegou a 5,8 s por preenchimento e os testes
+  // longos de vários papéis estouraram o prazo, com a API respondendo abaixo de 0,6 s (trace, 2026-12-07). Com 2, sobra
+  // recurso para cada navegador. E2E_WORKERS permite ajustar numa máquina maior.
+  workers: Number(process.env.E2E_WORKERS) || 2,
   forbidOnly: !!process.env.CI,
   retries: 0,
   reporter: [['list'], ['html', { open: 'never' }]],
