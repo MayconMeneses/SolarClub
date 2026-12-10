@@ -317,3 +317,63 @@ func TestPortalDataInTenantExport(t *testing.T) {
 		}
 	}
 }
+
+// A tela diz que revogar em Membros tira o acesso do cliente: vale na sessão aberta, no link já emitido e no novo login.
+func TestPortalAccountRevokedInMembersLosesAccess(t *testing.T) {
+	pc := newPortalCase(t, "Solar Portal Revogado")
+	pc.publish(t, pc.docA.Id, true)
+	cust := pc.customerClient(t)
+	res, body := cust.do(http.MethodPost, "/api/v1/portal/documents/"+pc.docA.Id.String()+"/download-url", nil)
+	expectStatus(t, "link antes de revogar", res, body, http.StatusOK)
+	var dl apitypes.DownloadUrl
+	mustJSON(t, body, &dl)
+
+	res, body = pc.owner.do(http.MethodGet, "/api/v1/customers/"+pc.custA.Id.String()+"/portal-access", nil)
+	expectStatus(t, "acessos", res, body, http.StatusOK)
+	var acc apitypes.PortalAccess
+	mustJSON(t, body, &acc)
+	if len(acc.Accounts) != 1 {
+		t.Fatalf("contas: %+v", acc.Accounts)
+	}
+	res, body = pc.owner.do(http.MethodPost, "/api/v1/members/"+acc.Accounts[0].MembershipId.String()+"/revoke", nil)
+	expectStatus(t, "revogar conta de portal", res, body, http.StatusNoContent)
+
+	relogin := pc.s.newClient()
+	relogin.login(string(acc.Accounts[0].Email), portalPassword)
+	for who, c := range map[string]*client{"sessão aberta": cust, "novo login": relogin} {
+		for _, path := range []string{"/api/v1/portal/overview", "/api/v1/portal/documents", "/api/v1/customers", "/api/v1/members", "/api/v1/exports/data"} {
+			if res, body := c.do(http.MethodGet, path, nil); res.StatusCode != http.StatusForbidden && res.StatusCode != http.StatusConflict {
+				t.Errorf("%s em %s: %d %s", who, path, res.StatusCode, body)
+			}
+		}
+	}
+	res, body = cust.do(http.MethodGet, dl.Url, nil)
+	expectProblem(t, "link emitido antes da revogação", res, body, http.StatusForbidden, "invalid_link")
+}
+
+// Dois resgates ao mesmo tempo do mesmo convite: só um cria conta.
+func TestPortalInviteConcurrentRedeemCreatesOneAccount(t *testing.T) {
+	pc := newPortalCase(t, "Solar Portal Corrida")
+	_, token := pc.invite(t, pc.custA.Id)
+	const n = 4
+	codes := make(chan int, n)
+	for i := range n {
+		c := pc.s.newClient()
+		email := "corrida-" + uuid.NewString()[:8] + "@exemplo.test"
+		go func() {
+			res, _ := c.do(http.MethodPost, "/api/v1/portal/invites/redeem", map[string]any{
+				"token": token, "display_name": "Cliente " + string(rune('A'+i)), "email": email, "password": portalPassword})
+			codes <- res.StatusCode
+		}()
+	}
+	got := map[int]int{}
+	for range n {
+		got[<-codes]++
+	}
+	if got[http.StatusCreated] != 1 || got[http.StatusGone] != n-1 {
+		t.Fatalf("respostas: %v, esperava um 201 e %d 410", got, n-1)
+	}
+	if c := ownerQueryInt(t, pc.ten.ID, "SELECT count(*) FROM customer_portal_accounts"+" WHERE tenant_id = app_current_tenant()"); c != 1 {
+		t.Fatalf("contas criadas: %d", c)
+	}
+}

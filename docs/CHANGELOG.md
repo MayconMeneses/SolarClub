@@ -1,5 +1,13 @@
 # Histórico de mudanças
 
+## 2026-12-10 — Testes de segurança que faltavam (job forjado e portal)
+- Só testes; nenhum defeito encontrado e nenhum código de produção alterado:
+  - job de verificação com a empresa errada no argumento não toca o documento de outra empresa (pendência da §13.4);
+  - conta de portal revogada em Membros perde o acesso na hora, inclusive pelo link de download já emitido;
+  - resgates simultâneos do mesmo convite criam uma conta só.
+- Evidência: Go com banco, 9 pacotes ok, e mutações detectadas. Tirar só o filtro de conta ativa na consulta do
+  portal não quebra o teste, porque a sessão revogada já perde a empresa (duas camadas).
+
 ## 2026-12-07 — Exportação inclui o portal do cliente (ADR 0028 e 0031)
 - O ZIP de dados essenciais ganhou três arquivos:
   - `portal_convites.csv`: sem o hash do token;

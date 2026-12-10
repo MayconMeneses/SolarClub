@@ -42,7 +42,7 @@ Ele foi colocado no CI com versão fixada (v1.10.0), mas **ainda não houve exec
 |---|---|---|
 | Navegador | XSS; CSRF; clickjacking; dado pessoal guardado no aparelho | CSP estrita na API e no front (`default-src 'none'` na API); cookie `__Host-` com `HttpOnly`, `Secure` e `SameSite=Lax`; mesma origem e token CSRF em toda escrita (`TestEveryRouteEnforcesSessionCSRFAndOrigin`, novo); nada guardado no navegador (ADR 0028) |
 | API | acesso sem sessão; quebra de autorização; enumeração; força bruta | sessão obrigatória em toda rota não pública (teste novo); RBAC no servidor; login sem revelar contas (`TestLoginDoesNotRevealAccounts`); limite de tentativas (`TestLoginRateLimited`); Argon2id com mínimo de 15 caracteres (`TestPasswordPolicy`) |
-| Banco | vazamento entre empresas; papel privilegiado | RLS forçada e política em toda tabela de empresa (`TestEveryTableHasRowLevelSecurity`); papel da aplicação sem privilégio (`TestRuntimeRoleIsNotPrivileged`); conexão do pool não carrega empresa (`TestPooledConnectionDoesNotLeakTenant`) |
+| Banco | vazamento entre empresas; papel privilegiado | RLS e política em toda tabela de empresa, forçada salvo as exceções nomeadas no teste (`TestEveryTableHasRowLevelSecurity`; ver seção 6); papel da aplicação sem privilégio (`TestRuntimeRoleIsNotPrivileged`); conexão do pool não carrega empresa (`TestPooledConnectionDoesNotLeakTenant`) |
 | Armazenamento | link reutilizado ou adulterado; arquivo malicioso; nome enganoso | links assinados de uso único e com prazo (`TestSignerRejectsTamperExpiryAndPurpose`); conteúdo conferido pelos bytes iniciais; quarentena; tipo da lista permitida; nome do download com a extensão do tipo verificado (F1). Antivírus real: **BLOCKED** |
 | Jobs | job de outra empresa; repetição | job gravado na mesma transação do negócio (`TestInsertTxFollowsBusinessTransaction`); verificação idempotente; worker com o papel da aplicação |
 | Tempo real (SSE) | evento de outra empresa ou sem permissão | `TestStreamDeliversOnlyOwnTenantAndPermittedEvents`; o stream termina junto com a sessão |
@@ -55,7 +55,7 @@ Ele foi colocado no CI com versão fixada (v1.10.0), mas **ainda não houve exec
 | Caso | Estado | Evidência |
 |---|---|---|
 | Empresa A acessa recurso da B por ID, URL, API, exportação, SSE ou documento | PASS | `TestCrossTenantIsolation`, `TestCommercialOpportunityIsolation`, `TestDocumentsIsolationAndStateGuard`, `TestTenantExports`, `TestStreamDeliversOnlyOwnTenantAndPermittedEvents`, testes HTTP por módulo |
-| …por job | PASS parcial | job na transação do negócio e com o papel da aplicação; não há teste com empresa inválida forjada no argumento do job |
+| …por job | PASS (2026-12-10) | job na transação do negócio e com o papel da aplicação; empresa forjada no argumento da verificação de documento não altera nada nem audita (`TestVerifyJobWithForgedTenantTouchesNothing`) |
 | Prestador acessa projeto não compartilhado; convite expirado | N/A (prestador); PASS (convite do portal, 2026-12-07) | prestador externo não existe. Convite do portal vencido, usado ou revogado recebe 410: `TestPortalInviteIsSingleUseHashedAndGuarded`, mutações detectadas (ver adendo) |
 | Vendedor lê margem e custos | PASS | `TestProjectCostsKeepOriginAndState`; matriz RBAC (`TestEffectivePermissionsFollowSeedMatrix`) |
 | Cliente acessa documento não publicado | PASS (adendo de 2026-12-07) | `TestPortalCustomerSeesOnlyOwnPublishedData` e E2E `portal.spec.ts`: não publicado, retirado ou de outro cliente não aparece nem baixa; o download revalida a publicação |
@@ -91,7 +91,6 @@ Ele foi colocado no CI com versão fixada (v1.10.0), mas **ainda não houve exec
   - o `govulncheck` acusar vulnerabilidade da biblioteca padrão do Go 1.27.4;
   - regra nova do Semgrep 1.188, porque localmente rodou a 1.184.
   - O YAML do CI foi validado localmente: 3 jobs, 9 passos no `seguranca`.
-- Teste de job com empresa inválida no argumento: melhoria sugerida.
 
 ## 6. Adendo de 2026-12-07 — portal do cliente (ADR 0031)
 Revisão interna da fatia nova. **Aumenta o escopo do pentest independente**, que continua pendente.
@@ -111,6 +110,9 @@ Revisão interna da fatia nova. **Aumenta o escopo do pentest independente**, qu
 - Go com banco: `TestPortalCustomerSeesOnlyOwnPublishedData`, `TestPortalInviteIsSingleUseHashedAndGuarded` e
   `TestPortalAccountBlockedOnEveryStaffRoute`. Este último percorre todas as rotas: a conta de portal recebe 403 em
   cada rota da equipe, e a equipe recebe 403 nas rotas do portal.
+- Conta revogada em Membros perde o acesso na sessão aberta, no novo login e no link já emitido
+  (`TestPortalAccountRevokedInMembersLosesAccess`). Resgates simultâneos criam uma conta só
+  (`TestPortalInviteConcurrentRedeemCreatesOneAccount`). Mutações detectadas: revogação inócua e convite sem trava.
 - Mutações detectadas:
   - barreira da equipe removida;
   - filtro por cliente removido da lista;
