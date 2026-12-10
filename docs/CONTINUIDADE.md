@@ -380,3 +380,7 @@ Release 4, revisão de segurança e regressão (ADR 0030, sem migration): feita 
   - incluir o portal no escopo do pentest independente.
 - Exportação: decidido e feito em 2026-12-07. Contas, convites e publicações do portal entram no ZIP de dados
   essenciais, sem o hash do token.
+
+### Chamados pelo portal — 2026-12-10 (ADR 0032, migration 00032)
+- Feito: o cliente abre chamado e conversa com a equipe; a equipe responde pelo projeto. Evidência no CHANGELOG.
+- Ficam para depois: foto no chamado, aviso por e-mail e escolha do equipamento.

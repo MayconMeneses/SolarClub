@@ -355,6 +355,22 @@ func (q *Queries) PortalInviteRevoke(ctx context.Context, id uuid.UUID) (uuid.UU
 	return customer_id, err
 }
 
+const portalProjectOK = `-- name: PortalProjectOK :one
+SELECT EXISTS (SELECT 1 FROM projects WHERE tenant_id = app_current_tenant() AND id = $1 AND customer_id = $2) AS ok
+`
+
+type PortalProjectOKParams struct {
+	ID         uuid.UUID
+	CustomerID uuid.UUID
+}
+
+func (q *Queries) PortalProjectOK(ctx context.Context, arg PortalProjectOKParams) (bool, error) {
+	row := q.db.QueryRow(ctx, portalProjectOK, arg.ID, arg.CustomerID)
+	var ok bool
+	err := row.Scan(&ok)
+	return ok, err
+}
+
 const portalProjects = `-- name: PortalProjects :many
 SELECT p.id, p.code, p.name, p.created_at, COALESCE(inst.status, '') AS installation_status, inst.completed_at
 FROM projects p
@@ -393,6 +409,166 @@ func (q *Queries) PortalProjects(ctx context.Context, customerID uuid.UUID) ([]P
 			&i.CreatedAt,
 			&i.InstallationStatus,
 			&i.CompletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const portalTicketLock = `-- name: PortalTicketLock :one
+SELECT t.id, t.status FROM service_tickets t
+JOIN projects p ON p.tenant_id = t.tenant_id AND p.id = t.project_id
+WHERE t.tenant_id = app_current_tenant() AND t.id = $1 AND t.opened_via = 'portal' AND p.customer_id = $2
+FOR UPDATE OF t
+`
+
+type PortalTicketLockParams struct {
+	ID         uuid.UUID
+	CustomerID uuid.UUID
+}
+
+type PortalTicketLockRow struct {
+	ID     uuid.UUID
+	Status string
+}
+
+func (q *Queries) PortalTicketLock(ctx context.Context, arg PortalTicketLockParams) (PortalTicketLockRow, error) {
+	row := q.db.QueryRow(ctx, portalTicketLock, arg.ID, arg.CustomerID)
+	var i PortalTicketLockRow
+	err := row.Scan(&i.ID, &i.Status)
+	return i, err
+}
+
+const portalTickets = `-- name: PortalTickets :many
+SELECT t.id, t.project_id, p.name AS project_name, t.title, t.description, t.status, t.created_at
+FROM service_tickets t
+JOIN projects p ON p.tenant_id = t.tenant_id AND p.id = t.project_id
+WHERE t.tenant_id = app_current_tenant() AND t.opened_via = 'portal' AND p.customer_id = $1
+  AND ($2::uuid IS NULL OR t.id = $2::uuid)
+ORDER BY (t.status IN ('resolved', 'closed')), t.created_at DESC, t.id
+LIMIT 100
+`
+
+type PortalTicketsParams struct {
+	CustomerID uuid.UUID
+	OnlyID     *uuid.UUID
+}
+
+type PortalTicketsRow struct {
+	ID          uuid.UUID
+	ProjectID   uuid.UUID
+	ProjectName string
+	Title       string
+	Description string
+	Status      string
+	CreatedAt   time.Time
+}
+
+// Chamados do portal (ADR 0032): só os abertos pelo portal, nos projetos do cliente. Sem nota interna, resolução,
+// responsável nem próxima ação: o que o cliente vê sai daqui.
+func (q *Queries) PortalTickets(ctx context.Context, arg PortalTicketsParams) ([]PortalTicketsRow, error) {
+	rows, err := q.db.Query(ctx, portalTickets, arg.CustomerID, arg.OnlyID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PortalTicketsRow{}
+	for rows.Next() {
+		var i PortalTicketsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectID,
+			&i.ProjectName,
+			&i.Title,
+			&i.Description,
+			&i.Status,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const portalTicketsActiveCount = `-- name: PortalTicketsActiveCount :one
+SELECT count(*) FROM service_tickets t
+JOIN projects p ON p.tenant_id = t.tenant_id AND p.id = t.project_id
+WHERE t.tenant_id = app_current_tenant() AND t.opened_via = 'portal' AND p.customer_id = $1
+  AND t.status NOT IN ('resolved', 'closed')
+`
+
+func (q *Queries) PortalTicketsActiveCount(ctx context.Context, customerID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, portalTicketsActiveCount, customerID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const ticketMessageCreate = `-- name: TicketMessageCreate :exec
+INSERT INTO ticket_messages (id, tenant_id, ticket_id, author_membership_id, from_customer, body)
+VALUES ($1, app_current_tenant(), $2, $3, $4, $5)
+`
+
+type TicketMessageCreateParams struct {
+	ID                 uuid.UUID
+	TicketID           uuid.UUID
+	AuthorMembershipID uuid.UUID
+	FromCustomer       bool
+	Body               string
+}
+
+func (q *Queries) TicketMessageCreate(ctx context.Context, arg TicketMessageCreateParams) error {
+	_, err := q.db.Exec(ctx, ticketMessageCreate,
+		arg.ID,
+		arg.TicketID,
+		arg.AuthorMembershipID,
+		arg.FromCustomer,
+		arg.Body,
+	)
+	return err
+}
+
+const ticketMessages = `-- name: TicketMessages :many
+SELECT x.id, x.from_customer, u.display_name AS author_name, x.body, x.created_at
+FROM ticket_messages x
+JOIN tenant_memberships m ON m.tenant_id = x.tenant_id AND m.id = x.author_membership_id
+JOIN users u ON u.id = m.user_id
+WHERE x.tenant_id = app_current_tenant() AND x.ticket_id = $1
+ORDER BY x.created_at, x.id
+`
+
+type TicketMessagesRow struct {
+	ID           uuid.UUID
+	FromCustomer bool
+	AuthorName   string
+	Body         string
+	CreatedAt    time.Time
+}
+
+func (q *Queries) TicketMessages(ctx context.Context, ticketID uuid.UUID) ([]TicketMessagesRow, error) {
+	rows, err := q.db.Query(ctx, ticketMessages, ticketID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TicketMessagesRow{}
+	for rows.Next() {
+		var i TicketMessagesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.FromCustomer,
+			&i.AuthorName,
+			&i.Body,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}

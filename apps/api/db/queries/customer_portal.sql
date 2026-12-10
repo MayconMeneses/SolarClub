@@ -91,3 +91,41 @@ ON CONFLICT (tenant_id, document_id) DO NOTHING;
 
 -- name: DocUnpublishFromCustomer :execrows
 DELETE FROM document_customer_publications WHERE tenant_id = app_current_tenant() AND document_id = @id;
+
+-- Chamados do portal (ADR 0032): só os abertos pelo portal, nos projetos do cliente. Sem nota interna, resolução,
+-- responsável nem próxima ação: o que o cliente vê sai daqui.
+-- name: PortalTickets :many
+SELECT t.id, t.project_id, p.name AS project_name, t.title, t.description, t.status, t.created_at
+FROM service_tickets t
+JOIN projects p ON p.tenant_id = t.tenant_id AND p.id = t.project_id
+WHERE t.tenant_id = app_current_tenant() AND t.opened_via = 'portal' AND p.customer_id = @customer_id
+  AND (sqlc.narg(only_id)::uuid IS NULL OR t.id = sqlc.narg(only_id)::uuid)
+ORDER BY (t.status IN ('resolved', 'closed')), t.created_at DESC, t.id
+LIMIT 100;
+
+-- name: PortalTicketLock :one
+SELECT t.id, t.status FROM service_tickets t
+JOIN projects p ON p.tenant_id = t.tenant_id AND p.id = t.project_id
+WHERE t.tenant_id = app_current_tenant() AND t.id = @id AND t.opened_via = 'portal' AND p.customer_id = @customer_id
+FOR UPDATE OF t;
+
+-- name: PortalProjectOK :one
+SELECT EXISTS (SELECT 1 FROM projects WHERE tenant_id = app_current_tenant() AND id = @id AND customer_id = @customer_id) AS ok;
+
+-- name: PortalTicketsActiveCount :one
+SELECT count(*) FROM service_tickets t
+JOIN projects p ON p.tenant_id = t.tenant_id AND p.id = t.project_id
+WHERE t.tenant_id = app_current_tenant() AND t.opened_via = 'portal' AND p.customer_id = @customer_id
+  AND t.status NOT IN ('resolved', 'closed');
+
+-- name: TicketMessageCreate :exec
+INSERT INTO ticket_messages (id, tenant_id, ticket_id, author_membership_id, from_customer, body)
+VALUES (@id, app_current_tenant(), @ticket_id, @author_membership_id, @from_customer, @body);
+
+-- name: TicketMessages :many
+SELECT x.id, x.from_customer, u.display_name AS author_name, x.body, x.created_at
+FROM ticket_messages x
+JOIN tenant_memberships m ON m.tenant_id = x.tenant_id AND m.id = x.author_membership_id
+JOIN users u ON u.id = m.user_id
+WHERE x.tenant_id = app_current_tenant() AND x.ticket_id = @ticket_id
+ORDER BY x.created_at, x.id;

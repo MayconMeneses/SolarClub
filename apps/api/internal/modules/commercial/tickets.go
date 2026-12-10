@@ -75,7 +75,8 @@ func (h *Handlers) openProjectTicket(w http.ResponseWriter, r *http.Request) {
 	ev := audit.Event{Action: "project.ticket.open", ResourceType: "service_ticket", ResourceID: &id}
 	var out apitypes.Ticket
 	err := h.inProject(r, p, "ticket.record.write", projectID, func(ctx context.Context, q *dbgen.Queries, a projAccess) error {
-		if !req.OpenedVia.Valid() {
+		// "portal" só nasce da conta do cliente (ADR 0032); o banco também recusa.
+		if !req.OpenedVia.Valid() || req.OpenedVia == apitypes.TicketChannelPortal {
 			return invalidError{"opened_via", "invalid"}
 		}
 		if !req.Priority.Valid() {
@@ -254,7 +255,7 @@ func (h *Handlers) listActiveTickets(w http.ResponseWriter, r *http.Request) {
 			out.Items = append(out.Items, apitypes.TicketOverview{Id: x.ID, Title: x.Title,
 				Priority: apitypes.TicketPriority(x.Priority), Status: apitypes.TicketStatus(x.Status), NextAction: x.NextAction,
 				NextActionDue: apiDate(x.NextActionDue), Overdue: ticketOverdue(x.Status, x.NextActionDue, today),
-				AssigneeName: x.AssigneeName, ProjectId: x.ProjectID, ProjectCode: x.ProjectCode, ProjectName: x.ProjectName})
+				AssigneeName: x.AssigneeName, ProjectId: x.ProjectID, ProjectCode: x.ProjectCode, ProjectName: x.ProjectName, AwaitingReply: x.AwaitingReply})
 		}
 		return err
 	})
@@ -335,6 +336,9 @@ func ticketUpdateInput(cur dbgen.TicketLockRow, req apitypes.TicketUpdate) (tick
 	if v.title, v.description, err = ticketText(req.Title, req.Description); err != nil {
 		return v, err
 	}
+	if cur.OpenedVia == string(apitypes.TicketChannelPortal) && (v.title != cur.Title || v.description != cur.Description) {
+		return v, invalidError{"title", "customer_text"}
+	}
 	if !req.Priority.Valid() {
 		return v, invalidError{"priority", "invalid"}
 	}
@@ -392,7 +396,8 @@ func loadTickets(ctx context.Context, q *dbgen.Queries, projectID uuid.UUID, onl
 			Status: apitypes.TicketStatus(t.Status), AssigneeMembershipId: t.AssigneeMembershipID, AssigneeName: t.AssigneeName,
 			NextAction: t.NextAction, NextActionDue: apiDate(t.NextActionDue), Overdue: ticketOverdue(t.Status, t.NextActionDue, today),
 			Resolution: t.Resolution, ResolvedAt: t.ResolvedAt, ClosedAt: t.ClosedAt, Version: int(t.Version),
-			CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt, Events: []apitypes.TicketEvent{}}
+			CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt, Events: []apitypes.TicketEvent{},
+			Messages: []apitypes.TicketMessage{}}
 		if x.WorkOrders, err = loadWorkOrders(ctx, q, t.ID); err != nil {
 			return nil, err
 		}
@@ -414,6 +419,16 @@ func loadTickets(ctx context.Context, q *dbgen.Queries, projectID uuid.UUID, onl
 				ev.FromStatus, ev.ToStatus = (*apitypes.TicketStatus)(e.FromStatus), (*apitypes.TicketStatus)(e.ToStatus)
 			}
 			x.Events = append(x.Events, ev)
+		}
+		if t.OpenedVia == string(apitypes.TicketChannelPortal) {
+			msgs, err := q.TicketMessages(ctx, t.ID)
+			if err != nil {
+				return nil, err
+			}
+			for _, m := range msgs {
+				x.Messages = append(x.Messages, apitypes.TicketMessage{Id: m.ID, FromCustomer: m.FromCustomer,
+					AuthorName: m.AuthorName, Body: m.Body, CreatedAt: m.CreatedAt})
+			}
 		}
 		out = append(out, x)
 	}

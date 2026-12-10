@@ -24,7 +24,7 @@ VALUES (@id, app_current_tenant(), @project_id, @asset_id, @title, @description,
         @next_action, @next_action_due, @created_by_membership_id);
 
 -- name: TicketLock :one
-SELECT id, status, assignee_membership_id, version FROM service_tickets
+SELECT id, status, assignee_membership_id, version, opened_via, title, description FROM service_tickets
 WHERE tenant_id = app_current_tenant() AND project_id = @project_id AND id = @id
 FOR UPDATE;
 
@@ -90,7 +90,9 @@ SELECT EXISTS (
 -- name: TicketActive :many
 -- Chamados ativos no alcance de quem pede (mesmos filtros de PrjList).
 SELECT t.id, t.title, t.priority, t.status, t.next_action, t.next_action_due, u.display_name AS assignee_name,
-       j.id AS project_id, j.code AS project_code, j.name AS project_name
+       j.id AS project_id, j.code AS project_code, j.name AS project_name,
+       (t.opened_via = 'portal' AND COALESCE((SELECT x.from_customer FROM ticket_messages x
+         WHERE x.tenant_id = t.tenant_id AND x.ticket_id = t.id ORDER BY x.created_at DESC, x.id DESC LIMIT 1), true))::boolean AS awaiting_reply
 FROM service_tickets t
 JOIN projects j ON j.tenant_id = t.tenant_id AND j.id = t.project_id
 JOIN opportunities o ON o.tenant_id = j.tenant_id AND o.id = j.opportunity_id

@@ -1,0 +1,60 @@
+<script setup lang="ts">
+import { useMutation } from '@tanstack/vue-query'
+import { ref } from 'vue'
+import { formatDateTime } from '@/modules/commercial/format'
+import { api, call, type Ticket } from '@/shared/api/client'
+import { useSessionStore } from '@/shared/session/store'
+import UiAlert from '@/shared/ui/UiAlert.vue'
+import UiButton from '@/shared/ui/UiButton.vue'
+import UiTextArea from '@/shared/ui/UiTextArea.vue'
+import { isClosed, ticketError } from './labels'
+
+// Conversa com o cliente em chamado aberto pelo portal (ADR 0032). O cliente lê tudo o que for escrito aqui; nota
+// interna e resolução continuam só da equipe, e a tela diz isso.
+const props = defineProps<{ projectId: string; ticket: Ticket; canWrite: boolean }>()
+const emit = defineEmits<{ changed: [] }>()
+const store = useSessionStore()
+const text = ref('')
+const failure = ref('')
+const send = useMutation({
+  mutationFn: () =>
+    call(() =>
+      api.POST('/api/v1/projects/{projectId}/tickets/{ticketId}/messages', {
+        params: { path: { projectId: props.projectId, ticketId: props.ticket.id }, header: store.csrfHeader() },
+        body: { body: text.value.trim() },
+      }),
+    ),
+  onSuccess: () => {
+    text.value = ''
+    failure.value = ''
+    emit('changed')
+  },
+  onError: (err) => (failure.value = ticketError(err, 'Não foi possível enviar a mensagem.')),
+})
+function submit() {
+  if (!text.value.trim()) {
+    failure.value = 'Escreva a mensagem.'
+    return
+  }
+  send.mutate()
+}
+</script>
+
+<template>
+  <section class="grid gap-2 rounded-md border border-border p-3" :aria-label="`Conversa com o cliente: ${ticket.title}`" data-testid="ticket-conversation">
+    <h3 class="text-sm font-semibold text-ink">Conversa com o cliente</h3>
+    <p v-if="ticket.messages.length === 0" class="text-sm text-ink-muted">Nenhuma mensagem ainda. O cliente aguarda a primeira resposta.</p>
+    <ul v-else class="grid gap-2">
+      <li v-for="m in ticket.messages" :key="m.id" class="rounded-md bg-surface-muted px-3 py-2">
+        <p class="text-xs text-ink-muted">{{ m.from_customer ? 'Cliente' : 'Equipe' }} · {{ m.author_name }} · {{ formatDateTime(m.created_at) }}</p>
+        <p class="whitespace-pre-line break-words text-[15px] text-ink">{{ m.body }}</p>
+      </li>
+    </ul>
+    <form v-if="canWrite && !isClosed(ticket.status)" class="grid gap-2" novalidate @submit.prevent="submit">
+      <UiTextArea v-model="text" label="Resposta ao cliente" maxlength="2000" />
+      <p class="text-xs text-ink-muted">O cliente lê esta resposta no portal. Observações e resolução continuam só da equipe: conte o desfecho aqui antes de resolver.</p>
+      <div><UiButton type="submit" size="sm" :loading="send.isPending.value">Enviar ao cliente</UiButton></div>
+    </form>
+    <UiAlert v-if="failure" tone="danger">{{ failure }}</UiAlert>
+  </section>
+</template>

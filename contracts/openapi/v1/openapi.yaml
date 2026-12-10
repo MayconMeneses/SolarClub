@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.20.0
+  version: 0.21.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -2494,6 +2494,41 @@ paths:
         "422": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /api/v1/projects/{projectId}/tickets/{ticketId}/messages:
+    parameters:
+      - $ref: "#/components/parameters/ProjectIdPath"
+      - name: ticketId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [tickets]
+      operationId: sendTicketMessage
+      summary: Responder ao cliente no chamado do portal
+      description: |
+        PROVISÓRIO (ADR 0032). Exige `ticket.record.write` e alcance. **O cliente lê esta mensagem no portal.** Só em
+        chamado aberto pelo portal (409 `ticket_not_portal`) e ainda ativo (409 `ticket_not_active`).
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TicketMessageCreate" }
+      responses:
+        "201":
+          description: Mensagem enviada; devolve o chamado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ticket" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
   /api/v1/projects/{projectId}/tickets/{ticketId}/work-orders:
     parameters:
       - $ref: "#/components/parameters/ProjectIdPath"
@@ -2813,6 +2848,88 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/portal/tickets:
+    get:
+      tags: [portal]
+      operationId: listPortalTickets
+      summary: Portal do cliente — chamados abertos pelo portal
+      description: |
+        PROVISÓRIO (ADR 0032). Só os chamados abertos pelo portal nos projetos do próprio cliente, com a conversa. Não traz
+        nota interna, resolução, responsável nem nome da equipe.
+      responses:
+        "200":
+          description: Chamados do cliente.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortalTicketList" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [portal]
+      operationId: openPortalTicket
+      summary: Portal do cliente — abrir chamado
+      description: |
+        PROVISÓRIO (ADR 0032). Exige `customer.portal.ticket`. Projeto de outro cliente → 404. Mais de 10 chamados ativos
+        → 409 `ticket_limit`. Limite de envios por conta (429).
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PortalTicketCreate" }
+      responses:
+        "201":
+          description: Chamado aberto.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortalTicket" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/portal/tickets/{ticketId}/messages:
+    parameters:
+      - name: ticketId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [portal]
+      operationId: sendPortalTicketMessage
+      summary: Portal do cliente — escrever no chamado
+      description: |
+        PROVISÓRIO (ADR 0032). Exige `customer.portal.ticket`. Chamado de outro cliente ou não aberto pelo portal → 404.
+        Resolvido ou fechado → 409 `ticket_not_active`. Limite de envios por conta (429).
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TicketMessageCreate" }
+      responses:
+        "201":
+          description: Mensagem enviada; devolve o chamado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortalTicket" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
 components:
@@ -4132,7 +4249,7 @@ components:
         reason: { type: string, minLength: 1, maxLength: 500 }
     TicketStatus: { type: string, enum: [open, triaged, assigned, waiting_customer, waiting_part, in_progress, resolved, closed] }
     TicketPriority: { type: string, enum: [low, normal, high, urgent] }
-    TicketChannel: { type: string, enum: [phone, whatsapp, email, in_person, internal, other] }
+    TicketChannel: { type: string, enum: [phone, whatsapp, email, in_person, internal, other, portal] }
     TicketEventKind: { type: string, enum: [opened, updated, status_changed, assigned, work_order_created, work_order_updated,
       work_order_status_changed] }
     WorkOrderStatus: { type: string, enum: [scheduled, in_progress, completed, cancelled] }
@@ -4204,7 +4321,7 @@ components:
       type: object
       required: [id, project_id, asset, title, description, opened_via, priority, status, assignee_membership_id,
         assignee_name, next_action, next_action_due, overdue, resolution, resolved_at, closed_at, version, created_at,
-        updated_at, events, work_orders]
+        updated_at, events, work_orders, messages]
       additionalProperties: false
       properties:
         id: { type: string, format: uuid }
@@ -4228,6 +4345,10 @@ components:
         updated_at: { type: string, format: date-time }
         events: { type: array, items: { $ref: "#/components/schemas/TicketEvent" } }
         work_orders: { type: array, items: { $ref: "#/components/schemas/WorkOrder" } }
+        messages:
+          type: array
+          description: Conversa com o cliente (só em chamado do portal). O cliente lê tudo o que está aqui.
+          items: { $ref: "#/components/schemas/TicketMessage" }
     TicketList:
       type: object
       required: [items]
@@ -4260,6 +4381,61 @@ components:
         next_action_due: { type: [string, "null"], format: date }
         resolution: { type: [string, "null"], maxLength: 1000 }
         note: { type: [string, "null"], maxLength: 1000 }
+    TicketMessage:
+      type: object
+      required: [id, from_customer, author_name, body, created_at]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        from_customer: { type: boolean }
+        author_name: { type: string }
+        body: { type: string }
+        created_at: { type: string, format: date-time }
+    TicketMessageCreate:
+      type: object
+      required: [body]
+      additionalProperties: false
+      properties:
+        body: { type: string, minLength: 1, maxLength: 2000 }
+    PortalTicketStatus:
+      type: string
+      description: Estado simplificado para o cliente.
+      enum: [received, in_progress, waiting_customer, resolved]
+    PortalTicketMessage:
+      type: object
+      required: [from_customer, body, created_at]
+      additionalProperties: false
+      properties:
+        from_customer: { type: boolean }
+        body: { type: string }
+        created_at: { type: string, format: date-time }
+    PortalTicket:
+      type: object
+      required: [id, project_id, project_name, title, description, status, created_at, messages]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        project_name: { type: string }
+        title: { type: string }
+        description: { type: string }
+        status: { $ref: "#/components/schemas/PortalTicketStatus" }
+        created_at: { type: string, format: date-time }
+        messages: { type: array, items: { $ref: "#/components/schemas/PortalTicketMessage" } }
+    PortalTicketList:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/PortalTicket" } }
+    PortalTicketCreate:
+      type: object
+      required: [project_id, title, description]
+      additionalProperties: false
+      properties:
+        project_id: { type: string, format: uuid }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, minLength: 1, maxLength: 2000 }
     TicketAssign:
       type: object
       required: [version, membership_id]
@@ -4270,9 +4446,10 @@ components:
     TicketOverview:
       type: object
       required: [id, title, priority, status, next_action, next_action_due, overdue, assignee_name, project_id,
-        project_code, project_name]
+        project_code, project_name, awaiting_reply]
       additionalProperties: false
       properties:
+        awaiting_reply: { type: boolean, description: Chamado do portal em que a última palavra é do cliente. }
         id: { type: string, format: uuid }
         title: { type: string }
         priority: { $ref: "#/components/schemas/TicketPriority" }

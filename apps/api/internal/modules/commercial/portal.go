@@ -46,6 +46,9 @@ func (h *Handlers) MountPortal(r chi.Router, portalSession func(http.Handler) ht
 		r.Get("/portal/overview", h.getPortalOverview)
 		r.Get("/portal/documents", h.listPortalDocuments)
 		r.Post("/portal/documents/{documentId}/download-url", h.createPortalDownloadURL)
+		r.Get("/portal/tickets", h.listPortalTickets)
+		r.Post("/portal/tickets", h.openPortalTicket)
+		r.Post("/portal/tickets/{ticketId}/messages", h.sendPortalTicketMessage)
 	})
 }
 

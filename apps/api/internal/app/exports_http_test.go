@@ -30,7 +30,7 @@ var exportTables = map[string]string{
 	"instalacoes.csv": "installations", "instalacao_equipe.csv": "installation_assignments",
 	"instalacao_visitas.csv": "installation_visits", "equipamentos.csv": "serialized_assets",
 	"equipamento_eventos.csv": "asset_events", "chamados.csv": "service_tickets", "chamado_eventos.csv": "ticket_events",
-	"ordens_de_servico.csv": "work_orders", "portal_convites.csv": "customer_portal_invites",
+	"ordens_de_servico.csv": "work_orders", "portal_convites.csv": "customer_portal_invites", "chamado_mensagens.csv": "ticket_messages",
 	"portal_contas.csv": "customer_portal_accounts", "documentos_publicados.csv": "document_customer_publications",
 }
 

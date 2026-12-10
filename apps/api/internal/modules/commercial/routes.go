@@ -91,6 +91,7 @@ func (h *Handlers) Mount(r chi.Router, requireSession func(http.Handler) http.Ha
 		r.Get("/projects/{projectId}/tickets/{ticketId}", h.getProjectTicket)
 		r.Patch("/projects/{projectId}/tickets/{ticketId}", h.updateProjectTicket)
 		r.Put("/projects/{projectId}/tickets/{ticketId}/assignee", h.assignProjectTicket)
+		r.Post("/projects/{projectId}/tickets/{ticketId}/messages", h.sendTicketMessage)
 		r.Post("/projects/{projectId}/tickets/{ticketId}/work-orders", h.createTicketWorkOrder)
 		r.Patch("/projects/{projectId}/tickets/{ticketId}/work-orders/{workOrderId}", h.updateTicketWorkOrder)
 		r.Get("/checklist-templates", h.listChecklistTemplates)

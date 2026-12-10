@@ -1696,6 +1696,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectId}/tickets/{ticketId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Responder ao cliente no chamado do portal
+         * @description PROVISÓRIO (ADR 0032). Exige `ticket.record.write` e alcance. **O cliente lê esta mensagem no portal.** Só em
+         *     chamado aberto pelo portal (409 `ticket_not_portal`) e ainda ativo (409 `ticket_not_active`).
+         */
+        post: operations["sendTicketMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectId}/tickets/{ticketId}/work-orders": {
         parameters: {
             query?: never;
@@ -1963,6 +1987,55 @@ export interface paths {
          * @description PROVISÓRIO (ADR 0031). Documento de outro cliente ou não publicado → 404.
          */
         post: operations["createPortalDownloadUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Portal do cliente — chamados abertos pelo portal
+         * @description PROVISÓRIO (ADR 0032). Só os chamados abertos pelo portal nos projetos do próprio cliente, com a conversa. Não traz
+         *     nota interna, resolução, responsável nem nome da equipe.
+         */
+        get: operations["listPortalTickets"];
+        put?: never;
+        /**
+         * Portal do cliente — abrir chamado
+         * @description PROVISÓRIO (ADR 0032). Exige `customer.portal.ticket`. Projeto de outro cliente → 404. Mais de 10 chamados ativos
+         *     → 409 `ticket_limit`. Limite de envios por conta (429).
+         */
+        post: operations["openPortalTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/tickets/{ticketId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Portal do cliente — escrever no chamado
+         * @description PROVISÓRIO (ADR 0032). Exige `customer.portal.ticket`. Chamado de outro cliente ou não aberto pelo portal → 404.
+         *     Resolvido ou fechado → 409 `ticket_not_active`. Limite de envios por conta (429).
+         */
+        post: operations["sendPortalTicketMessage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3080,7 +3153,7 @@ export interface components {
         /** @enum {string} */
         TicketPriority: "low" | "normal" | "high" | "urgent";
         /** @enum {string} */
-        TicketChannel: "phone" | "whatsapp" | "email" | "in_person" | "internal" | "other";
+        TicketChannel: "phone" | "whatsapp" | "email" | "in_person" | "internal" | "other" | "portal";
         /** @enum {string} */
         TicketEventKind: "opened" | "updated" | "status_changed" | "assigned" | "work_order_created" | "work_order_updated" | "work_order_status_changed";
         /** @enum {string} */
@@ -3175,6 +3248,8 @@ export interface components {
             updated_at: string;
             events: components["schemas"]["TicketEvent"][];
             work_orders: components["schemas"]["WorkOrder"][];
+            /** @description Conversa com o cliente (só em chamado do portal). O cliente lê tudo o que está aqui. */
+            messages: components["schemas"]["TicketMessage"][];
         };
         TicketList: {
             items: components["schemas"]["Ticket"][];
@@ -3202,12 +3277,59 @@ export interface components {
             resolution: string | null;
             note: string | null;
         };
+        TicketMessage: {
+            /** Format: uuid */
+            id: string;
+            from_customer: boolean;
+            author_name: string;
+            body: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        TicketMessageCreate: {
+            body: string;
+        };
+        /**
+         * @description Estado simplificado para o cliente.
+         * @enum {string}
+         */
+        PortalTicketStatus: "received" | "in_progress" | "waiting_customer" | "resolved";
+        PortalTicketMessage: {
+            from_customer: boolean;
+            body: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        PortalTicket: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project_id: string;
+            project_name: string;
+            title: string;
+            description: string;
+            status: components["schemas"]["PortalTicketStatus"];
+            /** Format: date-time */
+            created_at: string;
+            messages: components["schemas"]["PortalTicketMessage"][];
+        };
+        PortalTicketList: {
+            items: components["schemas"]["PortalTicket"][];
+        };
+        PortalTicketCreate: {
+            /** Format: uuid */
+            project_id: string;
+            title: string;
+            description: string;
+        };
         TicketAssign: {
             version: number;
             /** Format: uuid */
             membership_id: string;
         };
         TicketOverview: {
+            /** @description Chamado do portal em que a última palavra é do cliente. */
+            awaiting_reply: boolean;
             /** Format: uuid */
             id: string;
             title: string;
@@ -6279,6 +6401,43 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    sendTicketMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketMessageCreate"];
+            };
+        };
+        responses: {
+            /** @description Mensagem enviada; devolve o chamado. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ticket"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
     createTicketWorkOrder: {
         parameters: {
             query?: never;
@@ -6666,6 +6825,102 @@ export interface operations {
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listPortalTickets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chamados do cliente. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalTicketList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    openPortalTicket: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortalTicketCreate"];
+            };
+        };
+        responses: {
+            /** @description Chamado aberto. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalTicket"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    sendPortalTicketMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketMessageCreate"];
+            };
+        };
+        responses: {
+            /** @description Mensagem enviada; devolve o chamado. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalTicket"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

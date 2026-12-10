@@ -24,3 +24,16 @@ export function portalErrorMessage(err: unknown, fallback = 'Não foi possível 
   if (err.status === 503) return 'Documentos ainda não estão disponíveis neste ambiente.'
   return fallback
 }
+
+/** Abrir chamado e escrever nele (ADR 0032). */
+export function ticketErrorMessage(err: unknown): string {
+  const fallback = 'Não foi possível enviar agora. Seu texto continua aqui; tente de novo.'
+  if (!(err instanceof ApiError)) return err ? fallback : ''
+  if (err.status === 0) return 'Sem conexão com o servidor. Seu texto continua aqui; verifique a internet e tente de novo.'
+  if (err.code === 'ticket_limit') return 'Você já tem muitos chamados em aberto. Aguarde a empresa responder ou escreva em um deles.'
+  if (err.code === 'ticket_not_active') return 'Este chamado já foi resolvido. Se o problema voltou, abra um novo.'
+  if (err.status === 429) return 'Muitos envios seguidos. Aguarde alguns minutos e tente de novo.'
+  if (err.status === 404) return 'Este chamado ou projeto não está mais disponível.'
+  if (err.status === 422) return 'Confira o texto: ele não pode ficar vazio nem passar do tamanho.'
+  return fallback
+}

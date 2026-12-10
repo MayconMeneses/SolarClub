@@ -592,6 +592,16 @@ type TicketEvent struct {
 	WorkOrderID          *uuid.UUID
 }
 
+type TicketMessage struct {
+	ID                 uuid.UUID
+	TenantID           uuid.UUID
+	TicketID           uuid.UUID
+	AuthorMembershipID uuid.UUID
+	FromCustomer       bool
+	Body               string
+	CreatedAt          time.Time
+}
+
 type User struct {
 	ID                uuid.UUID
 	EmailNormalized   string

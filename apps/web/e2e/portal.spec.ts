@@ -21,6 +21,8 @@ async function axe(page: Page, where: string, projectName: string) {
   if (!['chromium', 'mobile'].includes(projectName)) return
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme })
+    // Os botões mudam de cor em 150 ms: mede a cor final, não a do meio da troca de tema.
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((x) => x instanceof CSSTransition).map((x) => x.finished)))
     const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
     const summary = result.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)
     expect(summary, `acessibilidade em ${where} (${scheme})`).toEqual([])
@@ -51,6 +53,98 @@ async function redeem(page: Page, url: string, email: string) {
   await page.getByLabel('Senha (de 15 a 128 caracteres)').fill(customerPassword)
   await page.getByRole('button', { name: 'Criar acesso' }).click()
 }
+
+// Projeto do cliente: a proposta aceita vira projeto, sem sair da tela da oportunidade.
+async function acceptProposal(page: Page, title: string) {
+  const csrf = (await (await page.request.get('/api/v1/auth/session')).json()) as { csrf_token: string }
+  const opp = new URL(page.url()).pathname.split('/').pop() ?? ''
+  const headers = { 'X-CSRF-Token': csrf.csrf_token, Origin: new URL(page.url()).origin }
+  const api = async (method: 'post' | 'put', path: string, data?: unknown) => {
+    const res = await page.request[method](path, { headers, data: data as Record<string, unknown> | undefined })
+    expect(res.ok(), `${path}: ${res.status()} ${await res.text()}`).toBe(true)
+    return (await res.json()) as { id: string }
+  }
+  const prop = await api('post', `/api/v1/opportunities/${opp}/proposals`, { title })
+  const v1 = `/api/v1/proposals/${prop.id}/versions/1`
+  await api('put', v1, {
+    revision: 1,
+    valid_until: new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10),
+    notes: null,
+    lines: [{ description: 'Inversor', quantity: '1', unit: 'un', unit_price_cents: 980_000 }],
+  })
+  await api('post', `${v1}/send`)
+  return (await api('post', `${v1}/accept`)).id
+}
+
+// Chamado pelo portal (ADR 0032): o cliente abre, a equipe responde, o cliente lê e responde, a equipe vê.
+test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ page, browser }, testInfo) => {
+  test.setTimeout(['webkit', 'firefox'].includes(testInfo.project.name) ? 180_000 : 90_000)
+  const tag = `${testInfo.project.name}-${Date.now().toString(36)}`
+  const title = `Inversor desligando ${tag}`
+  await login(page, seed.ownerA)
+  await page.getByRole('button', { name: seed.tenantAName }).click()
+  await page.getByRole('link', { name: 'Clientes' }).click()
+  await page.getByLabel('Nome do cliente').fill(`Cliente Chamado ${tag}`)
+  await page.getByRole('button', { name: 'Cadastrar cliente' }).click()
+  await page.getByRole('button', { name: 'Gerar link de convite' }).click()
+  const inviteUrl = await page.getByLabel('Link de convite').inputValue()
+  await page.getByLabel('Título do lead').fill(`Usina ${tag}`)
+  await page.getByRole('button', { name: 'Cadastrar lead' }).click()
+  await expect(page).toHaveURL(/\/oportunidades\/[0-9a-f-]{36}$/)
+  const projectId = await acceptProposal(page, `Proposta ${tag}`)
+
+  const custCtx = await browser.newContext()
+  const cust = await custCtx.newPage()
+  await redeem(cust, inviteUrl, `chamado-${tag}@exemplo.test`)
+  await cust.getByRole('link', { name: 'Entrar' }).click()
+  await login(cust, `chamado-${tag}@exemplo.test`, customerPassword)
+  await expect(cust).toHaveURL(/\/portal$/)
+  await expect(cust.getByText('Você ainda não abriu nenhum chamado.')).toBeVisible()
+  await cust.getByRole('button', { name: 'Abrir chamado' }).click()
+  await cust.getByRole('button', { name: 'Enviar chamado' }).click()
+  await expect(cust.getByText('Preencha o assunto')).toBeVisible()
+  await cust.getByLabel('Assunto').fill(title)
+  await cust.getByLabel('O que está acontecendo?').fill('Apaga todo dia às 15h.')
+  await cust.getByRole('button', { name: 'Enviar chamado' }).click()
+  const ticket = cust.getByTestId('portal-ticket-list').locator('> li')
+  await expect(ticket).toHaveCount(1)
+  await expect(ticket.getByTestId('portal-ticket-status')).toHaveText('Recebido')
+
+  // A equipe vê que o cliente espera, responde pelo projeto e registra uma observação interna.
+  await page.getByRole('link', { name: 'Chamados' }).click()
+  const row = page.getByTestId('tickets-active').locator('li', { hasText: title })
+  await expect(row.getByTestId('ticket-awaiting')).toBeVisible()
+  await axe(page, 'chamados com cliente aguardando', testInfo.project.name)
+  await row.getByRole('link').click()
+  await expect(page).toHaveURL(new RegExp(projectId))
+  const staffTicket = page.getByTestId('tickets').locator('> li', { hasText: title })
+  await expect(staffTicket).toContainText('Portal do cliente')
+  await staffTicket.getByLabel('Resposta ao cliente').fill('Vamos aí amanhã às 9h.')
+  await staffTicket.getByRole('button', { name: 'Enviar ao cliente' }).click()
+  await expect(staffTicket.getByTestId('ticket-conversation')).toContainText('Vamos aí amanhã às 9h.')
+  await staffTicket.getByRole('button', { name: `Atualizar chamado ${title}` }).click()
+  await staffTicket.getByLabel('Observação (vai para o histórico)').fill('cliente insistente, nao contar')
+  await staffTicket.getByRole('button', { name: 'Salvar' }).click()
+  await expect(staffTicket.getByRole('button', { name: 'Salvar' })).toHaveCount(0)
+  await axe(page, 'projeto com conversa', testInfo.project.name)
+  await noHorizontalScroll(page, 'projeto com conversa')
+
+  // O cliente lê a resposta, sem a observação interna, e responde.
+  await cust.reload()
+  await expect(ticket).toContainText('Vamos aí amanhã às 9h.')
+  await expect(cust.locator('body')).not.toContainText('cliente insistente')
+  await ticket.getByLabel('Escrever mensagem').fill('Combinado.')
+  await ticket.getByRole('button', { name: `Enviar mensagem em ${title}` }).click()
+  await expect(ticket.getByRole('list', { name: `Conversa: ${title}` })).toContainText('Combinado.')
+  await expect(ticket.getByLabel('Escrever mensagem')).toHaveValue('')
+  await axe(cust, 'portal com chamado', testInfo.project.name)
+  await noHorizontalScroll(cust, 'portal com chamado')
+  await page.reload()
+  await expect(staffTicket.getByTestId('ticket-conversation')).toContainText('Combinado.')
+  const stored = await storedInBrowser(cust)
+  expect({ ...stored, raw: '' }).toEqual({ local: 0, session: [], raw: '', idb: 0 })
+  await custCtx.close()
+})
 
 test('portal: convite, resgate, documento publicado, isolamento e retirada', async ({ page, browser }, testInfo) => {
   test.setTimeout(['webkit', 'firefox'].includes(testInfo.project.name) ? 180_000 : 90_000)

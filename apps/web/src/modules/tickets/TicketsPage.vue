@@ -23,7 +23,10 @@ const tickets = useQuery({
       <li v-for="t in tickets.data.value?.items" :key="t.id">
         <RouterLink :to="{ name: 'project', params: { id: t.project_id } }" class="grid gap-1 px-4 py-3 hover:bg-surface-muted">
           <span class="flex flex-wrap items-baseline justify-between gap-x-4">
-            <span class="min-w-0 font-medium text-ink">{{ t.title }}</span>
+            <span class="min-w-0 break-words font-medium text-ink">
+              {{ t.title }}
+              <span v-if="t.awaiting_reply" class="ml-1 whitespace-nowrap rounded bg-surface-muted px-1.5 py-0.5 text-xs font-medium text-ink" data-testid="ticket-awaiting">Cliente aguarda resposta</span>
+            </span>
             <span class="text-sm text-ink-muted">{{ statusLabel[t.status] }} · {{ priorityLabel[t.priority] }}</span>
           </span>
           <span class="text-sm text-ink-muted">

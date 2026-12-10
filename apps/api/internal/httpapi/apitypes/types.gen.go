@@ -633,6 +633,30 @@ func (e PortalProjectInstallationStatus) Valid() bool {
 	}
 }
 
+// Defines values for PortalTicketStatus.
+const (
+	PortalTicketStatusInProgress      PortalTicketStatus = "in_progress"
+	PortalTicketStatusReceived        PortalTicketStatus = "received"
+	PortalTicketStatusResolved        PortalTicketStatus = "resolved"
+	PortalTicketStatusWaitingCustomer PortalTicketStatus = "waiting_customer"
+)
+
+// Valid indicates whether the value is a known member of the PortalTicketStatus enum.
+func (e PortalTicketStatus) Valid() bool {
+	switch e {
+	case PortalTicketStatusInProgress:
+		return true
+	case PortalTicketStatusReceived:
+		return true
+	case PortalTicketStatusResolved:
+		return true
+	case PortalTicketStatusWaitingCustomer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProjectStatus.
 const (
 	ProjectStatusActive ProjectStatus = "active"
@@ -940,6 +964,7 @@ const (
 	TicketChannelInternal TicketChannel = "internal"
 	TicketChannelOther    TicketChannel = "other"
 	TicketChannelPhone    TicketChannel = "phone"
+	TicketChannelPortal   TicketChannel = "portal"
 	TicketChannelWhatsapp TicketChannel = "whatsapp"
 )
 
@@ -955,6 +980,8 @@ func (e TicketChannel) Valid() bool {
 	case TicketChannelOther:
 		return true
 	case TicketChannelPhone:
+		return true
+	case TicketChannelPortal:
 		return true
 	case TicketChannelWhatsapp:
 		return true
@@ -1745,6 +1772,42 @@ type PortalProject struct {
 // PortalProjectInstallationStatus defines model for PortalProject.InstallationStatus.
 type PortalProjectInstallationStatus string
 
+// PortalTicket defines model for PortalTicket.
+type PortalTicket struct {
+	CreatedAt   time.Time             `json:"created_at"`
+	Description string                `json:"description"`
+	Id          openapi_types.UUID    `json:"id"`
+	Messages    []PortalTicketMessage `json:"messages"`
+	ProjectId   openapi_types.UUID    `json:"project_id"`
+	ProjectName string                `json:"project_name"`
+
+	// Status Estado simplificado para o cliente.
+	Status PortalTicketStatus `json:"status"`
+	Title  string             `json:"title"`
+}
+
+// PortalTicketCreate defines model for PortalTicketCreate.
+type PortalTicketCreate struct {
+	Description string             `json:"description"`
+	ProjectId   openapi_types.UUID `json:"project_id"`
+	Title       string             `json:"title"`
+}
+
+// PortalTicketList defines model for PortalTicketList.
+type PortalTicketList struct {
+	Items []PortalTicket `json:"items"`
+}
+
+// PortalTicketMessage defines model for PortalTicketMessage.
+type PortalTicketMessage struct {
+	Body         string    `json:"body"`
+	CreatedAt    time.Time `json:"created_at"`
+	FromCustomer bool      `json:"from_customer"`
+}
+
+// PortalTicketStatus Estado simplificado para o cliente.
+type PortalTicketStatus string
+
 // Problem defines model for Problem.
 type Problem struct {
 	Detail *string `json:"detail,omitempty"`
@@ -2273,19 +2336,22 @@ type Ticket struct {
 	Description          string              `json:"description"`
 	Events               []TicketEvent       `json:"events"`
 	Id                   openapi_types.UUID  `json:"id"`
-	NextAction           *string             `json:"next_action"`
-	NextActionDue        *openapi_types.Date `json:"next_action_due"`
-	OpenedVia            TicketChannel       `json:"opened_via"`
-	Overdue              bool                `json:"overdue"`
-	Priority             TicketPriority      `json:"priority"`
-	ProjectId            openapi_types.UUID  `json:"project_id"`
-	Resolution           *string             `json:"resolution"`
-	ResolvedAt           *time.Time          `json:"resolved_at"`
-	Status               TicketStatus        `json:"status"`
-	Title                string              `json:"title"`
-	UpdatedAt            time.Time           `json:"updated_at"`
-	Version              int                 `json:"version"`
-	WorkOrders           []WorkOrder         `json:"work_orders"`
+
+	// Messages Conversa com o cliente (só em chamado do portal). O cliente lê tudo o que está aqui.
+	Messages      []TicketMessage     `json:"messages"`
+	NextAction    *string             `json:"next_action"`
+	NextActionDue *openapi_types.Date `json:"next_action_due"`
+	OpenedVia     TicketChannel       `json:"opened_via"`
+	Overdue       bool                `json:"overdue"`
+	Priority      TicketPriority      `json:"priority"`
+	ProjectId     openapi_types.UUID  `json:"project_id"`
+	Resolution    *string             `json:"resolution"`
+	ResolvedAt    *time.Time          `json:"resolved_at"`
+	Status        TicketStatus        `json:"status"`
+	Title         string              `json:"title"`
+	UpdatedAt     time.Time           `json:"updated_at"`
+	Version       int                 `json:"version"`
+	WorkOrders    []WorkOrder         `json:"work_orders"`
 }
 
 // TicketAsset defines model for TicketAsset.
@@ -2338,9 +2404,26 @@ type TicketList struct {
 	Items []Ticket `json:"items"`
 }
 
+// TicketMessage defines model for TicketMessage.
+type TicketMessage struct {
+	AuthorName   string             `json:"author_name"`
+	Body         string             `json:"body"`
+	CreatedAt    time.Time          `json:"created_at"`
+	FromCustomer bool               `json:"from_customer"`
+	Id           openapi_types.UUID `json:"id"`
+}
+
+// TicketMessageCreate defines model for TicketMessageCreate.
+type TicketMessageCreate struct {
+	Body string `json:"body"`
+}
+
 // TicketOverview defines model for TicketOverview.
 type TicketOverview struct {
-	AssigneeName  *string             `json:"assignee_name"`
+	AssigneeName *string `json:"assignee_name"`
+
+	// AwaitingReply Chamado do portal em que a última palavra é do cliente.
+	AwaitingReply bool                `json:"awaiting_reply"`
 	Id            openapi_types.UUID  `json:"id"`
 	NextAction    *string             `json:"next_action"`
 	NextActionDue *openapi_types.Date `json:"next_action_due"`
@@ -2667,6 +2750,18 @@ type CreatePortalDownloadUrlParams struct {
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
 
+// OpenPortalTicketParams defines parameters for OpenPortalTicket.
+type OpenPortalTicketParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// SendPortalTicketMessageParams defines parameters for SendPortalTicketMessage.
+type SendPortalTicketMessageParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
 // ListProjectsParams defines parameters for ListProjects.
 type ListProjectsParams struct {
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
@@ -2835,6 +2930,12 @@ type AssignProjectTicketParams struct {
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
 
+// SendTicketMessageParams defines parameters for SendTicketMessage.
+type SendTicketMessageParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
 // CreateTicketWorkOrderParams defines parameters for CreateTicketWorkOrder.
 type CreateTicketWorkOrderParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
@@ -2925,6 +3026,12 @@ type CreateTaskJSONRequestBody = TaskCreate
 // RedeemPortalInviteJSONRequestBody defines body for RedeemPortalInvite for application/json ContentType.
 type RedeemPortalInviteJSONRequestBody = PortalInviteRedeem
 
+// OpenPortalTicketJSONRequestBody defines body for OpenPortalTicket for application/json ContentType.
+type OpenPortalTicketJSONRequestBody = PortalTicketCreate
+
+// SendPortalTicketMessageJSONRequestBody defines body for SendPortalTicketMessage for application/json ContentType.
+type SendPortalTicketMessageJSONRequestBody = TicketMessageCreate
+
 // RegisterProjectAssetJSONRequestBody defines body for RegisterProjectAsset for application/json ContentType.
 type RegisterProjectAssetJSONRequestBody = AssetCreate
 
@@ -2990,6 +3097,9 @@ type UpdateProjectTicketJSONRequestBody = TicketUpdate
 
 // AssignProjectTicketJSONRequestBody defines body for AssignProjectTicket for application/json ContentType.
 type AssignProjectTicketJSONRequestBody = TicketAssign
+
+// SendTicketMessageJSONRequestBody defines body for SendTicketMessage for application/json ContentType.
+type SendTicketMessageJSONRequestBody = TicketMessageCreate
 
 // CreateTicketWorkOrderJSONRequestBody defines body for CreateTicketWorkOrder for application/json ContentType.
 type CreateTicketWorkOrderJSONRequestBody = WorkOrderCreate

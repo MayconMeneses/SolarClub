@@ -22,6 +22,7 @@ export const channelLabel: Record<TicketChannel, string> = {
   in_person: 'Presencial',
   internal: 'Interno',
   other: 'Outro',
+  portal: 'Portal do cliente',
 }
 
 const work: TicketStatus[] = ['waiting_customer', 'waiting_part', 'in_progress']
@@ -76,7 +77,8 @@ export const eventText = (e: Ticket['events'][number]): string => {
 
 const byCode: Record<string, string> = {
   ticket_closed: 'Este chamado já foi resolvido ou fechado e não aceita esta mudança.',
-  ticket_not_active: 'Este chamado já foi resolvido ou fechado e não aceita ordens de serviço.',
+  ticket_not_active: 'Este chamado já foi resolvido ou fechado e não aceita ordens de serviço nem mensagens.',
+  ticket_not_portal: 'Só chamado aberto pelo portal tem conversa com o cliente.',
   work_orders_open: 'Conclua ou cancele as ordens de serviço antes de resolver o chamado.',
   work_order_final: 'Esta ordem de serviço já foi concluída ou cancelada.',
 }
@@ -88,6 +90,7 @@ const byField: Record<string, string> = {
   next_action: 'Informe a próxima ação.',
   next_action_due: 'Informe a data da próxima ação.',
   asset_id: 'Escolha um equipamento instalado deste projeto.',
+  body: 'Escreva a mensagem.',
   title: 'Informe o título.',
   description: 'Descreva o problema.',
   technician_membership_id: 'Esta pessoa não pode ser o técnico: vincule-a ao projeto antes.',

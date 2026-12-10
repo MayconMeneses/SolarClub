@@ -1,0 +1,270 @@
+package commercial
+
+// Chamados do portal (docs/adr/0032). O cliente abre chamado em projeto dele e conversa com a equipe; a equipe responde
+// pela tela do projeto. O cliente só recebe o que sai de portalTickets: estado simplificado, o próprio texto e as
+// mensagens escritas para ele.
+
+import (
+	"context"
+	"errors"
+	"math"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"integradoras/api/db/generated/dbgen"
+	"integradoras/api/internal/httpapi/apitypes"
+	"integradoras/api/internal/platform/audit"
+	"integradoras/api/internal/platform/authn"
+	"integradoras/api/internal/platform/authorization"
+	"integradoras/api/internal/platform/database"
+	"integradoras/api/internal/platform/httpserver"
+)
+
+const (
+	portalActiveTicketsMax = 10
+	portalFirstAction      = "Responder ao cliente"
+)
+
+func (h *Handlers) listPortalTickets(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireTenant(w, r)
+	if !ok {
+		return
+	}
+	ev := audit.Event{Action: "customer.portal.ticket.list", ResourceType: "service_ticket"}
+	out := apitypes.PortalTicketList{Items: []apitypes.PortalTicket{}}
+	err := database.InTenantTx(r.Context(), h.Pool, *p.TenantID, p.UserID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
+		acct, err := portalAccount(ctx, q, p)
+		if err != nil {
+			return err
+		}
+		out.Items, err = portalTickets(ctx, q, acct.CustomerID, nil)
+		return err
+	})
+	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusOK, out) })
+}
+
+func (h *Handlers) openPortalTicket(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireTenant(w, r)
+	if !ok || !h.portalWriteAllowed(w, r, p) {
+		return
+	}
+	var req apitypes.PortalTicketCreate
+	if !decodeFull(w, r, &req, "project_id", "title", "description") {
+		return
+	}
+	id := mustV7()
+	ev := audit.Event{Action: "customer.portal.ticket.open", ResourceType: "service_ticket", ResourceID: &id}
+	var out apitypes.PortalTicket
+	err := database.InTenantTx(r.Context(), h.Pool, *p.TenantID, p.UserID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
+		acct, member, err := portalWriter(ctx, q, p)
+		if err != nil {
+			return err
+		}
+		mine, err := q.PortalProjectOK(ctx, dbgen.PortalProjectOKParams{ID: req.ProjectId, CustomerID: acct.CustomerID})
+		if err != nil {
+			return err
+		}
+		if !mine {
+			return errNotFound
+		}
+		title, desc, err := ticketText(req.Title, req.Description)
+		if err != nil {
+			return err
+		}
+		active, err := q.PortalTicketsActiveCount(ctx, acct.CustomerID)
+		if err != nil {
+			return err
+		}
+		if active >= portalActiveTicketsMax {
+			return conflictError{"ticket_limit", "Há muitos chamados em aberto. Aguarde a equipe responder."}
+		}
+		today, err := q.TenantToday(ctx)
+		if err != nil {
+			return err
+		}
+		// Chamado ativo sempre tem próxima ação com data (ADR 0026): aqui, responder até amanhã.
+		next, due := portalFirstAction, pgtype.Date{Time: today.Time.AddDate(0, 0, 1), Valid: true}
+		if err := q.TicketCreate(ctx, dbgen.TicketCreateParams{ID: id, ProjectID: req.ProjectId, Title: title, Description: desc,
+			OpenedVia: string(apitypes.TicketChannelPortal), Priority: "normal", NextAction: &next, NextActionDue: due,
+			CreatedByMembershipID: member}); err != nil {
+			return err
+		}
+		if err := q.TicketEvent(ctx, dbgen.TicketEventParams{ID: mustV7(), TicketID: id, Kind: "opened", ActorMembershipID: member}); err != nil {
+			return err
+		}
+		if out, err = onePortalTicket(ctx, q, acct.CustomerID, id); err != nil {
+			return err
+		}
+		return success(ctx, q, p, ev)
+	})
+	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusCreated, out) })
+}
+
+func (h *Handlers) sendPortalTicketMessage(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireTenant(w, r)
+	if !ok || !h.portalWriteAllowed(w, r, p) {
+		return
+	}
+	id, ok := pathUUID(w, r, "ticketId")
+	if !ok {
+		return
+	}
+	var req apitypes.TicketMessageCreate
+	if !decodeFull(w, r, &req, "body") {
+		return
+	}
+	ev := audit.Event{Action: "customer.portal.ticket.message", ResourceType: "service_ticket", ResourceID: &id}
+	var out apitypes.PortalTicket
+	err := database.InTenantTx(r.Context(), h.Pool, *p.TenantID, p.UserID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
+		acct, member, err := portalWriter(ctx, q, p)
+		if err != nil {
+			return err
+		}
+		cur, err := q.PortalTicketLock(ctx, dbgen.PortalTicketLockParams{ID: id, CustomerID: acct.CustomerID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if err := sendMessage(ctx, q, id, member, cur.Status, true, req.Body); err != nil {
+			return err
+		}
+		if out, err = onePortalTicket(ctx, q, acct.CustomerID, id); err != nil {
+			return err
+		}
+		return success(ctx, q, p, ev)
+	})
+	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusCreated, out) })
+}
+
+// sendTicketMessage é a resposta da equipe. O cliente lê.
+func (h *Handlers) sendTicketMessage(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireTenant(w, r)
+	if !ok {
+		return
+	}
+	projectID, id, ok := ticketPath(w, r)
+	if !ok {
+		return
+	}
+	var req apitypes.TicketMessageCreate
+	if !decodeFull(w, r, &req, "body") {
+		return
+	}
+	ev := audit.Event{Action: "project.ticket.message", ResourceType: "service_ticket", ResourceID: &id}
+	var out apitypes.Ticket
+	err := h.inProject(r, p, "ticket.record.write", projectID, func(ctx context.Context, q *dbgen.Queries, a projAccess) error {
+		cur, err := q.TicketLock(ctx, dbgen.TicketLockParams{ProjectID: projectID, ID: id})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if cur.OpenedVia != string(apitypes.TicketChannelPortal) {
+			return conflictError{"ticket_not_portal", "Só chamado aberto pelo portal tem conversa com o cliente"}
+		}
+		if err := sendMessage(ctx, q, id, a.membership, cur.Status, false, req.Body); err != nil {
+			return err
+		}
+		if out, err = oneTicket(ctx, q, projectID, id); err != nil {
+			return err
+		}
+		return success(ctx, q, p, ev)
+	})
+	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusCreated, out) })
+}
+
+// sendMessage exige o chamado já travado: resolver ao mesmo tempo espera.
+func sendMessage(ctx context.Context, q *dbgen.Queries, ticket, author uuid.UUID, status string, fromCustomer bool, text string) error {
+	if closedTicket(status) {
+		return conflictError{"ticket_not_active", "Chamado resolvido não recebe mensagem"}
+	}
+	body, err := requiredText("body", text, 2000)
+	if err != nil {
+		return err
+	}
+	return q.TicketMessageCreate(ctx, dbgen.TicketMessageCreateParams{ID: mustV7(), TicketID: ticket,
+		AuthorMembershipID: author, FromCustomer: fromCustomer, Body: body})
+}
+
+// portalWriter: conta de portal com permissão de chamado; devolve também o membership, autor do que for gravado.
+func portalWriter(ctx context.Context, q *dbgen.Queries, p *authn.Principal) (dbgen.PortalAccountCustomerRow, uuid.UUID, error) {
+	acct, err := portalAccount(ctx, q, p)
+	if err != nil {
+		return acct, uuid.UUID{}, err
+	}
+	g, err := authorization.Load(ctx, q)
+	if err != nil {
+		return acct, uuid.UUID{}, err
+	}
+	if !g.Allows("customer.portal.ticket", authorization.ScopeSelf) {
+		return acct, uuid.UUID{}, errDenied
+	}
+	return acct, g.MembershipID, nil
+}
+
+// portalWriteAllowed limita os envios por conta, para uma conta de cliente não inundar a equipe.
+func (h *Handlers) portalWriteAllowed(w http.ResponseWriter, r *http.Request, p *authn.Principal) bool {
+	ok, retry := h.PortalWrites.Allow("portal-write:" + p.UserID.String())
+	if !ok {
+		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(retry.Seconds()))))
+		httpserver.WriteProblem(w, r, http.StatusTooManyRequests, "too_many_attempts", "Muitos envios. Aguarde e tente de novo.")
+	}
+	return ok
+}
+
+// NewPortalWriteLimiter: 20 envios (chamados e mensagens) a cada 10 minutos por conta.
+func NewPortalWriteLimiter() *authn.Limiter { return authn.NewLimiter(20, 10*time.Minute) }
+
+func portalTickets(ctx context.Context, q *dbgen.Queries, customer uuid.UUID, only *uuid.UUID) ([]apitypes.PortalTicket, error) {
+	rows, err := q.PortalTickets(ctx, dbgen.PortalTicketsParams{CustomerID: customer, OnlyID: only})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]apitypes.PortalTicket, 0, len(rows))
+	for _, t := range rows {
+		x := apitypes.PortalTicket{Id: t.ID, ProjectId: t.ProjectID, ProjectName: t.ProjectName, Title: t.Title,
+			Description: t.Description, Status: portalStatus(t.Status), CreatedAt: t.CreatedAt, Messages: []apitypes.PortalTicketMessage{}}
+		msgs, err := q.TicketMessages(ctx, t.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range msgs {
+			x.Messages = append(x.Messages, apitypes.PortalTicketMessage{FromCustomer: m.FromCustomer, Body: m.Body, CreatedAt: m.CreatedAt})
+		}
+		out = append(out, x)
+	}
+	return out, nil
+}
+
+func onePortalTicket(ctx context.Context, q *dbgen.Queries, customer, id uuid.UUID) (apitypes.PortalTicket, error) {
+	list, err := portalTickets(ctx, q, customer, &id)
+	if err != nil {
+		return apitypes.PortalTicket{}, err
+	}
+	if len(list) != 1 {
+		return apitypes.PortalTicket{}, errNotFound
+	}
+	return list[0], nil
+}
+
+// portalStatus esconde a organização interna (triagem, atribuição, espera de peça).
+func portalStatus(s string) apitypes.PortalTicketStatus {
+	switch s {
+	case "open", "triaged":
+		return apitypes.PortalTicketStatusReceived
+	case "waiting_customer":
+		return apitypes.PortalTicketStatusWaitingCustomer
+	case "resolved", "closed":
+		return apitypes.PortalTicketStatusResolved
+	default:
+		return apitypes.PortalTicketStatusInProgress
+	}
+}

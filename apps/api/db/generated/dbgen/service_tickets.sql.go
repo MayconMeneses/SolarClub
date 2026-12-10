@@ -15,7 +15,9 @@ import (
 
 const ticketActive = `-- name: TicketActive :many
 SELECT t.id, t.title, t.priority, t.status, t.next_action, t.next_action_due, u.display_name AS assignee_name,
-       j.id AS project_id, j.code AS project_code, j.name AS project_name
+       j.id AS project_id, j.code AS project_code, j.name AS project_name,
+       (t.opened_via = 'portal' AND COALESCE((SELECT x.from_customer FROM ticket_messages x
+         WHERE x.tenant_id = t.tenant_id AND x.ticket_id = t.id ORDER BY x.created_at DESC, x.id DESC LIMIT 1), true))::boolean AS awaiting_reply
 FROM service_tickets t
 JOIN projects j ON j.tenant_id = t.tenant_id AND j.id = t.project_id
 JOIN opportunities o ON o.tenant_id = j.tenant_id AND o.id = j.opportunity_id
@@ -45,6 +47,7 @@ type TicketActiveRow struct {
 	ProjectID     uuid.UUID
 	ProjectCode   string
 	ProjectName   string
+	AwaitingReply bool
 }
 
 // Chamados ativos no alcance de quem pede (mesmos filtros de PrjList).
@@ -68,6 +71,7 @@ func (q *Queries) TicketActive(ctx context.Context, arg TicketActiveParams) ([]T
 			&i.ProjectID,
 			&i.ProjectCode,
 			&i.ProjectName,
+			&i.AwaitingReply,
 		); err != nil {
 			return nil, err
 		}
@@ -354,7 +358,7 @@ func (q *Queries) TicketList(ctx context.Context, arg TicketListParams) ([]Ticke
 }
 
 const ticketLock = `-- name: TicketLock :one
-SELECT id, status, assignee_membership_id, version FROM service_tickets
+SELECT id, status, assignee_membership_id, version, opened_via, title, description FROM service_tickets
 WHERE tenant_id = app_current_tenant() AND project_id = $1 AND id = $2
 FOR UPDATE
 `
@@ -369,6 +373,9 @@ type TicketLockRow struct {
 	Status               string
 	AssigneeMembershipID *uuid.UUID
 	Version              int32
+	OpenedVia            string
+	Title                string
+	Description          string
 }
 
 func (q *Queries) TicketLock(ctx context.Context, arg TicketLockParams) (TicketLockRow, error) {
@@ -379,6 +386,9 @@ func (q *Queries) TicketLock(ctx context.Context, arg TicketLockParams) (TicketL
 		&i.Status,
 		&i.AssigneeMembershipID,
 		&i.Version,
+		&i.OpenedVia,
+		&i.Title,
+		&i.Description,
 	)
 	return i, err
 }

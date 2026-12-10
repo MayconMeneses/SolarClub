@@ -133,3 +133,20 @@ Revisão interna da fatia nova. **Aumenta o escopo do pentest independente**, qu
 - Exportação: passou a incluir as tabelas do portal, sem o hash do token (`TestPortalDataInTenantExport`). Três
   mutações foram detectadas: hash exportado, tabela ausente e dados cortados.
 
+
+## 7. Adendo de 2026-12-10 — chamados pelo portal (ADR 0032)
+Primeira escrita de texto livre por alguém de fora da empresa. **Também entra no escopo do pentest independente.**
+
+- Superfícies novas: `GET` e `POST /portal/tickets`, `POST /portal/tickets/{id}/messages` (conta de portal) e
+  `POST /projects/{id}/tickets/{id}/messages` (equipe). Entram sozinhas no teste que percorre todas as rotas.
+- Isolamento (`TestPortalTicketIsolation`): o cliente B não lista, não abre e não escreve no que é do A (404); chamado
+  interno não aparece nem recebe mensagem; a equipe não forja a origem "portal"; outra empresa recebe 404.
+- Vazamento (`TestPortalTicketConversation`): nota, resolução, próxima ação, prioridade, responsável e nomes da equipe
+  não aparecem na resposta ao cliente.
+- Abuso (`TestPortalTicketLimits`): 10 chamados ativos por cliente e 20 envios a cada 10 minutos por conta (429). O
+  limite é em memória, por processo: com mais de uma instância, vale por instância.
+- Banco (`TestPortalTicketDatabaseGuards`): as mesmas regras por SQL, com o papel da aplicação; mensagem sem UPDATE nem
+  DELETE; RLS forçada em `ticket_messages`.
+- 11 mutações, todas detectadas: filtros de cliente e de origem, projeto não conferido, limites, mensagem em encerrado,
+  conversa em chamado interno, texto do cliente alterado e origem forjada.
+- O texto do cliente é mostrado com interpolação do Vue, sem HTML.

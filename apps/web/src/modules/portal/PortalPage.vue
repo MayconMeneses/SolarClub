@@ -14,6 +14,7 @@ import AppMark from '@/shared/ui/AppMark.vue'
 import UiAlert from '@/shared/ui/UiAlert.vue'
 import UiButton from '@/shared/ui/UiButton.vue'
 import { portalErrorMessage } from './portalErrors'
+import PortalTickets from './PortalTickets.vue'
 
 // Portal do cliente (ADR 0031): só os projetos do próprio cliente e os documentos que a empresa publicou.
 // Sem valores, equipe ou histórico interno; o servidor já devolve só isso.
@@ -85,6 +86,8 @@ function sizeLabel(bytes: number): string {
             </li>
           </ul>
         </section>
+
+        <PortalTickets :projects="overview.data.value.projects" />
       </template>
 
       <section class="mt-8" aria-labelledby="portal-documents">

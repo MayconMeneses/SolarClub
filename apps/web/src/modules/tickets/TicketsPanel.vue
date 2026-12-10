@@ -11,6 +11,7 @@ import UiTextArea from '@/shared/ui/UiTextArea.vue'
 import UiTextField from '@/shared/ui/UiTextField.vue'
 import { formatDate, formatDateTime } from '@/modules/commercial/format'
 import { channelLabel, eventText, isClosed, nextStatuses, priorityLabel, statusLabel, ticketError } from './labels'
+import TicketConversation from './TicketConversation.vue'
 import WorkOrders from './WorkOrders.vue'
 
 // Chamados de pós-venda do projeto (ADR 0026): próxima ação com data enquanto ativo, responsável do "atribuído" em
@@ -48,7 +49,10 @@ const assigneeOptions = computed(() => {
   if (me && can('ticket.record.write', 'tenant') && !out.some((o) => o.value === me)) out.unshift({ value: me, label: 'Eu' })
   return out
 })
-const channelOptions = Object.entries(channelLabel).map(([value, label]) => ({ value: value as TicketChannel, label }))
+const channelOptions = Object.entries(channelLabel)
+  // Chamado "portal" só nasce da conta do cliente (ADR 0032).
+  .filter(([value]) => value !== 'portal')
+  .map(([value, label]) => ({ value: value as TicketChannel, label }))
 const priorityOptions = Object.entries(priorityLabel).map(([value, label]) => ({ value: value as TicketPriority, label }))
 
 const failure = ref('')
@@ -200,6 +204,8 @@ const assign = useMutation({
               </div>
             </form>
           </div>
+
+          <TicketConversation v-if="t.opened_via === 'portal'" :project-id="projectId" :ticket="t" :can-write="canWrite" @changed="refresh" />
 
           <WorkOrders
             :project-id="projectId"

@@ -1,5 +1,17 @@
 # Histórico de mudanças
 
+## 2026-12-10 — Chamados pelo portal do cliente (ADR 0032, migration 00032)
+- Cliente: no portal, abre chamado em projeto dele, acompanha a situação e conversa com a empresa.
+- Equipe: responde pela tela do projeto; a lista de chamados marca "Cliente aguarda resposta". Nota interna, resolução,
+  responsável e próxima ação continuam só da equipe.
+- A exportação ganhou `chamado_mensagens.csv`. Contrato da API em 0.21.0.
+- Evidência:
+  - Go com banco: 9 pacotes ok, com 4 testes novos e 11 mutações detectadas; migration subida, descida e subida;
+  - Vitest, typecheck e lint: PASS;
+  - E2E completo: Chromium, celular e WebKit com 73 PASS e 2 falhas; Firefox com 25 PASS. As falhas: `color-contrast`
+    medido no meio da transição de cor (teste corrigido, depois 12 de 12 em três repetições) e o tempo estourado do
+    chamado de pós-venda no WebKit, por falta de memória da máquina (isolado: PASS).
+
 ## 2026-12-10 — Testes de segurança que faltavam (job forjado e portal)
 - Só testes; nenhum defeito encontrado e nenhum código de produção alterado:
   - job de verificação com a empresa errada no argumento não toca o documento de outra empresa (pendência da §13.4);

@@ -77,6 +77,7 @@ var dataSets = []dataset{
 		"note, actor_membership_id, occurred_at", "id"),
 	table("ordens_de_servico.csv", "work_orders", "id, ticket_id, technician_membership_id, scheduled_date, period, description, "+
 		"status, outcome, finished_at, version, created_by_membership_id, created_at, updated_at", "id"),
+	table("chamado_mensagens.csv", "ticket_messages", "id, ticket_id, author_membership_id, from_customer, body, created_at", "id"),
 	table("portal_convites.csv", "customer_portal_invites", "id, customer_id, created_by_membership_id, expires_at, created_at, "+
 		"redeemed_at, redeemed_membership_id, revoked_at", "id"),
 	table("portal_contas.csv", "customer_portal_accounts", "membership_id, customer_id, invite_id, created_at", "membership_id"),

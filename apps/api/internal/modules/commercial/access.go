@@ -34,6 +34,8 @@ type Handlers struct {
 	// Portal do cliente (ADR 0031): hash de senha no resgate do convite e limite de resgates por IP.
 	Hasher     *authn.Hasher
 	RedeemByIP *authn.Limiter
+	// Chamados do portal (ADR 0032): limite de envios por conta de cliente.
+	PortalWrites *authn.Limiter
 }
 
 var (
