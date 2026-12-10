@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-10 — Demonstração completa com dados fictícios
+- `demo.ps1 start` agora usa banco próprio (`solar_demo`) e o preenche pela API: 8 clientes em todas as etapas do funil,
+  3 projetos, instalação concluída, custos, chamados e portal. `demo.ps1 reset` apaga só esse banco e recomeça.
+- Roteiro em `docs/DEMONSTRACAO.md`. O que existia no `solar_dev` não foi tocado.
+- Evidência: `reset` e `start` executados (o segundo não duplica), entrada conferida pelos 7 usuários no Chromium.
+
 ## 2026-12-10 — Chamados pelo portal do cliente (ADR 0032, migration 00032)
 - Cliente: no portal, abre chamado em projeto dele, acompanha a situação e conversa com a empresa.
 - Equipe: responde pela tela do projeto; a lista de chamados marca "Cliente aguarda resposta". Nota interna, resolução,

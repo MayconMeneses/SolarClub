@@ -3,14 +3,16 @@
   Sobe o sistema completo no próprio computador para ver funcionando (dados fictícios).
 
 .DESCRIPTION
-  start  liga o banco local, aplica as migrations, cria a empresa "Solar Demonstração" (na primeira vez), compila
-         e inicia o worker, a API (127.0.0.1:8080) e a interface (http://localhost:4180).
+  start  liga o banco local, prepara o banco próprio solar_demo, compila, inicia o worker, a API (127.0.0.1:8080) e a
+         interface (http://localhost:4180) e, na primeira vez, cria a empresa "Solar Demonstração" com a história
+         completa: funil, projetos, instalação, chamados e portal do cliente.
+  reset  apaga só o banco solar_demo e começa a demonstração de novo, do jeito original.
   stop   para worker, API e interface (o banco continua ligado; use dev-db.ps1 stop para parar).
 
   A senha dos usuários de demonstração é gerada na primeira vez e fica só em %USERPROFILE%\.solar-dev\demo.txt,
   fora do repositório. Documentos ficam em %USERPROFILE%\.solar-dev\demo-storage.
 #>
-param([Parameter(Mandatory)][ValidateSet('start', 'stop')][string]$Command)
+param([Parameter(Mandatory)][ValidateSet('start', 'stop', 'reset')][string]$Command)
 
 $ErrorActionPreference = 'Stop'
 $Root = Join-Path $env:USERPROFILE '.solar-dev'
@@ -54,26 +56,49 @@ if (-not (Test-Path $Secrets)) {
 $sec = @{}
 foreach ($line in Get-Content $Secrets) { if ($line -match '^([A-Z_]+)=(.+)$') { $sec[$Matches[1]] = $Matches[2] } }
 
+# Banco próprio da demonstração, com os mesmos papéis do solar_dev. Nome fixo de propósito: o reset só apaga este.
+$Db = 'solar_demo'
+$OwnerUrl = $dev['DATABASE_OWNER_URL'].Replace('/solar_dev?', "/$Db`?")
+$AppUrl = $dev['DATABASE_URL'].Replace('/solar_dev?', "/$Db`?")
+if ($OwnerUrl -eq $dev['DATABASE_OWNER_URL'] -or $AppUrl -eq $dev['DATABASE_URL']) { throw 'dev.env fora do formato esperado' }
+$Psql = Join-Path $Root 'pgsql\bin\psql.exe'
+$PgPort = ([uri]$dev['DATABASE_URL']).Port
+function Invoke-Super([string]$Sql, [string]$Database = 'postgres') {
+  $env:PGPASSWORD = $dev['PG_SUPERUSER_PASSWORD']
+  try {
+    & $Psql -h 127.0.0.1 -p $PgPort -U postgres -d $Database -v ON_ERROR_STOP=1 -qtA -c $Sql
+    if ($LASTEXITCODE -ne 0) { throw "psql falhou ($LASTEXITCODE)" }
+  } finally { Remove-Item Env:PGPASSWORD }
+}
+if ($Command -eq 'reset') { Invoke-Super "DROP DATABASE IF EXISTS $Db WITH (FORCE);" }
+if ((Invoke-Super "SELECT 1 FROM pg_database WHERE datname = '$Db'") -ne '1') {
+  Invoke-Super "CREATE DATABASE $Db OWNER solar_owner;"
+  Invoke-Super "REVOKE ALL ON DATABASE $Db FROM PUBLIC; GRANT CONNECT ON DATABASE $Db TO solar_app;"
+  Invoke-Super 'REVOKE CREATE ON SCHEMA public FROM PUBLIC;' $Db
+}
+
+function Assert-Step([string]$What) { if ($LASTEXITCODE -ne 0) { throw "$What falhou ($LASTEXITCODE)" } }
+
 Push-Location $Api
 try {
   $env:CGO_ENABLED = '0'
-  $env:DATABASE_OWNER_URL = $dev['DATABASE_OWNER_URL']
+  $env:DATABASE_OWNER_URL = $OwnerUrl
   Write-Output 'Aplicando migrations…'
-  go run ./cmd/migrate up | Out-Null
-  go run ./cmd/migrate river-up | Out-Null
-  $env:DATABASE_URL = $dev['DATABASE_URL']
+  go run ./cmd/migrate up | Out-Null; Assert-Step 'migrate up'
+  go run ./cmd/migrate river-up | Out-Null; Assert-Step 'migrate river-up'
+  $env:DATABASE_URL = $AppUrl
   $env:SEED_PASSWORD = $sec['SEED_PASSWORD']
-  go run ./cmd/seed-demo
+  go run ./cmd/seed-demo; Assert-Step 'seed-demo'
   Remove-Item Env:SEED_PASSWORD
   Write-Output 'Compilando a API e o worker…'
-  go build -o bin/demo-api.exe ./cmd/api
-  go build -o bin/demo-worker.exe ./cmd/worker
+  go build -o bin/demo-api.exe ./cmd/api; Assert-Step 'compilar a API'
+  go build -o bin/demo-worker.exe ./cmd/worker; Assert-Step 'compilar o worker'
 } finally { Pop-Location }
 
 Push-Location $Web
-try { Write-Output 'Gerando a interface…'; npm run build | Out-Null } finally { Pop-Location }
+try { Write-Output 'Gerando a interface…'; npm run build | Out-Null; Assert-Step 'gerar a interface' } finally { Pop-Location }
 
-$env:DATABASE_URL = $dev['DATABASE_URL']
+$env:DATABASE_URL = $AppUrl
 $env:HTTP_ADDR = '127.0.0.1:8080'
 $env:PUBLIC_ORIGIN = 'http://localhost:4180'
 $env:CSRF_SECRET = $sec['CSRF_SECRET']
@@ -106,6 +131,10 @@ for ($i = 0; $i -lt 30; $i++) {
 }
 if (-not $ok) { throw "A demonstração não respondeu. Veja os registros em $Logs" }
 
+Write-Output 'Preenchendo os dados fictícios (só na primeira vez)…'
+$env:SEED_PASSWORD = $sec['SEED_PASSWORD']
+try { node (Join-Path $PSScriptRoot 'demo-data.mjs'); Assert-Step 'preencher os dados (rode: demo.ps1 reset)' } finally { Remove-Item Env:SEED_PASSWORD }
+
 @(
   'Sistema de demonstração (dados fictícios)'
   'Endereço: http://localhost:4180'
@@ -116,8 +145,12 @@ if (-not $ok) { throw "A demonstração não respondeu. Veja os registros em $Lo
   '  vendedor@demo.test      - Vitor Vendedor (clientes, oportunidades e propostas dele)'
   '  engenharia@demo.test    - Eva Engenharia (só projetos em que for vinculada, sem valores)'
   '  financeiro@demo.test    - Fábio Financeiro (projetos e custos)'
+  '  posvenda@demo.test      - Paula Pós-venda (chamados)'
+  '  tecnico@demo.test       - Tiago Técnico (projetos em que for vinculado)'
+  '  cliente@demo.test       - Carla, cliente da padaria (portal do cliente)'
   "Senha: $($sec['SEED_PASSWORD'])"
   ''
   'Para parar: .\scripts\demo.ps1 stop'
+  'Para recomeçar do zero: .\scripts\demo.ps1 reset'
 ) | Set-Content -Encoding utf8 $Info
 Get-Content $Info
