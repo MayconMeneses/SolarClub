@@ -15,9 +15,9 @@ import (
 const docCreate = `-- name: DocCreate :exec
 
 INSERT INTO documents (id, tenant_id, opportunity_id, kind, original_name, content_type, declared_size, storage_key,
-                       uploaded_by_membership_id, upload_expires_at)
+                       uploaded_by_membership_id, upload_expires_at, ticket_id)
 VALUES ($1, app_current_tenant(), $2, $3, $4, $5, $6,
-        $7, $8, $9)
+        $7, $8, $9, $10)
 `
 
 type DocCreateParams struct {
@@ -30,6 +30,7 @@ type DocCreateParams struct {
 	StorageKey             string
 	UploadedByMembershipID uuid.UUID
 	UploadExpiresAt        time.Time
+	TicketID               *uuid.UUID
 }
 
 // PROVISORIO (docs/adr/0013): documentos da oportunidade.
@@ -44,6 +45,7 @@ func (q *Queries) DocCreate(ctx context.Context, arg DocCreateParams) error {
 		arg.StorageKey,
 		arg.UploadedByMembershipID,
 		arg.UploadExpiresAt,
+		arg.TicketID,
 	)
 	return err
 }
@@ -57,7 +59,7 @@ JOIN opportunities o ON o.tenant_id = d.tenant_id AND o.id = d.opportunity_id
 JOIN tenant_memberships m ON m.tenant_id = d.tenant_id AND m.id = d.uploaded_by_membership_id
 JOIN users u ON u.id = m.user_id
 LEFT JOIN document_customer_publications pub ON pub.tenant_id = d.tenant_id AND pub.document_id = d.id
-WHERE d.tenant_id = app_current_tenant() AND d.id = $1
+WHERE d.tenant_id = app_current_tenant() AND d.id = $1 AND d.ticket_id IS NULL
   AND ($2::uuid IS NULL OR o.owner_membership_id = $2::uuid)
   -- Escopo de projeto (ADR 0019 H33): só documento da oportunidade de origem de projeto vinculado, e só dos tipos
   -- liberados para o acesso técnico.
@@ -94,6 +96,7 @@ type DocGetRow struct {
 	UploadedByName      string
 }
 
+// Foto de chamado (ADR 0033) não é documento comercial: só se chega a ela pelo chamado.
 func (q *Queries) DocGet(ctx context.Context, arg DocGetParams) (DocGetRow, error) {
 	row := q.db.QueryRow(ctx, docGet,
 		arg.ID,
@@ -132,7 +135,7 @@ FROM documents d
 JOIN tenant_memberships m ON m.tenant_id = d.tenant_id AND m.id = d.uploaded_by_membership_id
 JOIN users u ON u.id = m.user_id
 LEFT JOIN document_customer_publications pub ON pub.tenant_id = d.tenant_id AND pub.document_id = d.id
-WHERE d.tenant_id = app_current_tenant() AND d.opportunity_id = $1 AND d.status <> 'expired'
+WHERE d.tenant_id = app_current_tenant() AND d.opportunity_id = $1 AND d.status <> 'expired' AND d.ticket_id IS NULL
   AND NOT (d.status = 'pending' AND d.upload_expires_at < now())
   AND ($2::text[] IS NULL OR d.kind = ANY ($2::text[]))
 ORDER BY d.created_at, d.id
@@ -301,4 +304,112 @@ type DocRejectParams struct {
 func (q *Queries) DocReject(ctx context.Context, arg DocRejectParams) error {
 	_, err := q.db.Exec(ctx, docReject, arg.Reason, arg.ID)
 	return err
+}
+
+const ticketPhotoGet = `-- name: TicketPhotoGet :one
+SELECT d.id, d.original_name, d.content_type, d.size, d.storage_key, d.status, t.id AS ticket_id
+FROM documents d
+JOIN service_tickets t ON t.tenant_id = d.tenant_id AND t.id = d.ticket_id
+JOIN projects p ON p.tenant_id = t.tenant_id AND p.id = t.project_id
+JOIN opportunities o ON o.tenant_id = p.tenant_id AND o.id = p.opportunity_id
+WHERE d.tenant_id = app_current_tenant() AND d.id = $1 AND t.opened_via = 'portal'
+  AND ($2::uuid IS NULL OR p.id = $2::uuid)
+  AND ($3::uuid IS NULL OR p.customer_id = $3::uuid)
+  AND ($4::uuid IS NULL OR o.owner_membership_id = $4::uuid)
+  AND ($5::uuid IS NULL OR EXISTS (SELECT 1 FROM project_members pm
+       WHERE pm.tenant_id = p.tenant_id AND pm.project_id = p.id AND pm.membership_id = $5::uuid))
+`
+
+type TicketPhotoGetParams struct {
+	ID       uuid.UUID
+	Project  *uuid.UUID
+	Customer *uuid.UUID
+	Owner    *uuid.UUID
+	Member   *uuid.UUID
+}
+
+type TicketPhotoGetRow struct {
+	ID           uuid.UUID
+	OriginalName string
+	ContentType  string
+	Size         *int64
+	StorageKey   string
+	Status       string
+	TicketID     uuid.UUID
+}
+
+// Alcance: cliente (portal), ou equipe pelo projeto (dono da venda, vínculo ou empresa inteira).
+func (q *Queries) TicketPhotoGet(ctx context.Context, arg TicketPhotoGetParams) (TicketPhotoGetRow, error) {
+	row := q.db.QueryRow(ctx, ticketPhotoGet,
+		arg.ID,
+		arg.Project,
+		arg.Customer,
+		arg.Owner,
+		arg.Member,
+	)
+	var i TicketPhotoGetRow
+	err := row.Scan(
+		&i.ID,
+		&i.OriginalName,
+		&i.ContentType,
+		&i.Size,
+		&i.StorageKey,
+		&i.Status,
+		&i.TicketID,
+	)
+	return i, err
+}
+
+const ticketPhotos = `-- name: TicketPhotos :many
+SELECT id, original_name, status, created_at FROM documents
+WHERE tenant_id = app_current_tenant() AND ticket_id = $1::uuid AND status IN ('quarantined', 'verified', 'rejected')
+ORDER BY created_at, id
+LIMIT 50
+`
+
+type TicketPhotosRow struct {
+	ID           uuid.UUID
+	OriginalName string
+	Status       string
+	CreatedAt    time.Time
+}
+
+// Fotos do chamado (ADR 0033): só as que chegaram inteiras.
+func (q *Queries) TicketPhotos(ctx context.Context, ticketID uuid.UUID) ([]TicketPhotosRow, error) {
+	rows, err := q.db.Query(ctx, ticketPhotos, ticketID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TicketPhotosRow{}
+	for rows.Next() {
+		var i TicketPhotosRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OriginalName,
+			&i.Status,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ticketPhotosCount = `-- name: TicketPhotosCount :one
+SELECT count(*) FROM documents
+WHERE tenant_id = app_current_tenant() AND ticket_id = $1::uuid AND status NOT IN ('rejected', 'expired')
+  AND NOT (status = 'pending' AND upload_expires_at < now())
+`
+
+// Conta o que ocupa vaga: recusada, vencida e envio abandonado não contam.
+func (q *Queries) TicketPhotosCount(ctx context.Context, ticketID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, ticketPhotosCount, ticketID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }

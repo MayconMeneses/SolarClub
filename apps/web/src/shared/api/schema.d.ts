@@ -1720,6 +1720,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectId}/tickets/{ticketId}/photos/{photoId}/download-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                ticketId: string;
+                photoId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link de download da foto enviada pelo cliente (curto e auditado)
+         * @description PROVISÓRIO (ADR 0033). Exige `ticket.record.read` e alcance. Foto ainda não verificada → 409 `document_not_ready`.
+         */
+        post: operations["createTicketPhotoDownloadUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectId}/tickets/{ticketId}/work-orders": {
         parameters: {
             query?: never;
@@ -2036,6 +2060,75 @@ export interface paths {
          *     Resolvido ou fechado → 409 `ticket_not_active`. Limite de envios por conta (429).
          */
         post: operations["sendPortalTicketMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/tickets/{ticketId}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Portal do cliente — pedir o envio de uma foto no chamado
+         * @description PROVISÓRIO (ADR 0033). JPEG ou PNG de até 10 MB, 5 por chamado (409 `photo_limit`). Chamado de outro cliente → 404;
+         *     resolvido → 409 `ticket_not_active`. O arquivo vai com PUT no link, uma vez só.
+         */
+        post: operations["createPortalPhotoIntent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/tickets/{ticketId}/photos/{photoId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticketId: string;
+                photoId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Portal do cliente — concluir o envio da foto
+         * @description PROVISÓRIO (ADR 0033). Confere o SHA-256 e põe a foto em verificação; devolve o chamado.
+         */
+        post: operations["completePortalPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/tickets/{ticketId}/photos/{photoId}/download-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticketId: string;
+                photoId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Portal do cliente — link de download da própria foto
+         * @description PROVISÓRIO (ADR 0033). Foto de outro cliente → 404; ainda não verificada → 409 `document_not_ready`.
+         */
+        post: operations["createPortalPhotoDownloadUrl"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3250,6 +3343,33 @@ export interface components {
             work_orders: components["schemas"]["WorkOrder"][];
             /** @description Conversa com o cliente (só em chamado do portal). O cliente lê tudo o que está aqui. */
             messages: components["schemas"]["TicketMessage"][];
+            /** @description Fotos enviadas pelo cliente (só em chamado do portal). */
+            photos: components["schemas"]["TicketPhoto"][];
+        };
+        /** @enum {string} */
+        TicketPhotoStatus: "processing" | "available" | "rejected";
+        TicketPhoto: {
+            /** Format: uuid */
+            id: string;
+            original_name: string;
+            status: components["schemas"]["TicketPhotoStatus"];
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @enum {string} */
+        TicketPhotoContentType: "image/jpeg" | "image/png";
+        TicketPhotoCreate: {
+            original_name: string;
+            content_type: components["schemas"]["TicketPhotoContentType"];
+            /** Format: int64 */
+            size: number;
+        };
+        TicketPhotoIntent: {
+            /** Format: uuid */
+            id: string;
+            upload_url: string;
+            /** Format: date-time */
+            expires_at: string;
         };
         TicketList: {
             items: components["schemas"]["Ticket"][];
@@ -3312,6 +3432,7 @@ export interface components {
             /** Format: date-time */
             created_at: string;
             messages: components["schemas"]["PortalTicketMessage"][];
+            photos: components["schemas"]["TicketPhoto"][];
         };
         PortalTicketList: {
             items: components["schemas"]["PortalTicket"][];
@@ -6438,6 +6559,40 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    createTicketPhotoDownloadUrl: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                ticketId: string;
+                photoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Link temporário. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadUrl"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
     createTicketWorkOrder: {
         parameters: {
             query?: never;
@@ -6921,6 +7076,115 @@ export interface operations {
             409: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
             429: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createPortalPhotoIntent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketPhotoCreate"];
+            };
+        };
+        responses: {
+            /** @description Link de envio. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketPhotoIntent"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    completePortalPhoto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                ticketId: string;
+                photoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentComplete"];
+            };
+        };
+        responses: {
+            /** @description Chamado com a foto em verificação. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalTicket"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createPortalPhotoDownloadUrl: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                ticketId: string;
+                photoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Link temporário. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadUrl"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

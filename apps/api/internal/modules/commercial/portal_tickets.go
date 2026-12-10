@@ -232,6 +232,9 @@ func portalTickets(ctx context.Context, q *dbgen.Queries, customer uuid.UUID, on
 	for _, t := range rows {
 		x := apitypes.PortalTicket{Id: t.ID, ProjectId: t.ProjectID, ProjectName: t.ProjectName, Title: t.Title,
 			Description: t.Description, Status: portalStatus(t.Status), CreatedAt: t.CreatedAt, Messages: []apitypes.PortalTicketMessage{}}
+		if x.Photos, err = ticketPhotos(ctx, q, t.ID); err != nil {
+			return nil, err
+		}
 		msgs, err := q.TicketMessages(ctx, t.ID)
 		if err != nil {
 			return nil, err

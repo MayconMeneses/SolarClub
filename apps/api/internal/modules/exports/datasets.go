@@ -35,7 +35,7 @@ var dataSets = []dataset{
 		"ref_id, ref_label, occurred_at", "id"),
 	table("oportunidade_tarefas.csv", "opportunity_tasks", "id, opportunity_id, title, due_date, assignee_membership_id, status, "+
 		"completed_at, completed_by_membership_id, created_by_membership_id, created_at", "id"),
-	table("documentos.csv", "documents", "id, opportunity_id, kind, original_name, content_type, size, sha256, status, "+
+	table("documentos.csv", "documents", "id, opportunity_id, ticket_id, kind, original_name, content_type, size, sha256, status, "+
 		"reject_reason, uploaded_by_membership_id, created_at, uploaded_at, verified_at", "id"),
 	table("propostas.csv", "proposals", "id, opportunity_id, code, title, created_by_membership_id, created_at", "id"),
 	table("proposta_versoes.csv", "proposal_versions", "id, proposal_id, number, status, revision, valid_until, notes, "+

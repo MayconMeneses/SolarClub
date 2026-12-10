@@ -2,9 +2,9 @@
 
 -- name: DocCreate :exec
 INSERT INTO documents (id, tenant_id, opportunity_id, kind, original_name, content_type, declared_size, storage_key,
-                       uploaded_by_membership_id, upload_expires_at)
+                       uploaded_by_membership_id, upload_expires_at, ticket_id)
 VALUES (@id, app_current_tenant(), @opportunity_id, @kind, @original_name, @content_type, @declared_size,
-        @storage_key, @uploaded_by_membership_id, @upload_expires_at);
+        @storage_key, @uploaded_by_membership_id, @upload_expires_at, sqlc.narg(ticket_id));
 
 -- name: DocGet :one
 SELECT d.id, d.opportunity_id, d.kind, d.original_name, d.content_type, d.declared_size, d.size, d.sha256, d.storage_key,
@@ -15,7 +15,8 @@ JOIN opportunities o ON o.tenant_id = d.tenant_id AND o.id = d.opportunity_id
 JOIN tenant_memberships m ON m.tenant_id = d.tenant_id AND m.id = d.uploaded_by_membership_id
 JOIN users u ON u.id = m.user_id
 LEFT JOIN document_customer_publications pub ON pub.tenant_id = d.tenant_id AND pub.document_id = d.id
-WHERE d.tenant_id = app_current_tenant() AND d.id = @id
+-- Foto de chamado (ADR 0033) não é documento comercial: só se chega a ela pelo chamado.
+WHERE d.tenant_id = app_current_tenant() AND d.id = @id AND d.ticket_id IS NULL
   AND (sqlc.narg(owner)::uuid IS NULL OR o.owner_membership_id = sqlc.narg(owner)::uuid)
   -- Escopo de projeto (ADR 0019 H33): só documento da oportunidade de origem de projeto vinculado, e só dos tipos
   -- liberados para o acesso técnico.
@@ -36,7 +37,7 @@ FROM documents d
 JOIN tenant_memberships m ON m.tenant_id = d.tenant_id AND m.id = d.uploaded_by_membership_id
 JOIN users u ON u.id = m.user_id
 LEFT JOIN document_customer_publications pub ON pub.tenant_id = d.tenant_id AND pub.document_id = d.id
-WHERE d.tenant_id = app_current_tenant() AND d.opportunity_id = @opportunity_id AND d.status <> 'expired'
+WHERE d.tenant_id = app_current_tenant() AND d.opportunity_id = @opportunity_id AND d.status <> 'expired' AND d.ticket_id IS NULL
   AND NOT (d.status = 'pending' AND d.upload_expires_at < now())
   AND (sqlc.narg(kinds)::text[] IS NULL OR d.kind = ANY (sqlc.narg(kinds)::text[]))
 ORDER BY d.created_at, d.id
@@ -62,3 +63,30 @@ SELECT j.opportunity_id
 FROM projects j JOIN opportunities o ON o.tenant_id = j.tenant_id AND o.id = j.opportunity_id
 WHERE j.tenant_id = app_current_tenant() AND j.id = @project_id
   AND (sqlc.narg(owner)::uuid IS NULL OR o.owner_membership_id = sqlc.narg(owner)::uuid);
+
+-- Fotos do chamado (ADR 0033): só as que chegaram inteiras.
+-- name: TicketPhotos :many
+SELECT id, original_name, status, created_at FROM documents
+WHERE tenant_id = app_current_tenant() AND ticket_id = @ticket_id::uuid AND status IN ('quarantined', 'verified', 'rejected')
+ORDER BY created_at, id
+LIMIT 50;
+
+-- Conta o que ocupa vaga: recusada, vencida e envio abandonado não contam.
+-- name: TicketPhotosCount :one
+SELECT count(*) FROM documents
+WHERE tenant_id = app_current_tenant() AND ticket_id = @ticket_id::uuid AND status NOT IN ('rejected', 'expired')
+  AND NOT (status = 'pending' AND upload_expires_at < now());
+
+-- Alcance: cliente (portal), ou equipe pelo projeto (dono da venda, vínculo ou empresa inteira).
+-- name: TicketPhotoGet :one
+SELECT d.id, d.original_name, d.content_type, d.size, d.storage_key, d.status, t.id AS ticket_id
+FROM documents d
+JOIN service_tickets t ON t.tenant_id = d.tenant_id AND t.id = d.ticket_id
+JOIN projects p ON p.tenant_id = t.tenant_id AND p.id = t.project_id
+JOIN opportunities o ON o.tenant_id = p.tenant_id AND o.id = p.opportunity_id
+WHERE d.tenant_id = app_current_tenant() AND d.id = @id AND t.opened_via = 'portal'
+  AND (sqlc.narg(project)::uuid IS NULL OR p.id = sqlc.narg(project)::uuid)
+  AND (sqlc.narg(customer)::uuid IS NULL OR p.customer_id = sqlc.narg(customer)::uuid)
+  AND (sqlc.narg(owner)::uuid IS NULL OR o.owner_membership_id = sqlc.narg(owner)::uuid)
+  AND (sqlc.narg(member)::uuid IS NULL OR EXISTS (SELECT 1 FROM project_members pm
+       WHERE pm.tenant_id = p.tenant_id AND pm.project_id = p.id AND pm.membership_id = sqlc.narg(member)::uuid));

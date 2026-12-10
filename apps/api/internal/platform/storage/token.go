@@ -22,6 +22,9 @@ const (
 	PurposeDownload Purpose = 2
 	// PurposeCustomerDownload: download pelo portal do cliente (ADR 0031); revalida a publicação ao baixar.
 	PurposeCustomerDownload Purpose = 3
+	// Foto do chamado (ADR 0033): envio pelo cliente e download pela equipe, cada um com a sua revalidação.
+	PurposeCustomerUpload      Purpose = 4
+	PurposeTicketPhotoDownload Purpose = 5
 )
 
 // Claims são os dados carregados pelo link.

@@ -28,7 +28,7 @@ SELECT id FROM tenant_memberships
 WHERE tenant_id = app_current_tenant() AND user_id = @user_id AND status = 'active';
 
 -- name: DocOpportunity :one
-SELECT opportunity_id, original_name FROM documents WHERE tenant_id = app_current_tenant() AND id = @id;
+SELECT opportunity_id, original_name, ticket_id FROM documents WHERE tenant_id = app_current_tenant() AND id = @id;
 
 -- name: CrmOpportunityOwner :one
 SELECT owner_membership_id FROM opportunities WHERE tenant_id = app_current_tenant() AND id = @id;

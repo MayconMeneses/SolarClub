@@ -127,6 +127,9 @@ func docEvent(ctx context.Context, q *dbgen.Queries, a VerifyDocumentArgs, kind 
 	if err != nil {
 		return err
 	}
+	if d.TicketID != nil {
+		return nil // foto de chamado não entra no histórico comercial (ADR 0033)
+	}
 	var actor *uuid.UUID
 	if m, err := q.MembershipOfUser(ctx, a.ActorUserID); err == nil {
 		actor = &m

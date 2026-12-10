@@ -14,7 +14,7 @@ Tudo é fictício e roda só neste computador, no banco próprio `solar_demo`.
    - Projetos, "Usina 12 kWp no telhado": itens vendidos, instalação concluída com checklist, números de série e custos.
    - Agenda: a visita de amanhã no Mercado Bom Preço.
 2. **Carla, cliente** (`cliente@demo.test`), em janela anônima ou no celular ao lado
-   - O portal: projeto, contrato para baixar e chamados. Peça para alguém abrir um chamado.
+   - O portal: projeto, contrato para baixar e chamados. Peça para alguém abrir um chamado e anexar uma foto.
 3. **Paula, pós-venda** (`posvenda@demo.test`)
    - Chamados: "Cliente aguarda resposta". Responda e atualize a janela da Carla.
 4. **Tiago, técnico** (`tecnico@demo.test`)

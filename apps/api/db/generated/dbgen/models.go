@@ -177,6 +177,7 @@ type Document struct {
 	CreatedAt              time.Time
 	UploadedAt             *time.Time
 	VerifiedAt             *time.Time
+	TicketID               *uuid.UUID
 }
 
 type DocumentCustomerPublication struct {

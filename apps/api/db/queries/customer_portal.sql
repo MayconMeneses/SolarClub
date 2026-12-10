@@ -104,7 +104,7 @@ ORDER BY (t.status IN ('resolved', 'closed')), t.created_at DESC, t.id
 LIMIT 100;
 
 -- name: PortalTicketLock :one
-SELECT t.id, t.status FROM service_tickets t
+SELECT t.id, t.status, t.project_id FROM service_tickets t
 JOIN projects p ON p.tenant_id = t.tenant_id AND p.id = t.project_id
 WHERE t.tenant_id = app_current_tenant() AND t.id = @id AND t.opened_via = 'portal' AND p.customer_id = @customer_id
 FOR UPDATE OF t;

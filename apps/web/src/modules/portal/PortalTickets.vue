@@ -11,6 +11,7 @@ import UiSelect from '@/shared/ui/UiSelect.vue'
 import UiTextArea from '@/shared/ui/UiTextArea.vue'
 import UiTextField from '@/shared/ui/UiTextField.vue'
 import { portalErrorMessage, ticketErrorMessage } from './portalErrors'
+import PortalPhotos from './PortalPhotos.vue'
 
 // Chamados do cliente (ADR 0032): abrir, acompanhar e conversar com a empresa.
 type Schemas = components['schemas']
@@ -25,7 +26,12 @@ const statusLabel: Record<Ticket['status'], string> = {
 
 const store = useSessionStore()
 const queryClient = useQueryClient()
-const tickets = useQuery({ queryKey: ['portal', 'tickets'], queryFn: () => call(() => api.GET('/api/v1/portal/tickets')) })
+const tickets = useQuery({
+  queryKey: ['portal', 'tickets'],
+  queryFn: () => call(() => api.GET('/api/v1/portal/tickets')),
+  // Enquanto alguma foto está em verificação, a lista é conferida de novo a cada 2 s.
+  refetchInterval: (q) => (q.state.data?.items.some((t) => t.photos.some((p) => p.status === 'processing')) ? 2000 : false),
+})
 const refresh = () => queryClient.invalidateQueries({ queryKey: ['portal', 'tickets'] })
 
 const opening = ref(false)
@@ -126,6 +132,7 @@ function submitReply(t: Ticket) {
             <p class="whitespace-pre-line break-words text-[15px] text-ink">{{ m.body }}</p>
           </li>
         </ul>
+        <PortalPhotos :ticket="t" @changed="refresh" />
         <form v-if="t.status !== 'resolved'" class="grid gap-2" novalidate @submit.prevent="submitReply(t)">
           <UiTextArea :model-value="replies[t.id] ?? ''" label="Escrever mensagem" maxlength="2000" @update:model-value="(v) => (replies[t.id] = v ?? '')" />
           <UiAlert v-if="replyFailure[t.id]" tone="danger">{{ replyFailure[t.id] }}</UiAlert>

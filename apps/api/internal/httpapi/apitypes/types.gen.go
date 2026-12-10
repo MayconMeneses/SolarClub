@@ -326,19 +326,19 @@ func (e DocumentStatus) Valid() bool {
 
 // Defines values for DocumentContentType.
 const (
-	Applicationpdf DocumentContentType = "application/pdf"
-	Imagejpeg      DocumentContentType = "image/jpeg"
-	Imagepng       DocumentContentType = "image/png"
+	DocumentContentTypeApplicationpdf DocumentContentType = "application/pdf"
+	DocumentContentTypeImagejpeg      DocumentContentType = "image/jpeg"
+	DocumentContentTypeImagepng       DocumentContentType = "image/png"
 )
 
 // Valid indicates whether the value is a known member of the DocumentContentType enum.
 func (e DocumentContentType) Valid() bool {
 	switch e {
-	case Applicationpdf:
+	case DocumentContentTypeApplicationpdf:
 		return true
-	case Imagejpeg:
+	case DocumentContentTypeImagejpeg:
 		return true
-	case Imagepng:
+	case DocumentContentTypeImagepng:
 		return true
 	default:
 		return false
@@ -1017,6 +1017,45 @@ func (e TicketEventKind) Valid() bool {
 	case TicketEventKindWorkOrderStatusChanged:
 		return true
 	case TicketEventKindWorkOrderUpdated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TicketPhotoContentType.
+const (
+	TicketPhotoContentTypeImagejpeg TicketPhotoContentType = "image/jpeg"
+	TicketPhotoContentTypeImagepng  TicketPhotoContentType = "image/png"
+)
+
+// Valid indicates whether the value is a known member of the TicketPhotoContentType enum.
+func (e TicketPhotoContentType) Valid() bool {
+	switch e {
+	case TicketPhotoContentTypeImagejpeg:
+		return true
+	case TicketPhotoContentTypeImagepng:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TicketPhotoStatus.
+const (
+	TicketPhotoStatusAvailable  TicketPhotoStatus = "available"
+	TicketPhotoStatusProcessing TicketPhotoStatus = "processing"
+	TicketPhotoStatusRejected   TicketPhotoStatus = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the TicketPhotoStatus enum.
+func (e TicketPhotoStatus) Valid() bool {
+	switch e {
+	case TicketPhotoStatusAvailable:
+		return true
+	case TicketPhotoStatusProcessing:
+		return true
+	case TicketPhotoStatusRejected:
 		return true
 	default:
 		return false
@@ -1778,6 +1817,7 @@ type PortalTicket struct {
 	Description string                `json:"description"`
 	Id          openapi_types.UUID    `json:"id"`
 	Messages    []PortalTicketMessage `json:"messages"`
+	Photos      []TicketPhoto         `json:"photos"`
 	ProjectId   openapi_types.UUID    `json:"project_id"`
 	ProjectName string                `json:"project_name"`
 
@@ -2343,15 +2383,18 @@ type Ticket struct {
 	NextActionDue *openapi_types.Date `json:"next_action_due"`
 	OpenedVia     TicketChannel       `json:"opened_via"`
 	Overdue       bool                `json:"overdue"`
-	Priority      TicketPriority      `json:"priority"`
-	ProjectId     openapi_types.UUID  `json:"project_id"`
-	Resolution    *string             `json:"resolution"`
-	ResolvedAt    *time.Time          `json:"resolved_at"`
-	Status        TicketStatus        `json:"status"`
-	Title         string              `json:"title"`
-	UpdatedAt     time.Time           `json:"updated_at"`
-	Version       int                 `json:"version"`
-	WorkOrders    []WorkOrder         `json:"work_orders"`
+
+	// Photos Fotos enviadas pelo cliente (só em chamado do portal).
+	Photos     []TicketPhoto      `json:"photos"`
+	Priority   TicketPriority     `json:"priority"`
+	ProjectId  openapi_types.UUID `json:"project_id"`
+	Resolution *string            `json:"resolution"`
+	ResolvedAt *time.Time         `json:"resolved_at"`
+	Status     TicketStatus       `json:"status"`
+	Title      string             `json:"title"`
+	UpdatedAt  time.Time          `json:"updated_at"`
+	Version    int                `json:"version"`
+	WorkOrders []WorkOrder        `json:"work_orders"`
 }
 
 // TicketAsset defines model for TicketAsset.
@@ -2440,6 +2483,34 @@ type TicketOverview struct {
 type TicketOverviewList struct {
 	Items []TicketOverview `json:"items"`
 }
+
+// TicketPhoto defines model for TicketPhoto.
+type TicketPhoto struct {
+	CreatedAt    time.Time          `json:"created_at"`
+	Id           openapi_types.UUID `json:"id"`
+	OriginalName string             `json:"original_name"`
+	Status       TicketPhotoStatus  `json:"status"`
+}
+
+// TicketPhotoContentType defines model for TicketPhotoContentType.
+type TicketPhotoContentType string
+
+// TicketPhotoCreate defines model for TicketPhotoCreate.
+type TicketPhotoCreate struct {
+	ContentType  TicketPhotoContentType `json:"content_type"`
+	OriginalName string                 `json:"original_name"`
+	Size         int64                  `json:"size"`
+}
+
+// TicketPhotoIntent defines model for TicketPhotoIntent.
+type TicketPhotoIntent struct {
+	ExpiresAt time.Time          `json:"expires_at"`
+	Id        openapi_types.UUID `json:"id"`
+	UploadUrl string             `json:"upload_url"`
+}
+
+// TicketPhotoStatus defines model for TicketPhotoStatus.
+type TicketPhotoStatus string
 
 // TicketPriority defines model for TicketPriority.
 type TicketPriority string
@@ -2762,6 +2833,24 @@ type SendPortalTicketMessageParams struct {
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
 
+// CreatePortalPhotoIntentParams defines parameters for CreatePortalPhotoIntent.
+type CreatePortalPhotoIntentParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// CompletePortalPhotoParams defines parameters for CompletePortalPhoto.
+type CompletePortalPhotoParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// CreatePortalPhotoDownloadUrlParams defines parameters for CreatePortalPhotoDownloadUrl.
+type CreatePortalPhotoDownloadUrlParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
 // ListProjectsParams defines parameters for ListProjects.
 type ListProjectsParams struct {
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
@@ -2936,6 +3025,12 @@ type SendTicketMessageParams struct {
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
 
+// CreateTicketPhotoDownloadUrlParams defines parameters for CreateTicketPhotoDownloadUrl.
+type CreateTicketPhotoDownloadUrlParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
 // CreateTicketWorkOrderParams defines parameters for CreateTicketWorkOrder.
 type CreateTicketWorkOrderParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
@@ -3031,6 +3126,12 @@ type OpenPortalTicketJSONRequestBody = PortalTicketCreate
 
 // SendPortalTicketMessageJSONRequestBody defines body for SendPortalTicketMessage for application/json ContentType.
 type SendPortalTicketMessageJSONRequestBody = TicketMessageCreate
+
+// CreatePortalPhotoIntentJSONRequestBody defines body for CreatePortalPhotoIntent for application/json ContentType.
+type CreatePortalPhotoIntentJSONRequestBody = TicketPhotoCreate
+
+// CompletePortalPhotoJSONRequestBody defines body for CompletePortalPhoto for application/json ContentType.
+type CompletePortalPhotoJSONRequestBody = DocumentComplete
 
 // RegisterProjectAssetJSONRequestBody defines body for RegisterProjectAsset for application/json ContentType.
 type RegisterProjectAssetJSONRequestBody = AssetCreate

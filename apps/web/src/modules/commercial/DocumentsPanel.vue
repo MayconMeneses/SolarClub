@@ -8,6 +8,7 @@ import { useSessionStore } from '@/shared/session/store'
 import UiAlert from '@/shared/ui/UiAlert.vue'
 import UiButton from '@/shared/ui/UiButton.vue'
 import UiSelect from '@/shared/ui/UiSelect.vue'
+import { putFile, sha256Hex } from '@/shared/upload'
 import { commercialError } from './errors'
 import { formatDateTime } from './format'
 
@@ -75,11 +76,6 @@ const file = ref<File | null>(null)
 const input = ref<HTMLInputElement | null>(null)
 const problem = ref('')
 
-async function sha256Hex(f: File): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', await f.arrayBuffer())
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
-}
-
 const upload = useMutation({
   mutationFn: async (f: File) => {
     const contentType = allowed[f.type]!
@@ -92,13 +88,7 @@ const upload = useMutation({
             body,
           }),
     )
-    let res: Response
-    try {
-      res = await fetch(intent.upload_url, { method: 'PUT', body: f, headers: { 'Content-Type': contentType }, credentials: 'omit' })
-    } catch {
-      throw new ApiError(0, 'network', 'Sem conexão com o servidor.')
-    }
-    if (!res.ok) throw new ApiError(res.status, 'upload_failed', 'Envio recusado.')
+    await putFile(intent.upload_url, f, contentType)
     return call(() =>
       api.POST('/api/v1/documents/{documentId}/complete', {
         params: { path: { documentId: intent.document.id }, header: store.csrfHeader() },

@@ -24,18 +24,19 @@ func (q *Queries) CrmOpportunityOwner(ctx context.Context, id uuid.UUID) (uuid.U
 }
 
 const docOpportunity = `-- name: DocOpportunity :one
-SELECT opportunity_id, original_name FROM documents WHERE tenant_id = app_current_tenant() AND id = $1
+SELECT opportunity_id, original_name, ticket_id FROM documents WHERE tenant_id = app_current_tenant() AND id = $1
 `
 
 type DocOpportunityRow struct {
 	OpportunityID uuid.UUID
 	OriginalName  string
+	TicketID      *uuid.UUID
 }
 
 func (q *Queries) DocOpportunity(ctx context.Context, id uuid.UUID) (DocOpportunityRow, error) {
 	row := q.db.QueryRow(ctx, docOpportunity, id)
 	var i DocOpportunityRow
-	err := row.Scan(&i.OpportunityID, &i.OriginalName)
+	err := row.Scan(&i.OpportunityID, &i.OriginalName, &i.TicketID)
 	return i, err
 }
 

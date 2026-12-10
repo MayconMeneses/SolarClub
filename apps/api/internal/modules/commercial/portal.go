@@ -49,6 +49,9 @@ func (h *Handlers) MountPortal(r chi.Router, portalSession func(http.Handler) ht
 		r.Get("/portal/tickets", h.listPortalTickets)
 		r.Post("/portal/tickets", h.openPortalTicket)
 		r.Post("/portal/tickets/{ticketId}/messages", h.sendPortalTicketMessage)
+		r.Post("/portal/tickets/{ticketId}/photos", h.createPortalPhotoIntent)
+		r.Post("/portal/tickets/{ticketId}/photos/{photoId}/complete", h.completePortalPhoto)
+		r.Post("/portal/tickets/{ticketId}/photos/{photoId}/download-url", h.createPortalPhotoDownloadURL)
 	})
 }
 
@@ -515,7 +518,7 @@ func portalLinkDocument(ctx context.Context, q *dbgen.Queries, c storage.Claims)
 	}
 	d, err := q.PortalDocumentGet(ctx, dbgen.PortalDocumentGetParams{ID: c.DocumentID, CustomerID: acct.CustomerID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return servedDoc{}, errBadLink
+		return photoLinkDocument(ctx, q, dbgen.TicketPhotoGetParams{ID: c.DocumentID, Customer: &acct.CustomerID})
 	}
 	if err != nil {
 		return servedDoc{}, err

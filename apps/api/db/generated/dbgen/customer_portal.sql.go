@@ -421,7 +421,7 @@ func (q *Queries) PortalProjects(ctx context.Context, customerID uuid.UUID) ([]P
 }
 
 const portalTicketLock = `-- name: PortalTicketLock :one
-SELECT t.id, t.status FROM service_tickets t
+SELECT t.id, t.status, t.project_id FROM service_tickets t
 JOIN projects p ON p.tenant_id = t.tenant_id AND p.id = t.project_id
 WHERE t.tenant_id = app_current_tenant() AND t.id = $1 AND t.opened_via = 'portal' AND p.customer_id = $2
 FOR UPDATE OF t
@@ -433,14 +433,15 @@ type PortalTicketLockParams struct {
 }
 
 type PortalTicketLockRow struct {
-	ID     uuid.UUID
-	Status string
+	ID        uuid.UUID
+	Status    string
+	ProjectID uuid.UUID
 }
 
 func (q *Queries) PortalTicketLock(ctx context.Context, arg PortalTicketLockParams) (PortalTicketLockRow, error) {
 	row := q.db.QueryRow(ctx, portalTicketLock, arg.ID, arg.CustomerID)
 	var i PortalTicketLockRow
-	err := row.Scan(&i.ID, &i.Status)
+	err := row.Scan(&i.ID, &i.Status, &i.ProjectID)
 	return i, err
 }
 

@@ -150,3 +150,17 @@ Primeira escrita de texto livre por alguém de fora da empresa. **Também entra 
 - 11 mutações, todas detectadas: filtros de cliente e de origem, projeto não conferido, limites, mensagem em encerrado,
   conversa em chamado interno, texto do cliente alterado e origem forjada.
 - O texto do cliente é mostrado com interpolação do Vue, sem HTML.
+
+## 8. Adendo de 2026-12-10 — foto no chamado (ADR 0033)
+- Superfícies novas: pedir, concluir e baixar foto (conta de portal) e baixar (equipe), mais dois propósitos de link
+  assinado. As rotas entram sozinhas no teste que percorre todas.
+- Isolamento (`TestTicketPhotoIsolation`): outro cliente, outra empresa, vendedor e foto pedida por outro chamado são
+  recusados.
+- Links (`TestTicketPhotoLinksAreRevalidated`): conta revogada não baixa nem envia com link já emitido; link de envio
+  não serve para baixar.
+- Separação (`TestTicketPhotoFullPath`): a foto não aparece nos documentos, no histórico da venda nem na publicação.
+- Abuso (`TestTicketPhotoLimitsAndRejection`): tipo, tamanho, 5 por chamado, checksum, arquivo que não é imagem e chamado
+  resolvido.
+- Banco (`TestTicketPhotoDatabaseGuards`): as mesmas regras por SQL.
+- 13 mutações, todas detectadas. Migration subida, descida e subida.
+- Aberto: metadados (EXIF) não são removidos e o antivírus real continua pendente.

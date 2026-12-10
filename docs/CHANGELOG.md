@@ -1,5 +1,13 @@
 # Histórico de mudanças
 
+## 2026-12-10 — Foto no chamado do portal (ADR 0033, migration 00033)
+- Cliente: no chamado, envia fotos (JPG ou PNG, até 10 MB, 5 por chamado) e baixa as próprias.
+- Equipe: vê e baixa a foto na conversa do chamado. Ela não entra nos documentos da venda.
+- `documentos.csv` da exportação ganhou a coluna `ticket_id`. Contrato da API em 0.22.0.
+- Evidência: Go com banco, 9 pacotes ok, com 5 testes novos e 13 mutações detectadas; migration subida, descida e
+  subida; Vitest 83, typecheck e lint PASS; E2E em Chromium, celular e WebKit com 75 PASS e Firefox com 25 PASS (os
+  pulados são os testes de captura de tela).
+
 ## 2026-12-10 — Tela inicial mostra o que pede atenção
 - Saiu o texto desatualizado e a lista de permissões aberta. Entraram, conforme o acesso de cada um: pendências
   comerciais, atendimento pós-venda, pendências atrasadas dos projetos e próximos dias de campo. As permissões ficam

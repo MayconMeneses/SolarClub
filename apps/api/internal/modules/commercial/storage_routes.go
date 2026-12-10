@@ -36,35 +36,27 @@ func (h *Handlers) MountStorage(r chi.Router) {
 
 var errBadLink = errors.New("commercial: link inválido")
 
-func (h *Handlers) linkClaims(w http.ResponseWriter, r *http.Request, purpose storage.Purpose) (storage.Claims, bool) {
+func (h *Handlers) uploadDocumentContent(w http.ResponseWriter, r *http.Request) {
 	if h.documentsOff(w, r) {
-		return storage.Claims{}, false
+		return
 	}
-	c, err := h.Storage.Signer.Verify(chi.URLParam(r, "token"), purpose, time.Now())
+	// Link da equipe ou da foto do cliente (ADR 0033): o propósito assinado decide qual revalidação vale.
+	tok, now := chi.URLParam(r, "token"), time.Now()
+	c, err := h.Storage.Signer.Verify(tok, storage.PurposeUpload, now)
+	reach := staffLinkUpload
+	if err != nil {
+		c, err = h.Storage.Signer.Verify(tok, storage.PurposeCustomerUpload, now)
+		reach = customerLinkUpload
+	}
 	if err != nil {
 		httpserver.WriteProblem(w, r, http.StatusForbidden, "invalid_link", "Link inválido ou vencido. Peça um novo.")
-		return c, false
-	}
-	return c, true
-}
-
-func (h *Handlers) uploadDocumentContent(w http.ResponseWriter, r *http.Request) {
-	c, ok := h.linkClaims(w, r, storage.PurposeUpload)
-	if !ok {
 		return
 	}
 	var status int
 	var code, title string
-	err := database.InTenantTx(r.Context(), h.Pool, c.TenantID, c.UserID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
-		a, err := authorizeProject(ctx, q, "document.file.upload")
-		if errors.Is(err, errDenied) || errors.Is(err, authorization.ErrNoActiveMembership) {
-			return errBadLink
-		}
-		if err != nil {
+	err = database.InTenantTx(r.Context(), h.Pool, c.TenantID, c.UserID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
+		if err := reach(ctx, q, c); err != nil {
 			return err
-		}
-		if _, err := reachDocumentIn(ctx, q, uploadReachFor(a), c.DocumentID); err != nil {
-			return errBadLink
 		}
 		d, err := q.DocLock(ctx, c.DocumentID)
 		if err != nil {
@@ -136,6 +128,11 @@ func (h *Handlers) downloadDocumentContent(w http.ResponseWriter, r *http.Reques
 		c, err = h.Storage.Signer.Verify(tok, storage.PurposeCustomerDownload, now)
 		portal = err == nil
 	}
+	ticketPhoto := false
+	if err != nil {
+		c, err = h.Storage.Signer.Verify(tok, storage.PurposeTicketPhotoDownload, now)
+		ticketPhoto = err == nil
+	}
 	if err != nil {
 		httpserver.WriteProblem(w, r, http.StatusForbidden, "invalid_link", "Link inválido ou vencido. Peça um novo.")
 		return
@@ -144,9 +141,12 @@ func (h *Handlers) downloadDocumentContent(w http.ResponseWriter, r *http.Reques
 	var body io.ReadCloser
 	err = database.InTenantTx(r.Context(), h.Pool, c.TenantID, c.UserID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
 		var err error
-		if portal {
+		switch {
+		case portal:
 			d, err = portalLinkDocument(ctx, q, c)
-		} else {
+		case ticketPhoto:
+			d, err = staffLinkPhoto(ctx, q, c)
+		default:
 			d, err = staffLinkDocument(ctx, q, c)
 		}
 		if err != nil {
@@ -177,6 +177,21 @@ func (h *Handlers) downloadDocumentContent(w http.ResponseWriter, r *http.Reques
 	}
 	w.WriteHeader(http.StatusOK)
 	_, _ = io.Copy(w, body)
+}
+
+// staffLinkUpload revalida a permissão da equipe ao receber o arquivo.
+func staffLinkUpload(ctx context.Context, q *dbgen.Queries, c storage.Claims) error {
+	a, err := authorizeProject(ctx, q, "document.file.upload")
+	if errors.Is(err, errDenied) || errors.Is(err, authorization.ErrNoActiveMembership) {
+		return errBadLink
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := reachDocumentIn(ctx, q, uploadReachFor(a), c.DocumentID); err != nil {
+		return errBadLink
+	}
+	return nil
 }
 
 // staffLinkDocument revalida a permissão da equipe ao baixar (comportamento anterior ao portal).

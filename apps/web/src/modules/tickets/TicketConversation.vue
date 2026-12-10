@@ -8,6 +8,7 @@ import UiAlert from '@/shared/ui/UiAlert.vue'
 import UiButton from '@/shared/ui/UiButton.vue'
 import UiTextArea from '@/shared/ui/UiTextArea.vue'
 import { isClosed, ticketError } from './labels'
+import TicketPhotoList from './TicketPhotoList.vue'
 
 // Conversa com o cliente em chamado aberto pelo portal (ADR 0032). O cliente lê tudo o que for escrito aqui; nota
 // interna e resolução continuam só da equipe, e a tela diz isso.
@@ -31,6 +32,12 @@ const send = useMutation({
   },
   onError: (err) => (failure.value = ticketError(err, 'Não foi possível enviar a mensagem.')),
 })
+const photoLink = (photoId: string) =>
+  call(() =>
+    api.POST('/api/v1/projects/{projectId}/tickets/{ticketId}/photos/{photoId}/download-url', {
+      params: { path: { projectId: props.projectId, ticketId: props.ticket.id, photoId }, header: store.csrfHeader() },
+    }),
+  )
 function submit() {
   if (!text.value.trim()) {
     failure.value = 'Escreva a mensagem.'
@@ -50,6 +57,7 @@ function submit() {
         <p class="whitespace-pre-line break-words text-[15px] text-ink">{{ m.body }}</p>
       </li>
     </ul>
+    <TicketPhotoList :title="ticket.title" :photos="ticket.photos" :link="photoLink" />
     <form v-if="canWrite && !isClosed(ticket.status)" class="grid gap-2" novalidate @submit.prevent="submit">
       <UiTextArea v-model="text" label="Resposta ao cliente" maxlength="2000" />
       <p class="text-xs text-ink-muted">O cliente lê esta resposta no portal. Observações e resolução continuam só da equipe: conte o desfecho aqui antes de resolver.</p>

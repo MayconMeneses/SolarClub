@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/shared/api/client'
-import { ticketErrorMessage } from './portalErrors'
+import { photoErrorMessage, ticketErrorMessage } from './portalErrors'
 
 describe('erros ao enviar chamado (ADR 0032)', () => {
   it.each([
@@ -14,4 +14,16 @@ describe('erros ao enviar chamado (ADR 0032)', () => {
     expect(ticketErrorMessage(new ApiError(status, code, 'x'))).toContain(text)
   })
   it('sem erro, sem mensagem', () => expect(ticketErrorMessage(null)).toBe(''))
+})
+
+describe('erros ao enviar foto (ADR 0033)', () => {
+  it.each([
+    [409, 'photo_limit', 'já tem 5 fotos'],
+    [422, 'checksum_mismatch', 'incompleta'],
+    [422, 'validation_failed', 'JPG ou PNG'],
+    [503, 'documents_unavailable', 'não está disponível neste ambiente'],
+    [500, 'internal', 'Tente de novo'],
+  ])('%i %s', (status, code, text) => {
+    expect(photoErrorMessage(new ApiError(status, code, 'x'))).toContain(text)
+  })
 })

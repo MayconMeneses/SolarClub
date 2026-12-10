@@ -37,3 +37,18 @@ export function ticketErrorMessage(err: unknown): string {
   if (err.status === 422) return 'Confira o texto: ele não pode ficar vazio nem passar do tamanho.'
   return fallback
 }
+
+/** Enviar foto no chamado (ADR 0033). */
+export function photoErrorMessage(err: unknown): string {
+  const fallback = 'Não foi possível enviar a foto agora. Tente de novo.'
+  if (!(err instanceof ApiError)) return err ? fallback : ''
+  if (err.status === 0) return 'Sem conexão com o servidor. Verifique a internet e tente de novo.'
+  if (err.code === 'photo_limit') return 'Este chamado já tem 5 fotos, que é o máximo.'
+  if (err.code === 'ticket_not_active') return 'Este chamado já foi resolvido. Se o problema voltou, abra um novo.'
+  if (err.code === 'checksum_mismatch') return 'A foto chegou incompleta. Envie de novo.'
+  if (err.status === 422) return 'Envie a foto em JPG ou PNG, com até 10 MB.'
+  if (err.status === 429) return 'Muitos envios seguidos. Aguarde alguns minutos e tente de novo.'
+  if (err.status === 404) return 'Este chamado não está mais disponível.'
+  if (err.status === 503) return 'O envio de fotos ainda não está disponível neste ambiente.'
+  return fallback
+}

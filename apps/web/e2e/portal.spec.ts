@@ -110,6 +110,17 @@ test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ pag
   await expect(ticket).toHaveCount(1)
   await expect(ticket.getByTestId('portal-ticket-status')).toHaveText('Recebido')
 
+  // O cliente anexa uma foto; depois de verificada, fica disponível (ADR 0033).
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from(`foto sintetica ${tag}`)])
+  const photoInput = ticket.getByLabel('Foto do problema (JPG ou PNG, até 10 MB)')
+  await photoInput.setInputFiles({ name: 'nota.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') })
+  await ticket.getByRole('button', { name: `Enviar foto em ${title}` }).click()
+  await expect(ticket.getByText('Envie a foto em JPG ou PNG.')).toBeVisible()
+  await photoInput.setInputFiles({ name: `inversor-${tag}.png`, mimeType: 'image/png', buffer: png })
+  await ticket.getByRole('button', { name: `Enviar foto em ${title}` }).click()
+  await expect(ticket.getByTestId('photo-available')).toBeVisible({ timeout: 30_000 })
+  await expect(ticket.getByText('Envie a foto em JPG ou PNG.')).toHaveCount(0)
+
   // A equipe vê que o cliente espera, responde pelo projeto e registra uma observação interna.
   await page.getByRole('link', { name: 'Chamados' }).click()
   const row = page.getByTestId('tickets-active').locator('li', { hasText: title })
@@ -119,6 +130,8 @@ test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ pag
   await expect(page).toHaveURL(new RegExp(projectId))
   const staffTicket = page.getByTestId('tickets').locator('> li', { hasText: title })
   await expect(staffTicket).toContainText('Portal do cliente')
+  const [photo] = await Promise.all([page.waitForEvent('download'), staffTicket.getByRole('button', { name: `Baixar foto inversor-${tag}.png` }).click()])
+  expect(readFileSync(await photo.path())).toEqual(png)
   await staffTicket.getByLabel('Resposta ao cliente').fill('Vamos aí amanhã às 9h.')
   await staffTicket.getByRole('button', { name: 'Enviar ao cliente' }).click()
   await expect(staffTicket.getByTestId('ticket-conversation')).toContainText('Vamos aí amanhã às 9h.')
