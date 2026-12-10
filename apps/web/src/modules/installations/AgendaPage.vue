@@ -9,6 +9,7 @@ import { installationError, periodLabel, statusLabel } from './labels'
 // Agenda de campo (ADR 0023): próximos 30 dias, no alcance de quem vê (empresa, próprias vendas ou vinculados).
 const agenda = useQuery({
   queryKey: ['agenda'],
+  refetchOnMount: 'always', // o Início usa o mesmo cache; aqui a lista nunca pode abrir velha
   queryFn: () => call(() => api.GET('/api/v1/agenda')),
 })
 const days = computed(() => {

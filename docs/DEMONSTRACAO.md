@@ -9,6 +9,7 @@ Tudo é fictício e roda só neste computador, no banco próprio `solar_demo`.
 
 ## O que mostrar (uns 10 minutos)
 1. **Ana, proprietária** (`proprietaria@demo.test`)
+   - Início: o que pede atenção hoje, incluindo cliente esperando resposta.
    - Oportunidades: o funil inteiro, de lead a ganho e perdido.
    - Projetos, "Usina 12 kWp no telhado": itens vendidos, instalação concluída com checklist, números de série e custos.
    - Agenda: a visita de amanhã no Mercado Bom Preço.

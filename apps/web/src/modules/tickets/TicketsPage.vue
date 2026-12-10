@@ -8,6 +8,7 @@ import { priorityLabel, statusLabel, ticketError } from './labels'
 // Chamados ativos (ADR 0026), no alcance de quem vê: empresa inteira ou só os projetos vinculados.
 const tickets = useQuery({
   queryKey: ['tickets-active'],
+  refetchOnMount: 'always', // o Início usa o mesmo cache; aqui a lista nunca pode abrir velha
   queryFn: () => call(() => api.GET('/api/v1/tickets')),
 })
 </script>

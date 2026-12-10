@@ -22,6 +22,7 @@ const rows = computed(() => list.data.value?.pages.flatMap((p) => p.items) ?? []
 const canPendings = computed(() => can('project.pending.read', 'self'))
 const overdue = useQuery({
   queryKey: ['overdue-pendings'],
+  refetchOnMount: 'always', // o Início usa o mesmo cache; aqui a lista nunca pode abrir velha
   enabled: canPendings,
   queryFn: () => call(() => api.GET('/api/v1/project-pendings/overdue')),
 })

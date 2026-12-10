@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-10 — Tela inicial mostra o que pede atenção
+- Saiu o texto desatualizado e a lista de permissões aberta. Entraram, conforme o acesso de cada um: pendências
+  comerciais, atendimento pós-venda, pendências atrasadas dos projetos e próximos dias de campo. As permissões ficam
+  recolhidas em "O que posso fazer nesta empresa". Sem mudança na API.
+- Corrigido durante o teste: Chamados abria com a cópia antiga da lista carregada no Início; agora busca sempre ao abrir.
+
 ## 2026-12-10 — Demonstração completa com dados fictícios
 - `demo.ps1 start` agora usa banco próprio (`solar_demo`) e o preenche pela API: 8 clientes em todas as etapas do funil,
   3 projetos, instalação concluída, custos, chamados e portal. `demo.ps1 reset` apaga só esse banco e recomeça.

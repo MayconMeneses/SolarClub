@@ -1,42 +1,92 @@
 <script setup lang="ts">
+import { useQuery } from '@tanstack/vue-query'
 import { computed } from 'vue'
 import ExceptionsPanel from '@/modules/commercial/ExceptionsPanel.vue'
-import { useSession } from '@/shared/session/session'
+import { formatDate } from '@/modules/commercial/format'
+import { periodLabel } from '@/modules/installations/labels'
+import { priorityLabel, statusLabel } from '@/modules/tickets/labels'
+import { api, call } from '@/shared/api/client'
 import { permissionLabel } from '@/shared/session/permissions'
+import { useSession } from '@/shared/session/session'
+import HomeList, { type HomeRow } from './HomeList.vue'
 
-const { session, canWork } = useSession()
+// Início: o que pede atenção hoje, só com o que a pessoa pode ver (o servidor decide o alcance de cada lista).
+const { session, can, canWork } = useSession()
 const permissions = computed(() => (session.value?.permissions ?? []).map((p) => ({ ...p, label: permissionLabel(p.code) })))
+
+const canSales = computed(() => canWork('opportunity.record.read'))
+const canTickets = computed(() => can('ticket.record.read', 'project'))
+const canPendings = computed(() => can('project.pending.read', 'self'))
+const canAgenda = computed(() => can('project.record.read', 'self'))
+const nothing = computed(() => !canSales.value && !canTickets.value && !canPendings.value && !canAgenda.value)
+
+// Mesmas chaves das telas completas; as duas pontas buscam de novo ao abrir (refetchOnMount), para não mostrar lista velha.
+const tickets = useQuery({ queryKey: ['tickets-active'], refetchOnMount: 'always', enabled: canTickets, queryFn: () => call(() => api.GET('/api/v1/tickets')) })
+const pendings = useQuery({ queryKey: ['overdue-pendings'], refetchOnMount: 'always', enabled: canPendings, queryFn: () => call(() => api.GET('/api/v1/project-pendings/overdue')) })
+const agenda = useQuery({ queryKey: ['agenda'], refetchOnMount: 'always', enabled: canAgenda, queryFn: () => call(() => api.GET('/api/v1/agenda')) })
+
+// Quem espera resposta vem primeiro; o resto mantém a ordem do servidor.
+const ticketRows = computed<HomeRow[]>(() =>
+  [...(tickets.data.value?.items ?? [])]
+    .sort((a, b) => Number(b.awaiting_reply) - Number(a.awaiting_reply))
+    .map((t) => ({
+      key: t.id,
+      projectId: t.project_id,
+      title: t.title,
+      detail: `${t.project_code} · ${statusLabel[t.status]} · ${priorityLabel[t.priority]}`,
+      badge: t.awaiting_reply ? 'Cliente aguarda resposta' : t.overdue ? 'Próxima ação atrasada' : undefined,
+    })),
+)
+const pendingRows = computed<HomeRow[]>(() =>
+  (pendings.data.value?.items ?? []).map((x) => ({
+    key: x.id,
+    projectId: x.project_id,
+    title: x.title,
+    detail: `${x.project_code} · ${x.responsible_name} · desde ${formatDate(x.next_action_due)}`,
+  })),
+)
+const agendaRows = computed<HomeRow[]>(() =>
+  (agenda.data.value?.items ?? []).map((e) => ({
+    key: e.visit_id,
+    projectId: e.project_id,
+    title: e.project_name,
+    detail: `${e.project_code}${e.notes ? ` · ${e.notes}` : ''}`,
+    badge: `${formatDate(e.visit_date)} · ${periodLabel[e.period]}`,
+  })),
+)
 </script>
 
 <template>
   <section>
     <h1 class="text-2xl font-semibold tracking-tight text-ink">{{ session?.active_tenant?.name }}</h1>
-    <p class="mt-1 text-[15px] text-ink-muted">Você entrou como {{ session?.user.display_name }}.</p>
+    <p class="mt-1 text-[15px] text-ink-muted">Olá, {{ session?.user.display_name }}. Veja o que precisa da sua atenção.</p>
 
-    <div class="mt-8 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-      <ExceptionsPanel v-if="canWork('opportunity.record.read')" class="lg:col-span-2" />
-      <section class="rounded-lg border border-border bg-surface p-5" aria-labelledby="next-title">
-        <h2 id="next-title" class="text-base font-semibold text-ink">O que já está disponível</h2>
-        <ul class="mt-3 flex flex-col gap-2 text-[15px] text-ink-muted">
-          <li>Entrada segura e troca entre empresas.</li>
-          <li>Gestão dos membros da empresa, para quem tem permissão.</li>
-          <li>Comercial: clientes, leads, tarefas, propostas com versões e aceite que vira projeto (versão provisória).</li>
-        </ul>
-        <p class="mt-4 text-[15px] text-ink-muted">
-          Documentos, engenharia e campo entram nas próximas versões. Nenhum dado de exemplo é mostrado aqui.
-        </p>
-      </section>
-
-      <section class="rounded-lg border border-border bg-surface p-5" aria-labelledby="access-title">
-        <h2 id="access-title" class="text-base font-semibold text-ink">Seu acesso nesta empresa</h2>
-        <p v-if="permissions.length === 0" class="mt-3 text-[15px] text-ink-muted">Nenhuma permissão atribuída.</p>
-        <ul v-else class="mt-3 flex flex-col divide-y divide-border text-[15px]" data-testid="my-permissions">
-          <li v-for="p in permissions" :key="p.code" class="flex items-baseline justify-between gap-3 py-2">
-            <span class="text-ink">{{ p.label }}</span>
-            <span class="shrink-0 text-sm text-ink-muted">{{ p.scope === 'tenant' ? 'toda a empresa' : p.scope === 'self' ? 'só os seus' : 'por projeto' }}</span>
-          </li>
-        </ul>
-      </section>
+    <p v-if="nothing" class="mt-8 text-[15px] text-ink-muted">Use o menu para abrir as telas do seu acesso.</p>
+    <div v-else class="mt-8 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-2">
+      <ExceptionsPanel v-if="canSales" />
+      <HomeList
+        v-if="canTickets" title="Atendimento pós-venda" empty="Nenhum chamado em aberto." :rows="ticketRows" more-to="tickets"
+        :pending="tickets.isPending.value" :failed="tickets.isError.value" data-testid="home-tickets" @retry="tickets.refetch()"
+      />
+      <HomeList
+        v-if="canPendings" title="Pendências atrasadas dos projetos" empty="Nenhuma pendência atrasada." :rows="pendingRows" more-to="projects"
+        :pending="pendings.isPending.value" :failed="pendings.isError.value" data-testid="home-pendings" @retry="pendings.refetch()"
+      />
+      <HomeList
+        v-if="canAgenda" title="Próximos dias de campo" empty="Nenhum dia de campo nos próximos 30 dias." :rows="agendaRows" more-to="agenda"
+        :pending="agenda.isPending.value" :failed="agenda.isError.value" data-testid="home-agenda" @retry="agenda.refetch()"
+      />
     </div>
+
+    <details class="mt-8 text-[15px]">
+      <summary class="inline-flex min-h-11 cursor-pointer items-center text-ink-muted underline">O que posso fazer nesta empresa</summary>
+      <p v-if="permissions.length === 0" class="mt-2 text-ink-muted">Nenhuma permissão atribuída.</p>
+      <ul v-else class="mt-2 max-w-2xl divide-y divide-border rounded-lg border border-border bg-surface px-5" data-testid="my-permissions">
+        <li v-for="p in permissions" :key="p.code" class="flex items-baseline justify-between gap-3 py-2">
+          <span class="min-w-0 text-ink">{{ p.label }}</span>
+          <span class="shrink-0 text-sm text-ink-muted">{{ p.scope === 'tenant' ? 'toda a empresa' : p.scope === 'self' ? 'só os seus' : 'por projeto' }}</span>
+        </li>
+      </ul>
+    </details>
   </section>
 </template>
