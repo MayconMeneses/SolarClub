@@ -1,4 +1,4 @@
-# ADR 0034 — Foto do chamado sem metadados
+# ADR 0034 — Fotos do chamado e da vistoria sem metadados
 
 Situação: provisório, feito em 2026-12-10 (item aberto do ADR 0033). Sem migration.
 
@@ -11,6 +11,8 @@ dado de localização do cliente contraria a minimização da LGPD.
   fica só a orientação, senão a foto tirada com o celular em pé apareceria deitada.
 - **O servidor confere**, sem confiar na tela: na verificação, foto de chamado com qualquer bloco fora da lista do que
   pode, com dado depois do fim da imagem ou malformada é recusada (`image_metadata`) e o arquivo é apagado.
+- **Vale também para a foto da vistoria** ("Foto do local" em JPG ou PNG), enviada pela equipe: o dono decidiu em
+  2026-12-10 não guardar a localização, mesmo como prova de presença.
 - As duas listas são iguais: `apps/web/src/shared/imageMetadata.ts` e `apps/api/internal/platform/storage/image_metadata.go`.
 
 ## Alternativas descartadas
@@ -28,6 +30,7 @@ dado de localização do cliente contraria a minimização da LGPD.
 | E2E completo em Chromium e celular | 49 PASS e 3 FAIL por tempo, com a máquina sem memória livre; os 3 passaram repetidos isolados |
 
 ## Limites
-- Vale para a foto do chamado. As fotos da vistoria e os documentos enviados pela equipe continuam como chegam.
+- Vale para a foto do chamado e a da vistoria. Os outros documentos (conta de luz, contrato, outro) e a foto do local
+  em PDF continuam como chegam.
 - O que aparece na própria imagem (placa, fachada) não é tratado.
 - Fotos enviadas antes desta mudança não são revistas (só havia dados fictícios).

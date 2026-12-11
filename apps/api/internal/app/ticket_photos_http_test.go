@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"integradoras/api/internal/app"
 	"integradoras/api/internal/httpapi/apitypes"
 	"integradoras/api/internal/modules/commercial"
 	"integradoras/api/internal/platform/storage"
@@ -342,5 +343,40 @@ func TestTicketPhotoWithLocationIsRefused(t *testing.T) {
 	if f, err := pc.s.docs.Store.Open(context.Background(), storage.Key(pc.ten.ID, id)); err == nil {
 		f.Close()
 		t.Fatal("o arquivo com localização continua guardado")
+	}
+}
+
+// O mesmo vale para a foto da vistoria, enviada pela equipe. Os outros tipos, como a conta de luz fotografada, e a
+// foto do local em PDF não mudam.
+func TestSurveyPhotoWithLocationIsRefused(t *testing.T) {
+	s := newServer(t, app.DefaultLimits())
+	ten := newTenant(t, "Solar Vistoria Local")
+	seller, prj := sellAndAccept(t, s, ten)
+	clean := fotoSintetica("x")
+	dirty := []byte(strings.Replace(string(clean), pngBloco("IDAT", "x"), pngBloco("eXIf", "GPS -23.5")+pngBloco("IDAT", "x"), 1))
+	for _, x := range []struct {
+		kind, ct, status, reason string
+		data                     []byte
+	}{
+		{"site_photo", "image/png", "verified", "", clean},
+		{"site_photo", "image/png", "rejected", "image_metadata", dirty},
+		{"site_photo", "application/pdf", "verified", "", pdfSintetico("foto")},
+		{"energy_bill", "image/png", "verified", "", dirty},
+	} {
+		d := docFlow{t: t, s: s, c: seller, opp: apitypes.Opportunity{Id: prj.OpportunityId}, kind: x.kind}.sendAndComplete(x.data, x.ct)
+		if err := commercial.VerifyDocument(context.Background(), env.AppPool, s.docs, commercial.VerifyDocumentArgs{
+			TenantID: ten.ID, DocumentID: d.Id, ActorUserID: ten.OwnerUser}); err != nil {
+			t.Fatal(err)
+		}
+		if n := ownerQueryInt(t, ten.ID, "SELECT count(*) FROM documents WHERE id = $1 AND status = $2 AND coalesce(reject_reason, '') = $3", d.Id, x.status, x.reason); n != 1 {
+			t.Errorf("%s %s: esperava %s %s", x.kind, x.ct, x.status, x.reason)
+		}
+		f, err := s.docs.Store.Open(context.Background(), storage.Key(ten.ID, d.Id))
+		if err == nil {
+			f.Close()
+		}
+		if kept := err == nil; kept != (x.status == "verified") {
+			t.Errorf("%s %s: arquivo guardado = %v", x.kind, x.ct, kept)
+		}
 	}
 }

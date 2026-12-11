@@ -165,4 +165,5 @@ Primeira escrita de texto livre por alguém de fora da empresa. **Também entra 
 - 13 mutações, todas detectadas. Migration subida, descida e subida.
 - Metadados (ADR 0034): a tela remove e o servidor recusa e apaga a foto que chegar com eles
   (`TestTicketPhotoWithLocationIsRefused`, `TestImageIsClean` e `FuzzImageIsClean`).
-- Aberto: o antivírus real continua pendente; as fotos da vistoria, enviadas pela equipe, ainda guardam metadados.
+- Aberto: o antivírus real continua pendente. Os metadados da foto da vistoria também são recusados
+  (`TestSurveyPhotoWithLocationIsRefused`); os dos demais documentos da equipe ficam como chegam.

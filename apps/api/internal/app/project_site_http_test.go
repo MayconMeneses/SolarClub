@@ -200,11 +200,6 @@ func TestProjectSiteAndSurvey(t *testing.T) {
 		UPDATE project_sites SET site_id = (SELECT id FROM s) WHERE project_id = $1`, prj.Id, other.Id, ten.OwnerMember)
 }
 
-// pngSintetico: assinatura PNG válida seguida de bytes sintéticos (a varredura de desenvolvimento confere a assinatura).
-func pngSintetico(extra string) []byte {
-	return append([]byte("\x89PNG\r\n\x1a\n"), []byte("imagem sintetica "+extra)...)
-}
-
 // Fotos da vistoria (ADR 0020): a engenharia vinculada envia pelo projeto só foto do local, em imagem; o documento
 // vai para a oportunidade de origem, passa pela mesma verificação e aparece no projeto. Sem vínculo, nada; e o
 // alcance de envio da engenharia não toca outros tipos.
@@ -215,7 +210,7 @@ func TestEngineeringUploadsSurveyPhoto(t *testing.T) {
 	path := "/api/v1/projects/" + prj.Id.String()
 	eng := s.newClient()
 	eng.login(ten.EngineerEmail, sellerPassword)
-	photo := pngSintetico("telhado")
+	photo := fotoSintetica("telhado")
 	intent := func(c *client, kind, ct string, size int) (*http.Response, []byte) {
 		return c.do(http.MethodPost, path+"/documents/upload-intents", map[string]any{"kind": kind, "original_name": "telhado.png",
 			"content_type": ct, "size": size})

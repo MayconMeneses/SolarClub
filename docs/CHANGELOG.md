@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-10 — Foto da vistoria sem a localização (ADR 0034)
+- A "Foto do local" em JPG ou PNG, enviada pela equipe, também perde os metadados antes do envio; o servidor recusa e
+  apaga a que chegar com eles.
+- Evidência: Go com banco, 9 pacotes ok; 4 sabotagens detectadas; Vitest 96, typecheck e lint PASS; E2E de documentos e
+  da vistoria em Chromium, Firefox, celular e WebKit PASS (8).
+
 ## 2026-12-10 — Ver a foto do chamado na tela
 - Cliente e equipe abrem a foto no próprio chamado (Ver/Ocultar), sem baixar.
 - Evidência: typecheck, lint e Vitest (96) PASS; E2E do portal em Chromium, Firefox, celular e WebKit PASS (8), com a

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -110,8 +111,8 @@ func inspect(ctx context.Context, rt storage.Runtime, d dbgen.DocLockRow) (strin
 		return "hash_mismatch", nil
 	case !storage.MatchesType(d.ContentType, data[:min(len(data), 512)]):
 		return "type_mismatch", nil
-	case d.TicketID != nil && !storage.ImageIsClean(d.ContentType, data):
-		return "image_metadata", nil // foto do cliente não fica guardada com a localização (ADR 0034)
+	case mustBeClean(d) && !storage.ImageIsClean(d.ContentType, data):
+		return "image_metadata", nil
 	}
 	clean, reason, err := rt.Scanner.Scan(ctx, bytes.NewReader(data))
 	if err != nil {
@@ -121,6 +122,11 @@ func inspect(ctx context.Context, rt storage.Runtime, d dbgen.DocLockRow) (strin
 		return reason, nil
 	}
 	return "", nil
+}
+
+// mustBeClean: foto do chamado e foto da vistoria não ficam guardadas com a localização (ADR 0034).
+func mustBeClean(d dbgen.DocLockRow) bool {
+	return d.Kind == "ticket_photo" || (d.Kind == "site_photo" && strings.HasPrefix(d.ContentType, "image/"))
 }
 
 // docEvent registra o resultado da verificação na timeline; o autor é quem concluiu o envio (se ainda for membro).

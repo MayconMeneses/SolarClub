@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
 import { api, ApiError, call } from '@/shared/api/client'
 import type { components } from '@/shared/api/schema'
+import { withoutMetadata } from '@/shared/imageMetadata'
 import { useSession } from '@/shared/session/session'
 import { useSessionStore } from '@/shared/session/store'
 import UiAlert from '@/shared/ui/UiAlert.vue'
@@ -72,6 +73,9 @@ const canDownload = computed(() => canWork('document.file.download') || (!!props
 
 const kindOptions = (Object.keys(kindLabel) as Kind[]).map((value) => ({ value, label: kindLabel[value] }))
 const kind = ref<Kind>(photoOnly.value ? 'site_photo' : 'energy_bill')
+// Foto da vistoria vai sem a localização de onde foi tirada (ADR 0034; a API confere de novo).
+const sitePhoto = computed(() => photoOnly.value || kind.value === 'site_photo')
+const rejectLabel = (reason: string | null) => (reason === 'image_metadata' ? 'a foto veio com dados de localização' : reason)
 const file = ref<File | null>(null)
 const input = ref<HTMLInputElement | null>(null)
 const problem = ref('')
@@ -105,7 +109,7 @@ const upload = useMutation({
 })
 const hashes = new WeakMap<File, string>()
 async function submit() {
-  const f = file.value
+  let f = file.value
   problem.value = ''
   if (!f) {
     problem.value = 'Escolha um arquivo.'
@@ -118,6 +122,14 @@ async function submit() {
   if (f.size === 0 || f.size > maxBytes) {
     problem.value = 'O arquivo precisa ter até 20 MB.'
     return
+  }
+  if (sitePhoto.value && f.type !== 'application/pdf') {
+    try {
+      f = await withoutMetadata(f)
+    } catch {
+      problem.value = 'Não foi possível ler esta foto. Envie outra, em JPG ou PNG.'
+      return
+    }
   }
   hashes.set(f, await sha256Hex(f))
   upload.mutate(f)
@@ -152,7 +164,7 @@ const uploadError = computed(() => {
             <span class="block text-sm text-ink-muted">
               {{ kindLabel[d.kind] }} · {{ d.uploaded_by_name }} · {{ formatDateTime(d.created_at) }} ·
               <span :data-testid="`document-status-${d.status}`">{{ statusLabel[d.status] }}</span>
-              <template v-if="d.status === 'rejected'"> (motivo: {{ d.reject_reason }})</template>
+              <template v-if="d.status === 'rejected'"> (motivo: {{ rejectLabel(d.reject_reason) }})</template>
               <template v-if="d.customer_published_at"> · <span data-testid="document-published">No portal do cliente</span></template>
             </span>
           </span>
@@ -197,6 +209,7 @@ const uploadError = computed(() => {
             />
           </div>
         </div>
+        <p v-if="sitePhoto" class="text-xs text-ink-muted">A localização gravada na foto é removida antes do envio.</p>
         <UiAlert v-if="problem" tone="danger">{{ problem }}</UiAlert>
         <UiAlert v-else-if="upload.isError.value" tone="danger">{{ uploadError }}</UiAlert>
         <UiButton type="submit" variant="secondary" class="w-fit" :loading="upload.isPending.value">{{ photoOnly ? 'Enviar foto' : 'Enviar documento' }}</UiButton>
