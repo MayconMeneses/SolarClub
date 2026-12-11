@@ -206,7 +206,7 @@ func (q *Queries) DocList(ctx context.Context, arg DocListParams) ([]DocListRow,
 }
 
 const docLock = `-- name: DocLock :one
-SELECT id, status, storage_key, content_type, declared_size, size, sha256, upload_expires_at
+SELECT id, status, storage_key, content_type, declared_size, size, sha256, upload_expires_at, ticket_id
 FROM documents WHERE tenant_id = app_current_tenant() AND id = $1 FOR UPDATE
 `
 
@@ -219,6 +219,7 @@ type DocLockRow struct {
 	Size            *int64
 	Sha256          []byte
 	UploadExpiresAt time.Time
+	TicketID        *uuid.UUID
 }
 
 func (q *Queries) DocLock(ctx context.Context, id uuid.UUID) (DocLockRow, error) {
@@ -233,6 +234,7 @@ func (q *Queries) DocLock(ctx context.Context, id uuid.UUID) (DocLockRow, error)
 		&i.Size,
 		&i.Sha256,
 		&i.UploadExpiresAt,
+		&i.TicketID,
 	)
 	return i, err
 }

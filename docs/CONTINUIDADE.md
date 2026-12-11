@@ -387,4 +387,5 @@ Release 4, revisão de segurança e regressão (ADR 0030, sem migration): feita 
 
 ### Foto no chamado — 2026-12-10 (ADR 0033, migration 00033)
 - Feito: o cliente anexa fotos ao chamado; a equipe baixa pela conversa. Evidência no CHANGELOG.
-- Aberto: prévia na tela e remoção de metadados (EXIF) da foto.
+- Metadados (EXIF) da foto do chamado: resolvido no ADR 0034.
+- Aberto: prévia na tela; metadados das fotos da vistoria e dos documentos da equipe.

@@ -4,6 +4,7 @@ import { computed, ref, useId } from 'vue'
 import TicketPhotoList from '@/modules/tickets/TicketPhotoList.vue'
 import { api, call } from '@/shared/api/client'
 import type { components } from '@/shared/api/schema'
+import { withoutMetadata } from '@/shared/imageMetadata'
 import { useSessionStore } from '@/shared/session/store'
 import UiAlert from '@/shared/ui/UiAlert.vue'
 import UiButton from '@/shared/ui/UiButton.vue'
@@ -24,7 +25,8 @@ const used = computed(() => props.ticket.photos.filter((p) => p.status !== 'reje
 const path = computed(() => ({ ticketId: props.ticket.id }))
 
 const upload = useMutation({
-  mutationFn: async (f: File) => {
+  mutationFn: async (original: File) => {
+    const f = await withoutMetadata(original)
     const contentType = f.type as 'image/jpeg' | 'image/png'
     const sha256 = await sha256Hex(f)
     const intent = await call(() =>
@@ -72,6 +74,7 @@ const link = (photoId: string) =>
         <input :id="inputId" ref="input" type="file" accept="image/jpeg,image/png" class="min-h-11 min-w-0 max-w-full text-[15px] text-ink" :disabled="upload.isPending.value" />
         <UiButton type="submit" size="sm" variant="secondary" :aria-label="`Enviar foto em ${ticket.title}`" :loading="upload.isPending.value">Enviar foto</UiButton>
       </div>
+      <p class="text-xs text-ink-muted">A localização gravada na foto é removida antes do envio.</p>
     </form>
     <UiAlert v-if="failure" tone="danger">{{ failure }}</UiAlert>
   </div>

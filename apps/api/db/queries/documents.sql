@@ -26,7 +26,7 @@ WHERE d.tenant_id = app_current_tenant() AND d.id = @id AND d.ticket_id IS NULL
   AND (sqlc.narg(kinds)::text[] IS NULL OR d.kind = ANY (sqlc.narg(kinds)::text[]));
 
 -- name: DocLock :one
-SELECT id, status, storage_key, content_type, declared_size, size, sha256, upload_expires_at
+SELECT id, status, storage_key, content_type, declared_size, size, sha256, upload_expires_at, ticket_id
 FROM documents WHERE tenant_id = app_current_tenant() AND id = @id FOR UPDATE;
 
 -- name: DocList :many

@@ -1,4 +1,5 @@
 import { ApiError } from '@/shared/api/client'
+import { InvalidImageError } from '@/shared/imageMetadata'
 
 // Mensagens do portal do cliente (ADR 0031): dizem o que aconteceu e o que fazer, sem detalhe técnico.
 
@@ -41,6 +42,7 @@ export function ticketErrorMessage(err: unknown): string {
 /** Enviar foto no chamado (ADR 0033). */
 export function photoErrorMessage(err: unknown): string {
   const fallback = 'Não foi possível enviar a foto agora. Tente de novo.'
+  if (err instanceof InvalidImageError) return 'Não foi possível ler esta foto. Envie outra, em JPG ou PNG.'
   if (!(err instanceof ApiError)) return err ? fallback : ''
   if (err.status === 0) return 'Sem conexão com o servidor. Verifique a internet e tente de novo.'
   if (err.code === 'photo_limit') return 'Este chamado já tem 5 fotos, que é o máximo.'

@@ -2080,7 +2080,8 @@ export interface paths {
         /**
          * Portal do cliente — pedir o envio de uma foto no chamado
          * @description PROVISÓRIO (ADR 0033). JPEG ou PNG de até 10 MB, 5 por chamado (409 `photo_limit`). Chamado de outro cliente → 404;
-         *     resolvido → 409 `ticket_not_active`. O arquivo vai com PUT no link, uma vez só.
+         *     resolvido → 409 `ticket_not_active`. O arquivo vai com PUT no link, uma vez só. Foto com metadados (EXIF, XMP, texto)
+         *     é recusada na verificação (ADR 0034).
          */
         post: operations["createPortalPhotoIntent"];
         delete?: never;

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"net/http"
 	"strings"
@@ -14,6 +15,7 @@ import (
 
 	"integradoras/api/internal/httpapi/apitypes"
 	"integradoras/api/internal/modules/commercial"
+	"integradoras/api/internal/platform/storage"
 )
 
 // Fotos do chamado do portal (ADR 0033): caminho completo, isolamento, limites, revogação e regras do banco.
@@ -24,6 +26,15 @@ func photosPath(ticket uuid.UUID) string {
 
 func photoIntent(c *client, ticket uuid.UUID, name, contentType string, size int) (*http.Response, []byte) {
 	return c.do(http.MethodPost, photosPath(ticket), map[string]any{"original_name": name, "content_type": contentType, "size": size})
+}
+
+// fotoSintetica é um PNG bem formado, sem metadados; extra entra na área da imagem.
+func fotoSintetica(extra string) []byte {
+	return []byte("\x89PNG\r\n\x1a\n" + pngBloco("IHDR", "sintetico") + pngBloco("IDAT", extra) + pngBloco("IEND", ""))
+}
+
+func pngBloco(kind, body string) string {
+	return string(binary.BigEndian.AppendUint32(nil, uint32(len(body)))) + kind + body + "crc."
 }
 
 func sumHex(data []byte) string {
@@ -72,7 +83,7 @@ func TestTicketPhotoFullPath(t *testing.T) {
 	pc := newPortalCase(t, "Solar Foto Caminho")
 	cust := pc.customerClient(t)
 	tk := pc.openTicket(t, cust, "Com foto")
-	data := pngSintetico("inversor")
+	data := fotoSintetica("inversor")
 	id := pc.sendPhoto(t, cust, tk.Id, data)
 	own := photosPath(tk.Id) + "/" + id.String() + "/download-url"
 
@@ -130,7 +141,7 @@ func TestTicketPhotoIsolation(t *testing.T) {
 	pc := newPortalCase(t, "Solar Foto Isolada")
 	custA, custB := pc.customerClient(t), pc.customerB(t)
 	tk := pc.openTicket(t, custA, "Do A")
-	data := pngSintetico("a")
+	data := fotoSintetica("a")
 	id := pc.sendPhoto(t, custA, tk.Id, data)
 	pc.verifyPhoto(t, id)
 
@@ -167,7 +178,7 @@ func TestTicketPhotoLinksAreRevalidated(t *testing.T) {
 	pc := newPortalCase(t, "Solar Foto Links")
 	cust := pc.customerClient(t)
 	tk := pc.openTicket(t, cust, "Links")
-	data := pngSintetico("links")
+	data := fotoSintetica("links")
 	id := pc.sendPhoto(t, cust, tk.Id, data)
 	pc.verifyPhoto(t, id)
 	url := func(c *client, path string) string {
@@ -218,7 +229,7 @@ func TestTicketPhotoLimitsAndRejection(t *testing.T) {
 		}
 	}
 	// Checksum diferente recusa; arquivo que não é imagem é recusado na verificação. Recusada não ocupa vaga.
-	data := pngSintetico("z")
+	data := fotoSintetica("z")
 	res, body := photoIntent(cust, tk.Id, "x.png", "image/png", len(data))
 	expectStatus(t, "pedir", res, body, http.StatusCreated)
 	var in apitypes.TicketPhotoIntent
@@ -305,9 +316,31 @@ func TestTicketPhotoDatabaseGuards(t *testing.T) {
 			t.Errorf("%s: esperava %q, veio %v", what, x.text, x.err)
 		}
 	}
-	data := pngSintetico("g")
+	data := fotoSintetica("g")
 	photo := pc.sendPhoto(t, cust, tk.Id, data)
 	if err := run("UPDATE documents SET ticket_id = NULL, kind = 'other', status = 'verified', verified_at = now() WHERE id = $1", photo); err == nil {
 		t.Error("foto virou documento comum")
+	}
+}
+
+// Gate crítico: foto com localização, mandada por fora da tela, é recusada e o arquivo é apagado (ADR 0034).
+func TestTicketPhotoWithLocationIsRefused(t *testing.T) {
+	pc := newPortalCase(t, "Solar Foto Local")
+	cust := pc.customerClient(t)
+	tk := pc.openTicket(t, cust, "Local")
+	clean := string(fotoSintetica("x"))
+	data := []byte(strings.Replace(clean, pngBloco("IDAT", "x"), pngBloco("eXIf", "GPS -23.5")+pngBloco("IDAT", "x"), 1))
+	id := pc.sendPhoto(t, cust, tk.Id, data)
+	pc.verifyPhoto(t, id)
+	l, _ := portalTicketList(t, cust)
+	if len(l[0].Photos) != 1 || l[0].Photos[0].Status != apitypes.TicketPhotoStatusRejected {
+		t.Fatalf("esperava recusada: %+v", l[0].Photos)
+	}
+	if n := ownerQueryInt(t, pc.ten.ID, "SELECT count(*) FROM documents WHERE id = $1 AND reject_reason = 'image_metadata'", id); n != 1 {
+		t.Fatal("motivo da recusa")
+	}
+	if f, err := pc.s.docs.Store.Open(context.Background(), storage.Key(pc.ten.ID, id)); err == nil {
+		f.Close()
+		t.Fatal("o arquivo com localização continua guardado")
 	}
 }

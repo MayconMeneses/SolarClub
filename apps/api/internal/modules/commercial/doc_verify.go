@@ -110,6 +110,8 @@ func inspect(ctx context.Context, rt storage.Runtime, d dbgen.DocLockRow) (strin
 		return "hash_mismatch", nil
 	case !storage.MatchesType(d.ContentType, data[:min(len(data), 512)]):
 		return "type_mismatch", nil
+	case d.TicketID != nil && !storage.ImageIsClean(d.ContentType, data):
+		return "image_metadata", nil // foto do cliente não fica guardada com a localização (ADR 0034)
 	}
 	clean, reason, err := rt.Scanner.Scan(ctx, bytes.NewReader(data))
 	if err != nil {

@@ -163,4 +163,6 @@ Primeira escrita de texto livre por alguém de fora da empresa. **Também entra 
   resolvido.
 - Banco (`TestTicketPhotoDatabaseGuards`): as mesmas regras por SQL.
 - 13 mutações, todas detectadas. Migration subida, descida e subida.
-- Aberto: metadados (EXIF) não são removidos e o antivírus real continua pendente.
+- Metadados (ADR 0034): a tela remove e o servidor recusa e apaga a foto que chegar com eles
+  (`TestTicketPhotoWithLocationIsRefused`, `TestImageIsClean` e `FuzzImageIsClean`).
+- Aberto: o antivírus real continua pendente; as fotos da vistoria, enviadas pela equipe, ainda guardam metadados.

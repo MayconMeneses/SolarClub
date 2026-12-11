@@ -1,5 +1,10 @@
 # Histórico de mudanças
 
+## 2026-12-10 — Foto do chamado sem a localização (ADR 0034)
+- A tela remove os metadados da foto (localização, modelo do celular, textos) antes de enviar, sem recomprimir; fica
+  só a orientação. O servidor confere e recusa a foto que chegar com eles, apagando o arquivo.
+- Evidência: ver a tabela do ADR 0034.
+
 ## 2026-12-10 — Foto no chamado do portal (ADR 0033, migration 00033)
 - Cliente: no chamado, envia fotos (JPG ou PNG, até 10 MB, 5 por chamado) e baixa as próprias.
 - Equipe: vê e baixa a foto na conversa do chamado. Ela não entra nos documentos da venda.

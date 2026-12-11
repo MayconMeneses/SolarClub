@@ -20,6 +20,6 @@ caminho seguro para receber arquivo (ADR 0013), mas os documentos são da venda 
 
 ## Consequências
 - Sem prévia na tela: a foto baixa como anexo, como os documentos.
-- A foto pode trazer localização nos metadados (EXIF); o servidor não remove, igual às fotos da vistoria. Decidir junto
+- (Resolvido no ADR 0034 para a foto do chamado.) A foto pode trazer localização nos metadados (EXIF); o servidor não remove, igual às fotos da vistoria. Decidir junto
   com a política de privacidade.
 - Antivírus real continua pendente (ADR 0013): antes de dados reais, o gate segue BLOCKED.
