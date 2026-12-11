@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type Locator } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 
 // Portal do cliente (ADR 0031), pela tela: a proprietária gera o convite e publica um documento verificado; o
@@ -115,7 +115,16 @@ test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ pag
   const bloco = (m: number, body: string) => Buffer.concat([Buffer.from([0xff, m, 0, body.length + 2]), Buffer.from(body, 'latin1')])
   const exif = (n: string, rest: string) => bloco(0xe1, `Exif\0\0MM\0\x2a\0\0\0\x08\0${n}\x01\x12\0\x03\0\0\0\x01\0\x06\0\0${rest}`)
   const inicio = Buffer.from([0xff, 0xd8])
-  const imagem = Buffer.concat([bloco(0xc0, 'quadro'), bloco(0xda, 'x'), Buffer.from(`foto sintetica ${tag}`), Buffer.from([0xff, 0xd9])])
+  // Imagem de verdade (40×20), para conferir também que ela aparece na tela, e em pé.
+  const imagem = Buffer.from(
+    '/9j/2wCEABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2MBERISGBUYLxoaL2NCOEJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY//AAAsIABQAKAEBEQD/xADSAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgsQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/aAAgBAQAAPwCOiiiiiiiiiiiiiiv/2Q==',
+    'base64',
+  ).subarray(2)
+  const verFoto = async (onde: Locator) => {
+    await onde.getByRole('button', { name: `Ver foto inversor-${tag}.jpg` }).click()
+    const img = onde.getByRole('img', { name: `Foto enviada no chamado: inversor-${tag}.jpg` })
+    await expect.poll(() => img.evaluate((i: HTMLImageElement) => [i.naturalWidth, i.naturalHeight])).toEqual([20, 40])
+  }
   const comLocal = Buffer.concat([inicio, exif('\x02', '\x88\x25\0\x04\0\0\0\x01\0\0\0\x26\0\0\0\0-23.5505'), imagem])
   const semLocal = Buffer.concat([inicio, exif('\x01', '\0\0\0\0'), imagem])
   const photoInput = ticket.getByLabel('Foto do problema (JPG ou PNG, até 10 MB)')
@@ -126,6 +135,7 @@ test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ pag
   await ticket.getByRole('button', { name: `Enviar foto em ${title}` }).click()
   await expect(ticket.getByTestId('photo-available')).toBeVisible({ timeout: 30_000 })
   await expect(ticket.getByText('Envie a foto em JPG ou PNG.')).toHaveCount(0)
+  await verFoto(ticket)
 
   // A equipe vê que o cliente espera, responde pelo projeto e registra uma observação interna.
   await page.getByRole('link', { name: 'Chamados' }).click()
@@ -136,6 +146,7 @@ test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ pag
   await expect(page).toHaveURL(new RegExp(projectId))
   const staffTicket = page.getByTestId('tickets').locator('> li', { hasText: title })
   await expect(staffTicket).toContainText('Portal do cliente')
+  await verFoto(staffTicket)
   const [photo] = await Promise.all([page.waitForEvent('download'), staffTicket.getByRole('button', { name: `Baixar foto inversor-${tag}.jpg` }).click()])
   expect(readFileSync(await photo.path())).toEqual(semLocal)
   await staffTicket.getByLabel('Resposta ao cliente').fill('Vamos aí amanhã às 9h.')
@@ -156,6 +167,7 @@ test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ pag
   await ticket.getByRole('button', { name: `Enviar mensagem em ${title}` }).click()
   await expect(ticket.getByRole('list', { name: `Conversa: ${title}` })).toContainText('Combinado.')
   await expect(ticket.getByLabel('Escrever mensagem')).toHaveValue('')
+  await verFoto(ticket)
   await axe(cust, 'portal com chamado', testInfo.project.name)
   await noHorizontalScroll(cust, 'portal com chamado')
   await page.reload()

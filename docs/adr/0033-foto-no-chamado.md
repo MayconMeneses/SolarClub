@@ -19,7 +19,8 @@ caminho seguro para receber arquivo (ADR 0013), mas os documentos são da venda 
   troca de chamado e documento comum criado por conta de portal.
 
 ## Consequências
-- Sem prévia na tela: a foto baixa como anexo, como os documentos.
+- A foto pode ser vista na própria tela (botão Ver, desde 2026-12-10), pelo mesmo link curto e revalidado do download;
+  nada fica guardado no navegador e a CSP não mudou. Só é pedida ao clicar, e cada vista entra na auditoria.
 - (Resolvido no ADR 0034 para a foto do chamado.) A foto pode trazer localização nos metadados (EXIF); o servidor não remove, igual às fotos da vistoria. Decidir junto
   com a política de privacidade.
 - Antivírus real continua pendente (ADR 0013): antes de dados reais, o gate segue BLOCKED.

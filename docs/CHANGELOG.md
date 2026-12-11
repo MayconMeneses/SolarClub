@@ -1,5 +1,10 @@
 # Histórico de mudanças
 
+## 2026-12-10 — Ver a foto do chamado na tela
+- Cliente e equipe abrem a foto no próprio chamado (Ver/Ocultar), sem baixar.
+- Evidência: typecheck, lint e Vitest (96) PASS; E2E do portal em Chromium, Firefox, celular e WebKit PASS (8), com a
+  imagem carregada em pé, acessibilidade e sem dado guardado no navegador.
+
 ## 2026-12-10 — Foto do chamado sem a localização (ADR 0034)
 - A tela remove os metadados da foto (localização, modelo do celular, textos) antes de enviar, sem recomprimir; fica
   só a orientação. O servidor confere e recusa a foto que chegar com eles, apagando o arquivo.
