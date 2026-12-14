@@ -1,5 +1,9 @@
 # Histórico de mudanças
 
+## 2026-12-14 — PDF fica como chega (ADR 0037)
+- Decisão do dono: o PDF não é limpo, para não anular assinaturas digitais nem alterar o documento recebido.
+  Sem mudança de código.
+
 ## 2026-12-14 — Toda foto enviada pela equipe sem a localização (ADR 0036)
 - A remoção da localização (ADR 0034) passa a valer para toda foto JPG ou PNG, de qualquer tipo de documento: conta
   de luz, contrato e outro, além da foto da vistoria. A tela remove; o servidor recusa a que chegar com ela. PDF segue

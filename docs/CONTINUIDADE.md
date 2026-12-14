@@ -389,4 +389,4 @@ Release 4, revisão de segurança e regressão (ADR 0030, sem migration): feita 
 - Feito: o cliente anexa fotos ao chamado; a equipe baixa pela conversa. Evidência no CHANGELOG.
 - Metadados (EXIF) da foto do chamado: resolvido no ADR 0034.
 - Ver a foto na tela, sem baixar: feito.
-- Metadados das fotos da vistoria: também removidos (ADR 0034). Os das fotos dos outros documentos: removidos (ADR 0036). Aberto: metadados de PDF.
+- Metadados das fotos da vistoria: também removidos (ADR 0034). Os das fotos dos outros documentos: removidos (ADR 0036). PDF fica como chega, para não anular assinaturas (ADR 0037, decisão do dono).
