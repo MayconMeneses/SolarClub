@@ -95,13 +95,25 @@ DELETE FROM document_customer_publications WHERE tenant_id = app_current_tenant(
 -- Chamados do portal (ADR 0032): só os abertos pelo portal, nos projetos do cliente. Sem nota interna, resolução,
 -- responsável nem próxima ação: o que o cliente vê sai daqui.
 -- name: PortalTickets :many
-SELECT t.id, t.project_id, p.name AS project_name, t.title, t.description, t.status, t.created_at
+SELECT t.id, t.project_id, p.name AS project_name, t.title, t.description, t.status, t.created_at,
+       t.asset_id, a.kind AS asset_kind, a.manufacturer AS asset_manufacturer, a.serial AS asset_serial
 FROM service_tickets t
 JOIN projects p ON p.tenant_id = t.tenant_id AND p.id = t.project_id
+LEFT JOIN serialized_assets a ON a.tenant_id = t.tenant_id AND a.id = t.asset_id
 WHERE t.tenant_id = app_current_tenant() AND t.opened_via = 'portal' AND p.customer_id = @customer_id
   AND (sqlc.narg(only_id)::uuid IS NULL OR t.id = sqlc.narg(only_id)::uuid)
 ORDER BY (t.status IN ('resolved', 'closed')), t.created_at DESC, t.id
 LIMIT 100;
+
+-- Equipamentos que o cliente pode apontar no chamado (ADR 0035): instalados, nos projetos dele. Módulo fica fora: são
+-- dezenas iguais, e do chão não se lê o número de série.
+-- name: PortalAssets :many
+SELECT a.id, a.project_id, a.kind, a.manufacturer, a.serial
+FROM serialized_assets a
+JOIN projects p ON p.tenant_id = a.tenant_id AND p.id = a.project_id
+WHERE a.tenant_id = app_current_tenant() AND p.customer_id = @customer_id AND a.status = 'installed' AND a.kind <> 'module'
+ORDER BY a.kind, a.created_at, a.id
+LIMIT 500;
 
 -- name: PortalTicketLock :one
 SELECT t.id, t.status, t.project_id FROM service_tickets t

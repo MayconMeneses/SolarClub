@@ -27,4 +27,4 @@ chamado interno (ADR 0026) tem nota, próxima ação, responsável e resolução
 ## Consequências
 - A resolução não chega sozinha ao cliente: a equipe precisa contar o desfecho na conversa antes de resolver. A tela diz.
 - A exportação ganha `chamado_mensagens.csv`.
-- Foto anexada ao chamado: feita no ADR 0033. Ficam para depois: aviso por e-mail (depende do provedor) e escolha do equipamento.
+- Foto anexada ao chamado: feita no ADR 0033. Ficam para depois: aviso por e-mail (depende do provedor). Escolha do equipamento: feita no ADR 0035.

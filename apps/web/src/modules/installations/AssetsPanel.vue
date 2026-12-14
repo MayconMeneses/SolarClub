@@ -10,6 +10,7 @@ import UiConfirmDialog from '@/shared/ui/UiConfirmDialog.vue'
 import UiTextField from '@/shared/ui/UiTextField.vue'
 import { commercialError } from '@/modules/commercial/errors'
 import { formatDateTime } from '@/modules/commercial/format'
+import { assetKindLabel as kindLabel } from './assetKinds'
 
 // Equipamentos com número de série (ADR 0024): o serial não muda; trocar guarda o anterior; anular exige motivo.
 const props = defineProps<{ projectId: string }>()
@@ -19,14 +20,6 @@ const queryClient = useQueryClient()
 const canWrite = computed(() => can('project.asset.write', 'project'))
 const path = computed(() => ({ projectId: props.projectId }))
 
-const kindLabel: Record<AssetKind, string> = {
-  module: 'Módulo',
-  inverter: 'Inversor',
-  microinverter: 'Microinversor',
-  battery: 'Bateria',
-  meter: 'Medidor',
-  other: 'Outro',
-}
 const statusLabel: Record<Asset['status'], string> = { installed: 'Instalado', replaced: 'Substituído', voided: 'Anulado' }
 const eventLabel: Record<Asset['events'][number]['kind'], string> = {
   registered: 'Registrado',

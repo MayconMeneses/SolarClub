@@ -78,7 +78,7 @@ async function acceptProposal(page: Page, title: string) {
 
 // Chamado pelo portal (ADR 0032): o cliente abre, a equipe responde, o cliente lê e responde, a equipe vê.
 test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ page, browser }, testInfo) => {
-  test.setTimeout(['webkit', 'firefox'].includes(testInfo.project.name) ? 180_000 : 90_000)
+  test.setTimeout(['webkit', 'firefox'].includes(testInfo.project.name) ? 240_000 : 120_000)
   const tag = `${testInfo.project.name}-${Date.now().toString(36)}`
   const title = `Inversor desligando ${tag}`
   await login(page, seed.ownerA)
@@ -92,6 +92,15 @@ test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ pag
   await page.getByRole('button', { name: 'Cadastrar lead' }).click()
   await expect(page).toHaveURL(/\/oportunidades\/[0-9a-f-]{36}$/)
   const projectId = await acceptProposal(page, `Proposta ${tag}`)
+  // Equipamento registrado pela equipe: o cliente aponta no chamado (ADR 0035).
+  await page.goto(`/projetos/${projectId}`)
+  const assetForm = page.getByTestId('asset-form')
+  await assetForm.getByLabel('Tipo').selectOption({ label: 'Inversor' })
+  await assetForm.getByLabel('Fabricante').fill('Fabricante Sintético')
+  await assetForm.getByLabel('Modelo').fill('INV-5K')
+  await assetForm.getByLabel('Nº de série').fill(`PT-${tag}`)
+  await assetForm.getByRole('button', { name: 'Registrar' }).click()
+  await expect(page.getByTestId('assets-installed')).toContainText(`PT-${tag}`)
 
   const custCtx = await browser.newContext()
   const cust = await custCtx.newPage()
@@ -103,12 +112,14 @@ test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ pag
   await cust.getByRole('button', { name: 'Abrir chamado' }).click()
   await cust.getByRole('button', { name: 'Enviar chamado' }).click()
   await expect(cust.getByText('Preencha o assunto')).toBeVisible()
+  await cust.getByLabel('Equipamento com problema (opcional)').selectOption({ label: `Inversor Fabricante Sintético · PT-${tag}` })
   await cust.getByLabel('Assunto').fill(title)
   await cust.getByLabel('O que está acontecendo?').fill('Apaga todo dia às 15h.')
   await cust.getByRole('button', { name: 'Enviar chamado' }).click()
   const ticket = cust.getByTestId('portal-ticket-list').locator('> li')
   await expect(ticket).toHaveCount(1)
   await expect(ticket.getByTestId('portal-ticket-status')).toHaveText('Recebido')
+  await expect(ticket.getByTestId('portal-ticket-asset')).toHaveText(`Equipamento: Inversor Fabricante Sintético · PT-${tag}`)
 
   // O cliente anexa uma foto; depois de verificada, fica disponível (ADR 0033).
   // JPEG com a localização no EXIF: o que chega à equipe é o mesmo arquivo sem ela, só com a orientação (ADR 0034).
@@ -146,6 +157,7 @@ test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ pag
   await expect(page).toHaveURL(new RegExp(projectId))
   const staffTicket = page.getByTestId('tickets').locator('> li', { hasText: title })
   await expect(staffTicket).toContainText('Portal do cliente')
+  await expect(staffTicket).toContainText(`PT-${tag}`)
   await verFoto(staffTicket)
   const [photo] = await Promise.all([page.waitForEvent('download'), staffTicket.getByRole('button', { name: `Baixar foto inversor-${tag}.jpg` }).click()])
   expect(readFileSync(await photo.path())).toEqual(semLocal)

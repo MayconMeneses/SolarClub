@@ -1801,6 +1801,8 @@ type PortalOverview struct {
 
 // PortalProject defines model for PortalProject.
 type PortalProject struct {
+	// Assets Equipamentos instalados que o cliente pode apontar num chamado (ADR 0035); módulos não entram.
+	Assets                  []TicketAsset                    `json:"assets"`
 	Code                    string                           `json:"code"`
 	Id                      openapi_types.UUID               `json:"id"`
 	InstallationCompletedAt *time.Time                       `json:"installation_completed_at"`
@@ -1813,6 +1815,7 @@ type PortalProjectInstallationStatus string
 
 // PortalTicket defines model for PortalTicket.
 type PortalTicket struct {
+	Asset       *TicketAsset          `json:"asset"`
 	CreatedAt   time.Time             `json:"created_at"`
 	Description string                `json:"description"`
 	Id          openapi_types.UUID    `json:"id"`
@@ -1828,9 +1831,11 @@ type PortalTicket struct {
 
 // PortalTicketCreate defines model for PortalTicketCreate.
 type PortalTicketCreate struct {
-	Description string             `json:"description"`
-	ProjectId   openapi_types.UUID `json:"project_id"`
-	Title       string             `json:"title"`
+	// AssetId Um dos `assets` do projeto; fora dele → 422.
+	AssetId     *openapi_types.UUID `json:"asset_id,omitempty"`
+	Description string              `json:"description"`
+	ProjectId   openapi_types.UUID  `json:"project_id"`
+	Title       string              `json:"title"`
 }
 
 // PortalTicketList defines model for PortalTicketList.

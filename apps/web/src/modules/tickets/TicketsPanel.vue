@@ -26,6 +26,8 @@ const path = computed(() => ({ projectId: props.projectId }))
 
 const tickets = useQuery({
   queryKey: ['project-tickets', () => props.projectId],
+  // O cliente abre chamado pelo portal a qualquer hora: ao voltar ao projeto, a lista nunca pode abrir velha.
+  refetchOnMount: 'always',
   queryFn: () => call(() => api.GET('/api/v1/projects/{projectId}/tickets', { params: { path: path.value } })),
 })
 const assets = useQuery({

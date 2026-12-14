@@ -2606,6 +2606,8 @@ export interface components {
             installation_status: "planned" | "team_confirmed" | "material_checked" | "in_field" | "blocked" | "completed" | null;
             /** Format: date-time */
             installation_completed_at: string | null;
+            /** @description Equipamentos instalados que o cliente pode apontar num chamado (ADR 0035); módulos não entram. */
+            assets: components["schemas"]["TicketAsset"][];
         };
         PortalOverview: {
             tenant_name: string;
@@ -3427,6 +3429,7 @@ export interface components {
             /** Format: uuid */
             project_id: string;
             project_name: string;
+            asset: components["schemas"]["TicketAsset"] | null;
             title: string;
             description: string;
             status: components["schemas"]["PortalTicketStatus"];
@@ -3441,6 +3444,11 @@ export interface components {
         PortalTicketCreate: {
             /** Format: uuid */
             project_id: string;
+            /**
+             * Format: uuid
+             * @description Um dos `assets` do projeto; fora dele → 422.
+             */
+            asset_id?: string | null;
             title: string;
             description: string;
         };

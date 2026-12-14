@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { formatDateTime } from '@/modules/commercial/format'
+import { assetKindLabel } from '@/modules/installations/assetKinds'
 import { api, call } from '@/shared/api/client'
 import type { components } from '@/shared/api/schema'
 import { useSessionStore } from '@/shared/session/store'
@@ -35,10 +36,18 @@ const tickets = useQuery({
 const refresh = () => queryClient.invalidateQueries({ queryKey: ['portal', 'tickets'] })
 
 const opening = ref(false)
-const form = reactive({ project: '', title: '', description: '' })
+const form = reactive({ project: '', asset: '', title: '', description: '' })
 const openFailure = ref('')
 const projectOptions = computed(() => props.projects.map((p) => ({ value: p.id, label: p.name })))
+// Escolher o equipamento é opcional (ADR 0035): quem não sabe, não precisa adivinhar.
+const assetText = (a: Schemas['TicketAsset']) => `${assetKindLabel[a.kind]} ${a.manufacturer} · ${a.serial}`
+const assetOptions = computed(() => (props.projects.find((p) => p.id === form.project)?.assets ?? []).map((a) => ({ value: a.id, label: assetText(a) })))
+watch(
+  () => form.project,
+  () => (form.asset = ''),
+)
 function startOpen() {
+  form.asset = ''
   form.project = props.projects[0]?.id ?? ''
   openFailure.value = ''
   opening.value = true
@@ -48,7 +57,7 @@ const open = useMutation({
     call(() =>
       api.POST('/api/v1/portal/tickets', {
         params: { header: store.csrfHeader() },
-        body: { project_id: form.project, title: form.title.trim(), description: form.description.trim() },
+        body: { project_id: form.project, asset_id: form.asset || null, title: form.title.trim(), description: form.description.trim() },
       }),
     ),
   onSuccess: async () => {
@@ -106,6 +115,12 @@ function submitReply(t: Ticket) {
 
     <form v-if="opening" class="mt-3 grid gap-3 rounded-lg border border-border bg-surface p-4" novalidate data-testid="portal-ticket-form" @submit.prevent="submitOpen">
       <UiSelect v-if="projects.length > 1" v-model="form.project" label="Projeto" :options="projectOptions" />
+      <UiSelect
+        v-if="assetOptions.length > 0"
+        v-model="form.asset"
+        label="Equipamento com problema (opcional)"
+        :options="[{ value: '', label: 'Não sei ou não se aplica' }, ...assetOptions]"
+      />
       <UiTextField v-model="form.title" label="Assunto" maxlength="200" />
       <UiTextArea v-model="form.description" label="O que está acontecendo?" maxlength="2000" />
       <UiAlert v-if="openFailure" tone="danger">{{ openFailure }}</UiAlert>
@@ -125,6 +140,7 @@ function submitReply(t: Ticket) {
           <p class="text-sm text-ink-muted" data-testid="portal-ticket-status">{{ statusLabel[t.status] }}</p>
         </div>
         <p class="text-sm text-ink-muted">{{ t.project_name }} · aberto em {{ formatDateTime(t.created_at) }}</p>
+        <p v-if="t.asset" class="break-words text-sm text-ink-muted" data-testid="portal-ticket-asset">Equipamento: {{ assetText(t.asset) }}</p>
         <p class="whitespace-pre-line break-words text-[15px] text-ink">{{ t.description }}</p>
         <ul v-if="t.messages.length > 0" class="grid gap-2" :aria-label="`Conversa: ${t.title}`">
           <li v-for="(m, i) in t.messages" :key="i" class="rounded-md bg-surface-muted px-3 py-2">

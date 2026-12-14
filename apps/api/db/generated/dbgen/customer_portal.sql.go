@@ -126,6 +126,51 @@ func (q *Queries) PortalAccountList(ctx context.Context, customerID uuid.UUID) (
 	return items, nil
 }
 
+const portalAssets = `-- name: PortalAssets :many
+SELECT a.id, a.project_id, a.kind, a.manufacturer, a.serial
+FROM serialized_assets a
+JOIN projects p ON p.tenant_id = a.tenant_id AND p.id = a.project_id
+WHERE a.tenant_id = app_current_tenant() AND p.customer_id = $1 AND a.status = 'installed' AND a.kind <> 'module'
+ORDER BY a.kind, a.created_at, a.id
+LIMIT 500
+`
+
+type PortalAssetsRow struct {
+	ID           uuid.UUID
+	ProjectID    uuid.UUID
+	Kind         string
+	Manufacturer string
+	Serial       string
+}
+
+// Equipamentos que o cliente pode apontar no chamado (ADR 0035): instalados, nos projetos dele. Módulo fica fora: são
+// dezenas iguais, e do chão não se lê o número de série.
+func (q *Queries) PortalAssets(ctx context.Context, customerID uuid.UUID) ([]PortalAssetsRow, error) {
+	rows, err := q.db.Query(ctx, portalAssets, customerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PortalAssetsRow{}
+	for rows.Next() {
+		var i PortalAssetsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectID,
+			&i.Kind,
+			&i.Manufacturer,
+			&i.Serial,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const portalDocumentGet = `-- name: PortalDocumentGet :one
 SELECT d.id, d.original_name, d.content_type, d.size, d.storage_key
 FROM documents d
@@ -446,9 +491,11 @@ func (q *Queries) PortalTicketLock(ctx context.Context, arg PortalTicketLockPara
 }
 
 const portalTickets = `-- name: PortalTickets :many
-SELECT t.id, t.project_id, p.name AS project_name, t.title, t.description, t.status, t.created_at
+SELECT t.id, t.project_id, p.name AS project_name, t.title, t.description, t.status, t.created_at,
+       t.asset_id, a.kind AS asset_kind, a.manufacturer AS asset_manufacturer, a.serial AS asset_serial
 FROM service_tickets t
 JOIN projects p ON p.tenant_id = t.tenant_id AND p.id = t.project_id
+LEFT JOIN serialized_assets a ON a.tenant_id = t.tenant_id AND a.id = t.asset_id
 WHERE t.tenant_id = app_current_tenant() AND t.opened_via = 'portal' AND p.customer_id = $1
   AND ($2::uuid IS NULL OR t.id = $2::uuid)
 ORDER BY (t.status IN ('resolved', 'closed')), t.created_at DESC, t.id
@@ -461,13 +508,17 @@ type PortalTicketsParams struct {
 }
 
 type PortalTicketsRow struct {
-	ID          uuid.UUID
-	ProjectID   uuid.UUID
-	ProjectName string
-	Title       string
-	Description string
-	Status      string
-	CreatedAt   time.Time
+	ID                uuid.UUID
+	ProjectID         uuid.UUID
+	ProjectName       string
+	Title             string
+	Description       string
+	Status            string
+	CreatedAt         time.Time
+	AssetID           *uuid.UUID
+	AssetKind         *string
+	AssetManufacturer *string
+	AssetSerial       *string
 }
 
 // Chamados do portal (ADR 0032): só os abertos pelo portal, nos projetos do cliente. Sem nota interna, resolução,
@@ -489,6 +540,10 @@ func (q *Queries) PortalTickets(ctx context.Context, arg PortalTicketsParams) ([
 			&i.Description,
 			&i.Status,
 			&i.CreatedAt,
+			&i.AssetID,
+			&i.AssetKind,
+			&i.AssetManufacturer,
+			&i.AssetSerial,
 		); err != nil {
 			return nil, err
 		}

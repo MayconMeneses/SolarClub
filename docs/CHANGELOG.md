@@ -1,5 +1,16 @@
 # Histórico de mudanças
 
+## 2026-12-14 — O cliente aponta o equipamento no chamado (ADR 0035)
+- Ao abrir chamado no portal, o cliente pode escolher o equipamento com problema (opcional): só os instalados nos
+  projetos dele, com tipo, fabricante e número de série; módulos ficam fora. A equipe vê no chamado.
+- Correção: a lista de chamados do projeto abria com a versão guardada de minutos antes e não mostrava o chamado que
+  o cliente acabou de abrir. Agora busca de novo ao abrir.
+- Contrato da API em 0.23.0.
+- Evidência: Go com banco, 9 pacotes ok; teste novo de isolamento com 8 sabotagens (7 detectadas; a do filtro de
+  cliente na consulta é coberta pelo filtro de projeto, que também é conferido); Vitest 96, typecheck e lint PASS;
+  E2E do portal em Chromium, celular e WebKit PASS. No Firefox, 2 falhas por lentidão (o computador estava
+  sobrecarregado e reiniciou no meio) e depois 2 aprovações seguidas do teste do chamado.
+
 ## 2026-12-10 — Foto da vistoria sem a localização (ADR 0034)
 - A "Foto do local" em JPG ou PNG, enviada pela equipe, também perde os metadados antes do envio; o servidor recusa e
   apaga a que chegar com eles.

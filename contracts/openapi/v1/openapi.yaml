@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.22.0
+  version: 0.23.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -3660,7 +3660,7 @@ components:
         password: { type: string, minLength: 1, maxLength: 1024 }
     PortalProject:
       type: object
-      required: [id, code, name, installation_status, installation_completed_at]
+      required: [id, code, name, installation_status, installation_completed_at, assets]
       additionalProperties: false
       properties:
         id: { type: string, format: uuid }
@@ -3670,6 +3670,10 @@ components:
           type: [string, "null"]
           enum: [planned, team_confirmed, material_checked, in_field, blocked, completed, null]
         installation_completed_at: { type: [string, "null"], format: date-time }
+        assets:
+          type: array
+          description: Equipamentos instalados que o cliente pode apontar num chamado (ADR 0035); módulos não entram.
+          items: { $ref: "#/components/schemas/TicketAsset" }
     PortalOverview:
       type: object
       required: [tenant_name, customer_name, projects]
@@ -4586,12 +4590,13 @@ components:
         created_at: { type: string, format: date-time }
     PortalTicket:
       type: object
-      required: [id, project_id, project_name, title, description, status, created_at, messages, photos]
+      required: [id, project_id, project_name, asset, title, description, status, created_at, messages, photos]
       additionalProperties: false
       properties:
         id: { type: string, format: uuid }
         project_id: { type: string, format: uuid }
         project_name: { type: string }
+        asset: { oneOf: [{ $ref: "#/components/schemas/TicketAsset" }, { type: "null" }] }
         title: { type: string }
         description: { type: string }
         status: { $ref: "#/components/schemas/PortalTicketStatus" }
@@ -4610,6 +4615,7 @@ components:
       additionalProperties: false
       properties:
         project_id: { type: string, format: uuid }
+        asset_id: { type: [string, "null"], format: uuid, description: "Um dos `assets` do projeto; fora dele → 422." }
         title: { type: string, minLength: 1, maxLength: 200 }
         description: { type: string, minLength: 1, maxLength: 2000 }
     TicketAssign:

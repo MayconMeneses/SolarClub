@@ -9,6 +9,7 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -72,6 +73,17 @@ func (h *Handlers) openPortalTicket(w http.ResponseWriter, r *http.Request) {
 		if !mine {
 			return errNotFound
 		}
+		if req.AssetId != nil {
+			assets, err := q.PortalAssets(ctx, acct.CustomerID)
+			if err != nil {
+				return err
+			}
+			if !slices.ContainsFunc(assets, func(a dbgen.PortalAssetsRow) bool {
+				return a.ID == *req.AssetId && a.ProjectID == req.ProjectId
+			}) {
+				return invalidError{"asset_id", "not_found"}
+			}
+		}
 		title, desc, err := ticketText(req.Title, req.Description)
 		if err != nil {
 			return err
@@ -89,7 +101,7 @@ func (h *Handlers) openPortalTicket(w http.ResponseWriter, r *http.Request) {
 		}
 		// Chamado ativo sempre tem próxima ação com data (ADR 0026): aqui, responder até amanhã.
 		next, due := portalFirstAction, pgtype.Date{Time: today.Time.AddDate(0, 0, 1), Valid: true}
-		if err := q.TicketCreate(ctx, dbgen.TicketCreateParams{ID: id, ProjectID: req.ProjectId, Title: title, Description: desc,
+		if err := q.TicketCreate(ctx, dbgen.TicketCreateParams{ID: id, ProjectID: req.ProjectId, AssetID: req.AssetId, Title: title, Description: desc,
 			OpenedVia: string(apitypes.TicketChannelPortal), Priority: "normal", NextAction: &next, NextActionDue: due,
 			CreatedByMembershipID: member}); err != nil {
 			return err
@@ -232,6 +244,10 @@ func portalTickets(ctx context.Context, q *dbgen.Queries, customer uuid.UUID, on
 	for _, t := range rows {
 		x := apitypes.PortalTicket{Id: t.ID, ProjectId: t.ProjectID, ProjectName: t.ProjectName, Title: t.Title,
 			Description: t.Description, Status: portalStatus(t.Status), CreatedAt: t.CreatedAt, Messages: []apitypes.PortalTicketMessage{}}
+		if t.AssetID != nil && t.AssetKind != nil && t.AssetManufacturer != nil && t.AssetSerial != nil {
+			x.Asset = &apitypes.TicketAsset{Id: *t.AssetID, Kind: apitypes.AssetKind(*t.AssetKind),
+				Manufacturer: *t.AssetManufacturer, Serial: *t.AssetSerial}
+		}
 		if x.Photos, err = ticketPhotos(ctx, q, t.ID); err != nil {
 			return nil, err
 		}

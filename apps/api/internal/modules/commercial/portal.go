@@ -425,9 +425,20 @@ func (h *Handlers) getPortalOverview(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
+		assets, err := q.PortalAssets(ctx, acct.CustomerID)
+		if err != nil {
+			return err
+		}
 		out = apitypes.PortalOverview{TenantName: acct.TenantName, CustomerName: acct.CustomerName, Projects: []apitypes.PortalProject{}}
 		for _, x := range rows {
-			pp := apitypes.PortalProject{Id: x.ID, Code: x.Code, Name: x.Name, InstallationCompletedAt: x.CompletedAt}
+			pp := apitypes.PortalProject{Id: x.ID, Code: x.Code, Name: x.Name, InstallationCompletedAt: x.CompletedAt,
+				Assets: []apitypes.TicketAsset{}}
+			for _, a := range assets {
+				if a.ProjectID == x.ID {
+					pp.Assets = append(pp.Assets, apitypes.TicketAsset{Id: a.ID, Kind: apitypes.AssetKind(a.Kind),
+						Manufacturer: a.Manufacturer, Serial: a.Serial})
+				}
+			}
 			if x.InstallationStatus != "" { // sem instalação (ou só canceladas): null
 				s := apitypes.PortalProjectInstallationStatus(x.InstallationStatus)
 				pp.InstallationStatus = &s
