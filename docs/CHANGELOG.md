@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 2026-12-14 — Toda foto enviada pela equipe sem a localização (ADR 0036)
+- A remoção da localização (ADR 0034) passa a valer para toda foto JPG ou PNG, de qualquer tipo de documento: conta
+  de luz, contrato e outro, além da foto da vistoria. A tela remove; o servidor recusa a que chegar com ela. PDF segue
+  como chega.
+- Evidência: Go com banco, 9 pacotes ok; 3 sabotagens na regra do servidor, 3 detectadas; Vitest 96, typecheck e lint
+  PASS. E2E não rodado nesta mudança (a tela só deixou de depender do tipo escolhido; nenhum E2E envia foto suja).
+
 ## 2026-12-14 — O cliente aponta o equipamento no chamado (ADR 0035)
 - Ao abrir chamado no portal, o cliente pode escolher o equipamento com problema (opcional): só os instalados nos
   projetos dele, com tipo, fabricante e número de série; módulos ficam fora. A equipe vê no chamado.

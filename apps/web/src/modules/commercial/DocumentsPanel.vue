@@ -73,8 +73,6 @@ const canDownload = computed(() => canWork('document.file.download') || (!!props
 
 const kindOptions = (Object.keys(kindLabel) as Kind[]).map((value) => ({ value, label: kindLabel[value] }))
 const kind = ref<Kind>(photoOnly.value ? 'site_photo' : 'energy_bill')
-// Foto da vistoria vai sem a localização de onde foi tirada (ADR 0034; a API confere de novo).
-const sitePhoto = computed(() => photoOnly.value || kind.value === 'site_photo')
 const rejectLabel = (reason: string | null) => (reason === 'image_metadata' ? 'a foto veio com dados de localização' : reason)
 const file = ref<File | null>(null)
 const input = ref<HTMLInputElement | null>(null)
@@ -123,7 +121,8 @@ async function submit() {
     problem.value = 'O arquivo precisa ter até 20 MB.'
     return
   }
-  if (sitePhoto.value && f.type !== 'application/pdf') {
+  // Toda foto vai sem a localização de onde foi tirada (ADR 0034 e 0036; a API confere de novo).
+  if (f.type !== 'application/pdf') {
     try {
       f = await withoutMetadata(f)
     } catch {
@@ -209,7 +208,7 @@ const uploadError = computed(() => {
             />
           </div>
         </div>
-        <p v-if="sitePhoto" class="text-xs text-ink-muted">A localização gravada na foto é removida antes do envio.</p>
+        <p class="text-xs text-ink-muted">Em foto (JPG ou PNG), a localização gravada é removida antes do envio.</p>
         <UiAlert v-if="problem" tone="danger">{{ problem }}</UiAlert>
         <UiAlert v-else-if="upload.isError.value" tone="danger">{{ uploadError }}</UiAlert>
         <UiButton type="submit" variant="secondary" class="w-fit" :loading="upload.isPending.value">{{ photoOnly ? 'Enviar foto' : 'Enviar documento' }}</UiButton>

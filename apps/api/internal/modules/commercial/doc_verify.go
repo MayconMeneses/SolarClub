@@ -124,9 +124,10 @@ func inspect(ctx context.Context, rt storage.Runtime, d dbgen.DocLockRow) (strin
 	return "", nil
 }
 
-// mustBeClean: foto do chamado e foto da vistoria não ficam guardadas com a localização (ADR 0034).
+// mustBeClean: nenhuma foto fica guardada com a localização, seja do chamado, da vistoria ou de outro documento
+// (ADR 0034 e 0036). PDF segue como chega.
 func mustBeClean(d dbgen.DocLockRow) bool {
-	return d.Kind == "ticket_photo" || (d.Kind == "site_photo" && strings.HasPrefix(d.ContentType, "image/"))
+	return d.Kind == "ticket_photo" || strings.HasPrefix(d.ContentType, "image/")
 }
 
 // docEvent registra o resultado da verificação na timeline; o autor é quem concluiu o envio (se ainda for membro).

@@ -30,7 +30,7 @@ dado de localização do cliente contraria a minimização da LGPD.
 | E2E completo em Chromium e celular | 49 PASS e 3 FAIL por tempo, com a máquina sem memória livre; os 3 passaram repetidos isolados |
 
 ## Limites
-- Vale para a foto do chamado e a da vistoria. Os outros documentos (conta de luz, contrato, outro) e a foto do local
-  em PDF continuam como chegam.
+- Vale para a foto do chamado e a da vistoria. Estendido a toda foto dos outros documentos no ADR 0036; PDF continua
+  como chega.
 - O que aparece na própria imagem (placa, fachada) não é tratado.
 - Fotos enviadas antes desta mudança não são revistas (só havia dados fictícios).

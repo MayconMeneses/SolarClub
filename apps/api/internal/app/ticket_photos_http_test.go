@@ -346,8 +346,8 @@ func TestTicketPhotoWithLocationIsRefused(t *testing.T) {
 	}
 }
 
-// O mesmo vale para a foto da vistoria, enviada pela equipe. Os outros tipos, como a conta de luz fotografada, e a
-// foto do local em PDF não mudam.
+// O mesmo vale para as fotos enviadas pela equipe, de qualquer tipo de documento (ADR 0036): foto da vistoria, conta
+// de luz ou contrato fotografados. PDF não muda.
 func TestSurveyPhotoWithLocationIsRefused(t *testing.T) {
 	s := newServer(t, app.DefaultLimits())
 	ten := newTenant(t, "Solar Vistoria Local")
@@ -361,7 +361,11 @@ func TestSurveyPhotoWithLocationIsRefused(t *testing.T) {
 		{"site_photo", "image/png", "verified", "", clean},
 		{"site_photo", "image/png", "rejected", "image_metadata", dirty},
 		{"site_photo", "application/pdf", "verified", "", pdfSintetico("foto")},
-		{"energy_bill", "image/png", "verified", "", dirty},
+		{"energy_bill", "image/png", "rejected", "image_metadata", dirty},
+		{"contract", "image/png", "rejected", "image_metadata", dirty},
+		{"other", "image/png", "rejected", "image_metadata", dirty},
+		{"energy_bill", "image/png", "verified", "", clean},
+		{"contract", "application/pdf", "verified", "", pdfSintetico("contrato")},
 	} {
 		d := docFlow{t: t, s: s, c: seller, opp: apitypes.Opportunity{Id: prj.OpportunityId}, kind: x.kind}.sendAndComplete(x.data, x.ct)
 		if err := commercial.VerifyDocument(context.Background(), env.AppPool, s.docs, commercial.VerifyDocumentArgs{
