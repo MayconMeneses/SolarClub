@@ -96,6 +96,20 @@ const reply = useMutation({
     void refresh()
   },
 })
+// Resposta nova (ADR 0039): o aviso só some quando o cliente marca como lida ou responde, nunca porque a lista
+// foi buscada de novo. A marca vai até a última mensagem que a tela mostrou: resposta que chegar depois continua nova.
+const unreadCount = computed(() => tickets.data.value?.items.filter((t) => t.unread).length ?? 0)
+const markRead = useMutation({
+  mutationFn: (t: Ticket) =>
+    call(() =>
+      api.POST('/api/v1/portal/tickets/{ticketId}/read', {
+        params: { path: { ticketId: t.id }, header: store.csrfHeader() },
+        body: { read_up_to: t.messages[t.messages.length - 1]?.created_at ?? t.created_at },
+      }),
+    ),
+  onSettled: () => refresh(),
+})
+
 function submitReply(t: Ticket) {
   if (!replies[t.id]?.trim()) {
     replyFailure[t.id] = 'Escreva a mensagem.'
@@ -108,7 +122,12 @@ function submitReply(t: Ticket) {
 <template>
   <section class="mt-8" aria-labelledby="portal-tickets">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <h2 id="portal-tickets" class="text-lg font-semibold text-ink">Chamados</h2>
+      <h2 id="portal-tickets" class="text-lg font-semibold text-ink">
+        Chamados
+        <span v-if="unreadCount > 0" class="ml-1 whitespace-nowrap rounded bg-surface-muted px-1.5 py-0.5 text-sm font-medium text-ink" data-testid="portal-unread-count">
+          {{ unreadCount === 1 ? '1 com resposta nova' : `${unreadCount} com resposta nova` }}
+        </span>
+      </h2>
       <UiButton v-if="projects.length > 0 && !opening" size="sm" @click="startOpen">Abrir chamado</UiButton>
     </div>
     <p class="text-sm text-ink-muted">Algo não está funcionando? Conte aqui e acompanhe a resposta.</p>
@@ -138,6 +157,12 @@ function submitReply(t: Ticket) {
         <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h3 class="min-w-0 break-words font-medium text-ink">{{ t.title }}</h3>
           <p class="text-sm text-ink-muted" data-testid="portal-ticket-status">{{ statusLabel[t.status] }}</p>
+        </div>
+        <div v-if="t.unread" class="flex flex-wrap items-center gap-2">
+          <span class="whitespace-nowrap rounded bg-surface-muted px-1.5 py-0.5 text-xs font-medium text-ink" data-testid="portal-ticket-unread">Resposta nova da empresa</span>
+          <UiButton size="sm" variant="secondary" :aria-label="`Marcar como lida a resposta em ${t.title}`" :loading="markRead.isPending.value && markRead.variables.value?.id === t.id" @click="markRead.mutate(t)">
+            Marcar como lida
+          </UiButton>
         </div>
         <p class="text-sm text-ink-muted">{{ t.project_name }} · aberto em {{ formatDateTime(t.created_at) }}</p>
         <p v-if="t.asset" class="break-words text-sm text-ink-muted" data-testid="portal-ticket-asset">Equipamento: {{ assetText(t.asset) }}</p>

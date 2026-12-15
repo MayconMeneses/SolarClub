@@ -61,7 +61,7 @@ func (q *Queries) PortalAccountCreate(ctx context.Context, arg PortalAccountCrea
 }
 
 const portalAccountCustomer = `-- name: PortalAccountCustomer :one
-SELECT a.customer_id, c.display_name AS customer_name, t.name AS tenant_name
+SELECT a.customer_id, a.membership_id, c.display_name AS customer_name, t.name AS tenant_name
 FROM customer_portal_accounts a
 JOIN tenant_memberships m ON m.tenant_id = a.tenant_id AND m.id = a.membership_id AND m.status = 'active'
 JOIN customers c ON c.tenant_id = a.tenant_id AND c.id = a.customer_id
@@ -71,6 +71,7 @@ WHERE a.tenant_id = app_current_tenant() AND a.membership_id = $1
 
 type PortalAccountCustomerRow struct {
 	CustomerID   uuid.UUID
+	MembershipID uuid.UUID
 	CustomerName string
 	TenantName   string
 }
@@ -79,7 +80,12 @@ type PortalAccountCustomerRow struct {
 func (q *Queries) PortalAccountCustomer(ctx context.Context, membershipID uuid.UUID) (PortalAccountCustomerRow, error) {
 	row := q.db.QueryRow(ctx, portalAccountCustomer, membershipID)
 	var i PortalAccountCustomerRow
-	err := row.Scan(&i.CustomerID, &i.CustomerName, &i.TenantName)
+	err := row.Scan(
+		&i.CustomerID,
+		&i.MembershipID,
+		&i.CustomerName,
+		&i.TenantName,
+	)
 	return i, err
 }
 
@@ -490,21 +496,49 @@ func (q *Queries) PortalTicketLock(ctx context.Context, arg PortalTicketLockPara
 	return i, err
 }
 
+const portalTicketMarkRead = `-- name: PortalTicketMarkRead :exec
+INSERT INTO portal_ticket_reads (tenant_id, membership_id, ticket_id, read_up_to)
+SELECT app_current_tenant(), $1, $2, LEAST($3::timestamptz, s.last)
+FROM (SELECT max(created_at) AS last FROM ticket_messages
+      WHERE tenant_id = app_current_tenant() AND ticket_id = $2) s
+WHERE s.last IS NOT NULL
+ON CONFLICT (tenant_id, membership_id, ticket_id)
+DO UPDATE SET read_up_to = GREATEST(portal_ticket_reads.read_up_to, EXCLUDED.read_up_to)
+`
+
+type PortalTicketMarkReadParams struct {
+	MembershipID uuid.UUID
+	TicketID     uuid.UUID
+	UpTo         time.Time
+}
+
+// Marca como lido até a última mensagem que a tela mostrou (não "agora": resposta que chegou depois continua nova).
+// Nunca passa da última mensagem do chamado e nunca volta atrás. Sem mensagem, nada a marcar.
+func (q *Queries) PortalTicketMarkRead(ctx context.Context, arg PortalTicketMarkReadParams) error {
+	_, err := q.db.Exec(ctx, portalTicketMarkRead, arg.MembershipID, arg.TicketID, arg.UpTo)
+	return err
+}
+
 const portalTickets = `-- name: PortalTickets :many
 SELECT t.id, t.project_id, p.name AS project_name, t.title, t.description, t.status, t.created_at,
-       t.asset_id, a.kind AS asset_kind, a.manufacturer AS asset_manufacturer, a.serial AS asset_serial
+       t.asset_id, a.kind AS asset_kind, a.manufacturer AS asset_manufacturer, a.serial AS asset_serial,
+       -- Resposta nova (ADR 0039): mensagem da equipe depois do que esta conta marcou como lido.
+       EXISTS (SELECT 1 FROM ticket_messages x WHERE x.tenant_id = t.tenant_id AND x.ticket_id = t.id AND NOT x.from_customer
+         AND x.created_at > COALESCE((SELECT r.read_up_to FROM portal_ticket_reads r WHERE r.tenant_id = t.tenant_id
+           AND r.ticket_id = t.id AND r.membership_id = $1), '-infinity'))::boolean AS unread
 FROM service_tickets t
 JOIN projects p ON p.tenant_id = t.tenant_id AND p.id = t.project_id
 LEFT JOIN serialized_assets a ON a.tenant_id = t.tenant_id AND a.id = t.asset_id
-WHERE t.tenant_id = app_current_tenant() AND t.opened_via = 'portal' AND p.customer_id = $1
-  AND ($2::uuid IS NULL OR t.id = $2::uuid)
+WHERE t.tenant_id = app_current_tenant() AND t.opened_via = 'portal' AND p.customer_id = $2
+  AND ($3::uuid IS NULL OR t.id = $3::uuid)
 ORDER BY (t.status IN ('resolved', 'closed')), t.created_at DESC, t.id
 LIMIT 100
 `
 
 type PortalTicketsParams struct {
-	CustomerID uuid.UUID
-	OnlyID     *uuid.UUID
+	MembershipID uuid.UUID
+	CustomerID   uuid.UUID
+	OnlyID       *uuid.UUID
 }
 
 type PortalTicketsRow struct {
@@ -519,12 +553,13 @@ type PortalTicketsRow struct {
 	AssetKind         *string
 	AssetManufacturer *string
 	AssetSerial       *string
+	Unread            bool
 }
 
 // Chamados do portal (ADR 0032): só os abertos pelo portal, nos projetos do cliente. Sem nota interna, resolução,
 // responsável nem próxima ação: o que o cliente vê sai daqui.
 func (q *Queries) PortalTickets(ctx context.Context, arg PortalTicketsParams) ([]PortalTicketsRow, error) {
-	rows, err := q.db.Query(ctx, portalTickets, arg.CustomerID, arg.OnlyID)
+	rows, err := q.db.Query(ctx, portalTickets, arg.MembershipID, arg.CustomerID, arg.OnlyID)
 	if err != nil {
 		return nil, err
 	}
@@ -544,6 +579,7 @@ func (q *Queries) PortalTickets(ctx context.Context, arg PortalTicketsParams) ([
 			&i.AssetKind,
 			&i.AssetManufacturer,
 			&i.AssetSerial,
+			&i.Unread,
 		); err != nil {
 			return nil, err
 		}

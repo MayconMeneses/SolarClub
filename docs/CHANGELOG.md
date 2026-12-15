@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 2026-12-15 — Aviso de resposta nova no portal (ADR 0039, migration 00034)
+- O cliente vê "Resposta nova da empresa" no chamado e a contagem ao lado de "Chamados". O aviso fica até ele marcar
+  como lida ou responder; vale por conta (outra pessoa do mesmo cliente tem o seu). Contrato 0.24.0.
+- Evidência: Go com banco, 9 pacotes ok; teste novo com 7 sabotagens, 7 detectadas; Vitest 96, typecheck e lint
+  PASS; E2E do portal em Chromium, Firefox, celular e WebKit PASS (8/8), com axe na tela com o aviso.
+
+
 ## 2026-12-14 — Bateria completa de E2E
 - Todos os E2E nos 4 navegadores (Chromium, Firefox, celular e WebKit), um por vez: 100 PASS, 0 FAIL, 28 pulados
   de propósito (capturas sob demanda; links e desempenho só no Chromium desktop; axe no WebKit só com `E2E_AXE_ALL=1`).

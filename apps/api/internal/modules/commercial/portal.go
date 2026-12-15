@@ -49,6 +49,7 @@ func (h *Handlers) MountPortal(r chi.Router, portalSession func(http.Handler) ht
 		r.Get("/portal/tickets", h.listPortalTickets)
 		r.Post("/portal/tickets", h.openPortalTicket)
 		r.Post("/portal/tickets/{ticketId}/messages", h.sendPortalTicketMessage)
+		r.Post("/portal/tickets/{ticketId}/read", h.markPortalTicketRead)
 		r.Post("/portal/tickets/{ticketId}/photos", h.createPortalPhotoIntent)
 		r.Post("/portal/tickets/{ticketId}/photos/{photoId}/complete", h.completePortalPhoto)
 		r.Post("/portal/tickets/{ticketId}/photos/{photoId}/download-url", h.createPortalPhotoDownloadURL)

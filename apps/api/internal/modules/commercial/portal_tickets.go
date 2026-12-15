@@ -43,7 +43,7 @@ func (h *Handlers) listPortalTickets(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		out.Items, err = portalTickets(ctx, q, acct.CustomerID, nil)
+		out.Items, err = portalTickets(ctx, q, acct, nil)
 		return err
 	})
 	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusOK, out) })
@@ -109,7 +109,7 @@ func (h *Handlers) openPortalTicket(w http.ResponseWriter, r *http.Request) {
 		if err := q.TicketEvent(ctx, dbgen.TicketEventParams{ID: mustV7(), TicketID: id, Kind: "opened", ActorMembershipID: member}); err != nil {
 			return err
 		}
-		if out, err = onePortalTicket(ctx, q, acct.CustomerID, id); err != nil {
+		if out, err = onePortalTicket(ctx, q, acct, id); err != nil {
 			return err
 		}
 		return success(ctx, q, p, ev)
@@ -147,12 +147,52 @@ func (h *Handlers) sendPortalTicketMessage(w http.ResponseWriter, r *http.Reques
 		if err := sendMessage(ctx, q, id, member, cur.Status, true, req.Body); err != nil {
 			return err
 		}
-		if out, err = onePortalTicket(ctx, q, acct.CustomerID, id); err != nil {
+		// Quem responde leu a conversa: marca até a própria mensagem, a última do chamado (ADR 0039).
+		if err := q.PortalTicketMarkRead(ctx, dbgen.PortalTicketMarkReadParams{MembershipID: member, TicketID: id,
+			UpTo: time.Now().Add(time.Hour)}); err != nil {
+			return err
+		}
+		if out, err = onePortalTicket(ctx, q, acct, id); err != nil {
 			return err
 		}
 		return success(ctx, q, p, ev)
 	})
 	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusCreated, out) })
+}
+
+// markPortalTicketRead marca, para esta conta, as respostas como lidas até a última mensagem que a tela mostrou
+// (ADR 0039). Não gasta o limite de envios: ler não inunda a equipe.
+func (h *Handlers) markPortalTicketRead(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireTenant(w, r)
+	if !ok {
+		return
+	}
+	id, ok := pathUUID(w, r, "ticketId")
+	if !ok {
+		return
+	}
+	var req apitypes.PortalTicketRead
+	if !decodeFull(w, r, &req, "read_up_to") {
+		return
+	}
+	ev := audit.Event{Action: "customer.portal.ticket.read", ResourceType: "service_ticket", ResourceID: &id}
+	err := database.InTenantTx(r.Context(), h.Pool, *p.TenantID, p.UserID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
+		acct, err := portalAccount(ctx, q, p)
+		if err != nil {
+			return err
+		}
+		if _, err := q.PortalTicketLock(ctx, dbgen.PortalTicketLockParams{ID: id, CustomerID: acct.CustomerID}); errors.Is(err, pgx.ErrNoRows) {
+			return errNotFound
+		} else if err != nil {
+			return err
+		}
+		if err := q.PortalTicketMarkRead(ctx, dbgen.PortalTicketMarkReadParams{MembershipID: acct.MembershipID, TicketID: id,
+			UpTo: req.ReadUpTo}); err != nil {
+			return err
+		}
+		return success(ctx, q, p, ev)
+	})
+	h.respond(w, r, p, ev, err, func() { w.WriteHeader(http.StatusNoContent) })
 }
 
 // sendTicketMessage é a resposta da equipe. O cliente lê.
@@ -239,15 +279,17 @@ func NewPortalWriteLimiter() *authn.Limiter { return authn.NewLimiter(20, 10*tim
 // acerta na primeira ou na segunda; o resto é teste de e-mail.
 func NewRedeemByInviteLimiter() *authn.Limiter { return authn.NewLimiter(5, time.Hour) }
 
-func portalTickets(ctx context.Context, q *dbgen.Queries, customer uuid.UUID, only *uuid.UUID) ([]apitypes.PortalTicket, error) {
-	rows, err := q.PortalTickets(ctx, dbgen.PortalTicketsParams{CustomerID: customer, OnlyID: only})
+// portalTickets: o que a conta vê. "unread" é desta conta (ADR 0039), não do cliente.
+func portalTickets(ctx context.Context, q *dbgen.Queries, acct dbgen.PortalAccountCustomerRow, only *uuid.UUID) ([]apitypes.PortalTicket, error) {
+	rows, err := q.PortalTickets(ctx, dbgen.PortalTicketsParams{CustomerID: acct.CustomerID, MembershipID: acct.MembershipID, OnlyID: only})
 	if err != nil {
 		return nil, err
 	}
 	out := make([]apitypes.PortalTicket, 0, len(rows))
 	for _, t := range rows {
 		x := apitypes.PortalTicket{Id: t.ID, ProjectId: t.ProjectID, ProjectName: t.ProjectName, Title: t.Title,
-			Description: t.Description, Status: portalStatus(t.Status), CreatedAt: t.CreatedAt, Messages: []apitypes.PortalTicketMessage{}}
+			Description: t.Description, Status: portalStatus(t.Status), CreatedAt: t.CreatedAt, Messages: []apitypes.PortalTicketMessage{},
+			Unread: t.Unread}
 		if t.AssetID != nil && t.AssetKind != nil && t.AssetManufacturer != nil && t.AssetSerial != nil {
 			x.Asset = &apitypes.TicketAsset{Id: *t.AssetID, Kind: apitypes.AssetKind(*t.AssetKind),
 				Manufacturer: *t.AssetManufacturer, Serial: *t.AssetSerial}
@@ -267,8 +309,8 @@ func portalTickets(ctx context.Context, q *dbgen.Queries, customer uuid.UUID, on
 	return out, nil
 }
 
-func onePortalTicket(ctx context.Context, q *dbgen.Queries, customer, id uuid.UUID) (apitypes.PortalTicket, error) {
-	list, err := portalTickets(ctx, q, customer, &id)
+func onePortalTicket(ctx context.Context, q *dbgen.Queries, acct dbgen.PortalAccountCustomerRow, id uuid.UUID) (apitypes.PortalTicket, error) {
+	list, err := portalTickets(ctx, q, acct, &id)
 	if err != nil {
 		return apitypes.PortalTicket{}, err
 	}

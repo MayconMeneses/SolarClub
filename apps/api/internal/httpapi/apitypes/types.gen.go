@@ -1827,6 +1827,9 @@ type PortalTicket struct {
 	// Status Estado simplificado para o cliente.
 	Status PortalTicketStatus `json:"status"`
 	Title  string             `json:"title"`
+
+	// Unread Há resposta da empresa que esta conta ainda não marcou como lida (ADR 0039).
+	Unread bool `json:"unread"`
 }
 
 // PortalTicketCreate defines model for PortalTicketCreate.
@@ -1848,6 +1851,11 @@ type PortalTicketMessage struct {
 	Body         string    `json:"body"`
 	CreatedAt    time.Time `json:"created_at"`
 	FromCustomer bool      `json:"from_customer"`
+}
+
+// PortalTicketRead defines model for PortalTicketRead.
+type PortalTicketRead struct {
+	ReadUpTo time.Time `json:"read_up_to"`
 }
 
 // PortalTicketStatus Estado simplificado para o cliente.
@@ -2856,6 +2864,12 @@ type CreatePortalPhotoDownloadUrlParams struct {
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
 
+// MarkPortalTicketReadParams defines parameters for MarkPortalTicketRead.
+type MarkPortalTicketReadParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
 // ListProjectsParams defines parameters for ListProjects.
 type ListProjectsParams struct {
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
@@ -3137,6 +3151,9 @@ type CreatePortalPhotoIntentJSONRequestBody = TicketPhotoCreate
 
 // CompletePortalPhotoJSONRequestBody defines body for CompletePortalPhoto for application/json ContentType.
 type CompletePortalPhotoJSONRequestBody = DocumentComplete
+
+// MarkPortalTicketReadJSONRequestBody defines body for MarkPortalTicketRead for application/json ContentType.
+type MarkPortalTicketReadJSONRequestBody = PortalTicketRead
 
 // RegisterProjectAssetJSONRequestBody defines body for RegisterProjectAsset for application/json ContentType.
 type RegisterProjectAssetJSONRequestBody = AssetCreate

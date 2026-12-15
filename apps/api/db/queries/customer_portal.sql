@@ -45,7 +45,7 @@ ORDER BY a.created_at, a.membership_id;
 
 -- name: PortalAccountCustomer :one
 -- Cliente da conta de portal do membership ativo (relido a cada requisição do portal).
-SELECT a.customer_id, c.display_name AS customer_name, t.name AS tenant_name
+SELECT a.customer_id, a.membership_id, c.display_name AS customer_name, t.name AS tenant_name
 FROM customer_portal_accounts a
 JOIN tenant_memberships m ON m.tenant_id = a.tenant_id AND m.id = a.membership_id AND m.status = 'active'
 JOIN customers c ON c.tenant_id = a.tenant_id AND c.id = a.customer_id
@@ -96,7 +96,11 @@ DELETE FROM document_customer_publications WHERE tenant_id = app_current_tenant(
 -- responsável nem próxima ação: o que o cliente vê sai daqui.
 -- name: PortalTickets :many
 SELECT t.id, t.project_id, p.name AS project_name, t.title, t.description, t.status, t.created_at,
-       t.asset_id, a.kind AS asset_kind, a.manufacturer AS asset_manufacturer, a.serial AS asset_serial
+       t.asset_id, a.kind AS asset_kind, a.manufacturer AS asset_manufacturer, a.serial AS asset_serial,
+       -- Resposta nova (ADR 0039): mensagem da equipe depois do que esta conta marcou como lido.
+       EXISTS (SELECT 1 FROM ticket_messages x WHERE x.tenant_id = t.tenant_id AND x.ticket_id = t.id AND NOT x.from_customer
+         AND x.created_at > COALESCE((SELECT r.read_up_to FROM portal_ticket_reads r WHERE r.tenant_id = t.tenant_id
+           AND r.ticket_id = t.id AND r.membership_id = @membership_id), '-infinity'))::boolean AS unread
 FROM service_tickets t
 JOIN projects p ON p.tenant_id = t.tenant_id AND p.id = t.project_id
 LEFT JOIN serialized_assets a ON a.tenant_id = t.tenant_id AND a.id = t.asset_id
@@ -141,3 +145,14 @@ JOIN tenant_memberships m ON m.tenant_id = x.tenant_id AND m.id = x.author_membe
 JOIN users u ON u.id = m.user_id
 WHERE x.tenant_id = app_current_tenant() AND x.ticket_id = @ticket_id
 ORDER BY x.created_at, x.id;
+
+-- Marca como lido até a última mensagem que a tela mostrou (não "agora": resposta que chegou depois continua nova).
+-- Nunca passa da última mensagem do chamado e nunca volta atrás. Sem mensagem, nada a marcar.
+-- name: PortalTicketMarkRead :exec
+INSERT INTO portal_ticket_reads (tenant_id, membership_id, ticket_id, read_up_to)
+SELECT app_current_tenant(), @membership_id, @ticket_id, LEAST(@up_to::timestamptz, s.last)
+FROM (SELECT max(created_at) AS last FROM ticket_messages
+      WHERE tenant_id = app_current_tenant() AND ticket_id = @ticket_id) s
+WHERE s.last IS NOT NULL
+ON CONFLICT (tenant_id, membership_id, ticket_id)
+DO UPDATE SET read_up_to = GREATEST(portal_ticket_reads.read_up_to, EXCLUDED.read_up_to);

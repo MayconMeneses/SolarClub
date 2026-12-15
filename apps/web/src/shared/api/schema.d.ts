@@ -2066,6 +2066,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portal/tickets/{ticketId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Portal do cliente — marcar respostas como lidas
+         * @description PROVISÓRIO (ADR 0039). Exige `customer.portal.read`. Marca, só para esta conta, a conversa como lida até
+         *     `read_up_to` (o `created_at` da última mensagem que a tela mostrou). A marca nunca passa da última mensagem do
+         *     chamado nem volta atrás; resposta que chegou depois continua nova. Chamado de outro cliente → 404.
+         */
+        post: operations["markPortalTicketRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/tickets/{ticketId}/photos": {
         parameters: {
             query?: never;
@@ -3424,6 +3448,8 @@ export interface components {
             created_at: string;
         };
         PortalTicket: {
+            /** @description Há resposta da empresa que esta conta ainda não marcou como lida (ADR 0039). */
+            unread: boolean;
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -3437,6 +3463,10 @@ export interface components {
             created_at: string;
             messages: components["schemas"]["PortalTicketMessage"][];
             photos: components["schemas"]["TicketPhoto"][];
+        };
+        PortalTicketRead: {
+            /** Format: date-time */
+            read_up_to: string;
         };
         PortalTicketList: {
             items: components["schemas"]["PortalTicket"][];
@@ -7085,6 +7115,38 @@ export interface operations {
             409: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
             429: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    markPortalTicketRead: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortalTicketRead"];
+            };
+        };
+        responses: {
+            /** @description Marcado. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

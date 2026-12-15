@@ -309,6 +309,13 @@ type PermissionGrant struct {
 	CreatedAt      time.Time
 }
 
+type PortalTicketRead struct {
+	TenantID     uuid.UUID
+	MembershipID uuid.UUID
+	TicketID     uuid.UUID
+	ReadUpTo     time.Time
+}
+
 type Project struct {
 	ID                    uuid.UUID
 	TenantID              uuid.UUID

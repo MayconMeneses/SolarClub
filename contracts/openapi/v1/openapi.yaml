@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.23.0
+  version: 0.24.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -2965,6 +2965,35 @@ paths:
         "429": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /api/v1/portal/tickets/{ticketId}/read:
+    parameters:
+      - name: ticketId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [portal]
+      operationId: markPortalTicketRead
+      summary: Portal do cliente — marcar respostas como lidas
+      description: |
+        PROVISÓRIO (ADR 0039). Exige `customer.portal.read`. Marca, só para esta conta, a conversa como lida até
+        `read_up_to` (o `created_at` da última mensagem que a tela mostrou). A marca nunca passa da última mensagem do
+        chamado nem volta atrás; resposta que chegou depois continua nova. Chamado de outro cliente → 404.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PortalTicketRead" }
+      responses:
+        "204": { description: Marcado. }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
   /api/v1/portal/tickets/{ticketId}/photos:
     parameters:
       - name: ticketId
@@ -4590,9 +4619,12 @@ components:
         created_at: { type: string, format: date-time }
     PortalTicket:
       type: object
-      required: [id, project_id, project_name, asset, title, description, status, created_at, messages, photos]
+      required: [id, project_id, project_name, asset, title, description, status, created_at, messages, photos, unread]
       additionalProperties: false
       properties:
+        unread:
+          type: boolean
+          description: "Há resposta da empresa que esta conta ainda não marcou como lida (ADR 0039)."
         id: { type: string, format: uuid }
         project_id: { type: string, format: uuid }
         project_name: { type: string }
@@ -4603,6 +4635,12 @@ components:
         created_at: { type: string, format: date-time }
         messages: { type: array, items: { $ref: "#/components/schemas/PortalTicketMessage" } }
         photos: { type: array, items: { $ref: "#/components/schemas/TicketPhoto" } }
+    PortalTicketRead:
+      type: object
+      required: [read_up_to]
+      additionalProperties: false
+      properties:
+        read_up_to: { type: string, format: date-time }
     PortalTicketList:
       type: object
       required: [items]

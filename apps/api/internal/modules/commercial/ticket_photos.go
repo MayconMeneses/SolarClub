@@ -154,7 +154,7 @@ func (h *Handlers) completePortalPhoto(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 		}
-		out, err = onePortalTicket(ctx, q, acct.CustomerID, ticket)
+		out, err = onePortalTicket(ctx, q, acct, ticket)
 		return err
 	})
 	h.respond(w, r, p, ev, err, func() {
