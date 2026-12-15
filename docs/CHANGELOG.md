@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-14 — Bateria completa de E2E
+- Todos os E2E nos 4 navegadores (Chromium, Firefox, celular e WebKit), um por vez: 100 PASS, 0 FAIL, 28 pulados
+  de propósito (capturas sob demanda; links e desempenho só no Chromium desktop; axe no WebKit só com `E2E_AXE_ALL=1`).
+  Inclui as mudanças de fotos, equipamento no chamado e limite por convite.
+
+
 ## 2026-12-14 — Revisão de segurança do portal (ADR 0038)
 - Revisão rota por rota do portal (relatório na seção 9 de `docs/security/revisao-release4.md`).
 - Corrigido: com um link de convite, era possível testar à vontade se um e-mail tinha conta na plataforma. Agora são
