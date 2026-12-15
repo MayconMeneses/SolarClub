@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 2026-12-14 — Revisão de segurança do portal (ADR 0038)
+- Revisão rota por rota do portal (relatório na seção 9 de `docs/security/revisao-release4.md`).
+- Corrigido: com um link de convite, era possível testar à vontade se um e-mail tinha conta na plataforma. Agora são
+  5 tentativas por convite por hora, além do limite por IP.
+- Evidência: teste novo com sabotagem detectada; Go com banco, 9 pacotes ok.
+
+
 ## 2026-12-14 — PDF fica como chega (ADR 0037)
 - Decisão do dono: o PDF não é limpo, para não anular assinaturas digitais nem alterar o documento recebido.
   Sem mudança de código.

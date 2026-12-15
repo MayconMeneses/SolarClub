@@ -167,3 +167,21 @@ Primeira escrita de texto livre por alguém de fora da empresa. **Também entra 
   (`TestTicketPhotoWithLocationIsRefused`, `TestImageIsClean` e `FuzzImageIsClean`).
 - Aberto: o antivírus real continua pendente. Os metadados da foto da vistoria também são recusados
   (`TestSurveyPhotoWithLocationIsRefused`); os dos demais documentos da equipe ficam como chegam.
+
+## 9. Adendo de 2026-12-14 — revisão do portal (convite, chamados, fotos, equipamento)
+Leitura de código, rota por rota, procurando acesso a dado de outro cliente ou empresa, link reaproveitado e
+vazamento de informação. Não substitui o pentest independente.
+
+| Ponto | Resultado |
+|---|---|
+| Cada rota do portal relê do banco a conta e o cliente e compara com a sessão | OK |
+| Consultas do portal (projetos, documentos, chamados, equipamentos, fotos) filtram pelo cliente | OK |
+| Links de envio e download revalidam conta, cliente e publicação na hora do uso | OK |
+| Arquivo entregue como anexo, tipo da lista permitida, `nosniff`, sem cache | OK |
+| Texto do cliente nunca vira HTML na tela (nenhum `v-html`) | OK |
+| Cliente não vê nota interna, responsável, prioridade nem nome de quem respondeu | OK |
+| Sondagem de e-mail com um único convite | **Corrigido** (ADR 0038): 5 tentativas por convite por hora |
+| Limite de 10 chamados abertos conferido sem trava: dois envios simultâneos podem passar de 10 | Aceito: o limite de 20 envios em 10 minutos segura |
+| Limites de tentativa na memória de cada processo | Aceito por ora; rever ao rodar mais de uma instância |
+
+Evidência: `TestPortalInviteLimitsEmailProbing` (sabotagem do limite detectada); Go com banco, todos os pacotes.

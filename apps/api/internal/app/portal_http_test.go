@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -376,4 +377,23 @@ func TestPortalInviteConcurrentRedeemCreatesOneAccount(t *testing.T) {
 	if c := ownerQueryInt(t, pc.ten.ID, "SELECT count(*) FROM customer_portal_accounts"+" WHERE tenant_id = app_current_tenant()"); c != 1 {
 		t.Fatalf("contas criadas: %d", c)
 	}
+}
+
+// Um link de convite não serve para testar se um e-mail tem conta na plataforma (ADR 0038): depois de 5 tentativas
+// na hora, o convite responde 429, mesmo com e-mail novo. Outro convite segue normal.
+func TestPortalInviteLimitsEmailProbing(t *testing.T) {
+	pc := newPortalCase(t, "Solar Portal Sondagem")
+	_, token := pc.invite(t, pc.custA.Id)
+	for i := range 5 {
+		res, body := pc.redeem(token, pc.ten.SellerEmail)
+		expectProblem(t, "e-mail existente "+strconv.Itoa(i+1), res, body, http.StatusConflict, "email_taken")
+	}
+	res, body := pc.redeem(token, "sondagem-"+uuid.NewString()[:8]+"@exemplo.test")
+	expectProblem(t, "sexta tentativa no mesmo convite", res, body, http.StatusTooManyRequests, "too_many_attempts")
+	if res.Header.Get("Retry-After") == "" {
+		t.Error("429 sem Retry-After")
+	}
+	_, token2 := pc.invite(t, pc.custA.Id)
+	res, body = pc.redeem(token2, "outro-"+uuid.NewString()[:8]+"@exemplo.test")
+	expectStatus(t, "outro convite", res, body, http.StatusCreated)
 }

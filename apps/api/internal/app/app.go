@@ -66,7 +66,7 @@ func NewRouter(d Deps, extra ...func(chi.Router)) http.Handler {
 	}
 
 	cm := &commercial.Handlers{Pool: d.Pool, Log: d.Log, Storage: d.Storage, Jobs: d.Jobs, Hasher: d.Hasher,
-		RedeemByIP:   authn.NewLimiter(d.Limits.LoginPerIP, d.Limits.LoginPerIPWindow),
+		RedeemByIP: authn.NewLimiter(d.Limits.LoginPerIP, d.Limits.LoginPerIPWindow), RedeemByInvite: commercial.NewRedeemByInviteLimiter(),
 		PortalWrites: commercial.NewPortalWriteLimiter()}
 	ex := &exports.Handlers{Pool: d.Pool, Log: d.Log}
 	r := chi.NewRouter()

@@ -235,6 +235,10 @@ func (h *Handlers) portalWriteAllowed(w http.ResponseWriter, r *http.Request, p 
 // NewPortalWriteLimiter: 20 envios (chamados e mensagens) a cada 10 minutos por conta.
 func NewPortalWriteLimiter() *authn.Limiter { return authn.NewLimiter(20, 10*time.Minute) }
 
+// NewRedeemByInviteLimiter: 5 tentativas de resgate por convite a cada hora (ADR 0038). Quem recebe o link de verdade
+// acerta na primeira ou na segunda; o resto é teste de e-mail.
+func NewRedeemByInviteLimiter() *authn.Limiter { return authn.NewLimiter(5, time.Hour) }
+
 func portalTickets(ctx context.Context, q *dbgen.Queries, customer uuid.UUID, only *uuid.UUID) ([]apitypes.PortalTicket, error) {
 	rows, err := q.PortalTickets(ctx, dbgen.PortalTicketsParams{CustomerID: customer, OnlyID: only})
 	if err != nil {

@@ -378,6 +378,7 @@ Release 4, revisão de segurança e regressão (ADR 0030, sem migration): feita 
 - Ainda abertos:
   - recuperação de senha da conta de portal: depende do provedor de e-mail;
   - incluir o portal no escopo do pentest independente.
+  - revisão interna do portal feita em 2026-12-14 (seção 9 do relatório de segurança; ADR 0038).
 - Exportação: decidido e feito em 2026-12-07. Contas, convites e publicações do portal entram no ZIP de dados
   essenciais, sem o hash do token.
 

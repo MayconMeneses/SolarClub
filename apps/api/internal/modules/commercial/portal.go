@@ -289,6 +289,13 @@ func (h *Handlers) redeemPortalInvite(w http.ResponseWriter, r *http.Request) {
 		h.redeemFail(w, r, "buscar convite", err)
 		return
 	}
+	// Por convite, além do IP: sem isto, um link válido e redes trocadas testariam à vontade se um e-mail já tem conta.
+	if ok, retry := h.RedeemByInvite.Allow("redeem-invite:" + inviteID.String()); !ok {
+		h.securityEvent(r, audit.SecurityEvent{Type: "portal.invite.rate_limited", Outcome: "denied", RequestID: reqID})
+		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(retry.Seconds()))))
+		httpserver.WriteProblem(w, r, http.StatusTooManyRequests, "too_many_attempts", "Muitas tentativas. Aguarde e tente de novo.")
+		return
+	}
 	pwHash, err := h.Hasher.Hash(r.Context(), req.Password)
 	if err != nil && r.Context().Err() != nil {
 		httpserver.WriteProblem(w, r, http.StatusServiceUnavailable, "busy", "Serviço ocupado. Tente de novo em instantes.")
