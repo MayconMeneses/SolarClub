@@ -182,6 +182,10 @@ const assign = useMutation({
             <span v-if="t.overdue" class="ml-1 rounded bg-danger/10 px-1.5 py-0.5 text-xs font-medium text-danger">Atrasada</span>
           </p>
           <p v-if="t.resolution" class="text-sm text-ink">Resolução: {{ t.resolution }}</p>
+          <p v-if="t.customer_rating" class="break-words text-sm text-ink" data-testid="ticket-rating">
+            Avaliação do cliente: {{ t.customer_rating.score }} de 5<template v-if="t.customer_rating.comment"> · “{{ t.customer_rating.comment }}”</template>
+            <span class="text-ink-muted"> (atendimento resolvido em {{ formatDateTime(t.customer_rating.resolved_at) }})</span>
+          </p>
 
           <div v-if="(canWrite || canAssign) && t.status !== 'closed' && editing?.id !== t.id">
             <UiButton size="sm" variant="secondary" :aria-label="`Atualizar chamado ${t.title}`" @click="startEdit(t)">Atualizar</UiButton>

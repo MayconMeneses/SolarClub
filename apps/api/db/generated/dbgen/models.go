@@ -610,6 +610,16 @@ type TicketMessage struct {
 	CreatedAt          time.Time
 }
 
+type TicketRating struct {
+	TenantID           uuid.UUID
+	TicketID           uuid.UUID
+	AuthorMembershipID uuid.UUID
+	Score              int16
+	Comment            *string
+	ResolvedAt         time.Time
+	CreatedAt          time.Time
+}
+
 type User struct {
 	ID                uuid.UUID
 	EmailNormalized   string

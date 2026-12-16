@@ -525,10 +525,13 @@ SELECT t.id, t.project_id, p.name AS project_name, t.title, t.description, t.sta
        -- Resposta nova (ADR 0039): mensagem da equipe depois do que esta conta marcou como lido.
        EXISTS (SELECT 1 FROM ticket_messages x WHERE x.tenant_id = t.tenant_id AND x.ticket_id = t.id AND NOT x.from_customer
          AND x.created_at > COALESCE((SELECT r.read_up_to FROM portal_ticket_reads r WHERE r.tenant_id = t.tenant_id
-           AND r.ticket_id = t.id AND r.membership_id = $1), '-infinity'))::boolean AS unread
+           AND r.ticket_id = t.id AND r.membership_id = $1), '-infinity'))::boolean AS unread,
+       rt.score AS rating_score, rt.comment AS rating_comment, rt.created_at AS rating_created_at,
+       rt.resolved_at AS rating_resolved_at
 FROM service_tickets t
 JOIN projects p ON p.tenant_id = t.tenant_id AND p.id = t.project_id
 LEFT JOIN serialized_assets a ON a.tenant_id = t.tenant_id AND a.id = t.asset_id
+LEFT JOIN ticket_ratings rt ON rt.tenant_id = t.tenant_id AND rt.ticket_id = t.id
 WHERE t.tenant_id = app_current_tenant() AND t.opened_via = 'portal' AND p.customer_id = $2
   AND ($3::uuid IS NULL OR t.id = $3::uuid)
 ORDER BY (t.status IN ('resolved', 'closed')), t.created_at DESC, t.id
@@ -554,6 +557,10 @@ type PortalTicketsRow struct {
 	AssetManufacturer *string
 	AssetSerial       *string
 	Unread            bool
+	RatingScore       *int16
+	RatingComment     *string
+	RatingCreatedAt   *time.Time
+	RatingResolvedAt  *time.Time
 }
 
 // Chamados do portal (ADR 0032): só os abertos pelo portal, nos projetos do cliente. Sem nota interna, resolução,
@@ -580,6 +587,10 @@ func (q *Queries) PortalTickets(ctx context.Context, arg PortalTicketsParams) ([
 			&i.AssetManufacturer,
 			&i.AssetSerial,
 			&i.Unread,
+			&i.RatingScore,
+			&i.RatingComment,
+			&i.RatingCreatedAt,
+			&i.RatingResolvedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -670,4 +681,31 @@ func (q *Queries) TicketMessages(ctx context.Context, ticketID uuid.UUID) ([]Tic
 		return nil, err
 	}
 	return items, nil
+}
+
+const ticketRatingCreate = `-- name: TicketRatingCreate :execrows
+INSERT INTO ticket_ratings (tenant_id, ticket_id, author_membership_id, score, comment, resolved_at)
+VALUES (app_current_tenant(), $1, $2, $3, $4, now())
+ON CONFLICT (tenant_id, ticket_id) DO NOTHING
+`
+
+type TicketRatingCreateParams struct {
+	TicketID           uuid.UUID
+	AuthorMembershipID uuid.UUID
+	Score              int16
+	Comment            *string
+}
+
+// Avaliação do atendimento (ADR 0040): uma por chamado; a segunda não grava (o servidor responde 409).
+func (q *Queries) TicketRatingCreate(ctx context.Context, arg TicketRatingCreateParams) (int64, error) {
+	result, err := q.db.Exec(ctx, ticketRatingCreate,
+		arg.TicketID,
+		arg.AuthorMembershipID,
+		arg.Score,
+		arg.Comment,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

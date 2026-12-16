@@ -397,7 +397,8 @@ func loadTickets(ctx context.Context, q *dbgen.Queries, projectID uuid.UUID, onl
 			NextAction: t.NextAction, NextActionDue: apiDate(t.NextActionDue), Overdue: ticketOverdue(t.Status, t.NextActionDue, today),
 			Resolution: t.Resolution, ResolvedAt: t.ResolvedAt, ClosedAt: t.ClosedAt, Version: int(t.Version),
 			CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt, Events: []apitypes.TicketEvent{},
-			Messages: []apitypes.TicketMessage{}, Photos: []apitypes.TicketPhoto{}}
+			Messages: []apitypes.TicketMessage{}, Photos: []apitypes.TicketPhoto{},
+			CustomerRating: ratingOut(t.RatingScore, t.RatingComment, t.RatingCreatedAt, t.RatingResolvedAt)}
 		if x.WorkOrders, err = loadWorkOrders(ctx, q, t.ID); err != nil {
 			return nil, err
 		}

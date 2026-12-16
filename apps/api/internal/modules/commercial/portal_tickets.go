@@ -195,6 +195,69 @@ func (h *Handlers) markPortalTicketRead(w http.ResponseWriter, r *http.Request) 
 	h.respond(w, r, p, ev, err, func() { w.WriteHeader(http.StatusNoContent) })
 }
 
+// ratePortalTicket: o cliente avalia o atendimento de um chamado resolvido (ADR 0040). Uma avaliação por chamado,
+// de qualquer conta do cliente; ela não muda.
+func (h *Handlers) ratePortalTicket(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireTenant(w, r)
+	if !ok || !h.portalWriteAllowed(w, r, p) {
+		return
+	}
+	id, ok := pathUUID(w, r, "ticketId")
+	if !ok {
+		return
+	}
+	var req apitypes.TicketRatingCreate
+	if !decodeFull(w, r, &req, "score") {
+		return
+	}
+	ev := audit.Event{Action: "customer.portal.ticket.rate", ResourceType: "service_ticket", ResourceID: &id}
+	var out apitypes.PortalTicket
+	err := database.InTenantTx(r.Context(), h.Pool, *p.TenantID, p.UserID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
+		acct, member, err := portalWriter(ctx, q, p)
+		if err != nil {
+			return err
+		}
+		cur, err := q.PortalTicketLock(ctx, dbgen.PortalTicketLockParams{ID: id, CustomerID: acct.CustomerID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if !closedTicket(cur.Status) {
+			return conflictError{"ticket_not_resolved", "Só dá para avaliar depois que o chamado for resolvido"}
+		}
+		if req.Score < 1 || req.Score > 5 {
+			return invalidError{"score", "out_of_range"}
+		}
+		comment, err := optionalText("comment", req.Comment, 1000)
+		if err != nil {
+			return err
+		}
+		n, err := q.TicketRatingCreate(ctx, dbgen.TicketRatingCreateParams{TicketID: id, AuthorMembershipID: member,
+			Score: int16(req.Score), Comment: comment})
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return conflictError{"already_rated", "Este atendimento já foi avaliado"}
+		}
+		if out, err = onePortalTicket(ctx, q, acct, id); err != nil {
+			return err
+		}
+		return success(ctx, q, p, ev)
+	})
+	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusCreated, out) })
+}
+
+// ratingOut monta a avaliação a partir das colunas do LEFT JOIN; sem avaliação, null.
+func ratingOut(score *int16, comment *string, created, resolved *time.Time) *apitypes.TicketRating {
+	if score == nil || created == nil || resolved == nil {
+		return nil
+	}
+	return &apitypes.TicketRating{Score: int(*score), Comment: comment, CreatedAt: *created, ResolvedAt: *resolved}
+}
+
 // sendTicketMessage é a resposta da equipe. O cliente lê.
 func (h *Handlers) sendTicketMessage(w http.ResponseWriter, r *http.Request) {
 	p, ok := requireTenant(w, r)
@@ -289,7 +352,7 @@ func portalTickets(ctx context.Context, q *dbgen.Queries, acct dbgen.PortalAccou
 	for _, t := range rows {
 		x := apitypes.PortalTicket{Id: t.ID, ProjectId: t.ProjectID, ProjectName: t.ProjectName, Title: t.Title,
 			Description: t.Description, Status: portalStatus(t.Status), CreatedAt: t.CreatedAt, Messages: []apitypes.PortalTicketMessage{},
-			Unread: t.Unread}
+			Unread: t.Unread, Rating: ratingOut(t.RatingScore, t.RatingComment, t.RatingCreatedAt, t.RatingResolvedAt)}
 		if t.AssetID != nil && t.AssetKind != nil && t.AssetManufacturer != nil && t.AssetSerial != nil {
 			x.Asset = &apitypes.TicketAsset{Id: *t.AssetID, Kind: apitypes.AssetKind(*t.AssetKind),
 				Manufacturer: *t.AssetManufacturer, Serial: *t.AssetSerial}

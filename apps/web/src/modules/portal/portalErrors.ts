@@ -39,6 +39,19 @@ export function ticketErrorMessage(err: unknown): string {
   return fallback
 }
 
+/** Avaliar o atendimento (ADR 0040). */
+export function ratingErrorMessage(err: unknown): string {
+  const fallback = 'Não foi possível enviar a avaliação agora. Tente de novo.'
+  if (!(err instanceof ApiError)) return err ? fallback : ''
+  if (err.status === 0) return 'Sem conexão com o servidor. Verifique a internet e tente de novo.'
+  if (err.code === 'already_rated') return 'Este atendimento já foi avaliado.'
+  if (err.code === 'ticket_not_resolved') return 'Este chamado voltou a ser atendido. Avalie quando ele for resolvido.'
+  if (err.status === 429) return 'Muitos envios seguidos. Aguarde alguns minutos e tente de novo.'
+  if (err.status === 404) return 'Este chamado não está mais disponível.'
+  if (err.status === 422) return 'Escolha uma nota de 1 a 5. O comentário pode ter até 1000 caracteres.'
+  return fallback
+}
+
 /** Enviar foto no chamado (ADR 0033). */
 export function photoErrorMessage(err: unknown): string {
   const fallback = 'Não foi possível enviar a foto agora. Tente de novo.'

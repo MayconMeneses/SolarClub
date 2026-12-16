@@ -2090,6 +2090,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portal/tickets/{ticketId}/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Portal do cliente — avaliar o atendimento
+         * @description PROVISÓRIO (ADR 0040). Exige `customer.portal.ticket`. Só chamado resolvido; uma avaliação por chamado, de
+         *     qualquer conta do cliente, e ela não muda. Ainda não resolvido → 409 `ticket_not_resolved`; já avaliado → 409
+         *     `already_rated`. Chamado de outro cliente → 404. Limite de envios por conta (429).
+         */
+        post: operations["ratePortalTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/tickets/{ticketId}/photos": {
         parameters: {
             query?: never;
@@ -3339,6 +3363,8 @@ export interface components {
             serial: string;
         };
         Ticket: {
+            /** @description Avaliação do cliente pelo portal (ADR 0040); null se não avaliou. */
+            customer_rating: components["schemas"]["TicketRating"] | null;
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -3448,6 +3474,7 @@ export interface components {
             created_at: string;
         };
         PortalTicket: {
+            rating: components["schemas"]["TicketRating"] | null;
             /** @description Há resposta da empresa que esta conta ainda não marcou como lida (ADR 0039). */
             unread: boolean;
             /** Format: uuid */
@@ -3463,6 +3490,21 @@ export interface components {
             created_at: string;
             messages: components["schemas"]["PortalTicketMessage"][];
             photos: components["schemas"]["TicketPhoto"][];
+        };
+        TicketRating: {
+            score: number;
+            comment: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description Resolução a que a avaliação se refere.
+             */
+            resolved_at: string;
+        };
+        TicketRatingCreate: {
+            score: number;
+            comment?: string | null;
         };
         PortalTicketRead: {
             /** Format: date-time */
@@ -7147,6 +7189,43 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    ratePortalTicket: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketRatingCreate"];
+            };
+        };
+        responses: {
+            /** @description Avaliação gravada; devolve o chamado. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalTicket"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

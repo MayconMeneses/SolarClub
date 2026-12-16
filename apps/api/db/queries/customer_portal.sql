@@ -100,10 +100,13 @@ SELECT t.id, t.project_id, p.name AS project_name, t.title, t.description, t.sta
        -- Resposta nova (ADR 0039): mensagem da equipe depois do que esta conta marcou como lido.
        EXISTS (SELECT 1 FROM ticket_messages x WHERE x.tenant_id = t.tenant_id AND x.ticket_id = t.id AND NOT x.from_customer
          AND x.created_at > COALESCE((SELECT r.read_up_to FROM portal_ticket_reads r WHERE r.tenant_id = t.tenant_id
-           AND r.ticket_id = t.id AND r.membership_id = @membership_id), '-infinity'))::boolean AS unread
+           AND r.ticket_id = t.id AND r.membership_id = @membership_id), '-infinity'))::boolean AS unread,
+       rt.score AS rating_score, rt.comment AS rating_comment, rt.created_at AS rating_created_at,
+       rt.resolved_at AS rating_resolved_at
 FROM service_tickets t
 JOIN projects p ON p.tenant_id = t.tenant_id AND p.id = t.project_id
 LEFT JOIN serialized_assets a ON a.tenant_id = t.tenant_id AND a.id = t.asset_id
+LEFT JOIN ticket_ratings rt ON rt.tenant_id = t.tenant_id AND rt.ticket_id = t.id
 WHERE t.tenant_id = app_current_tenant() AND t.opened_via = 'portal' AND p.customer_id = @customer_id
   AND (sqlc.narg(only_id)::uuid IS NULL OR t.id = sqlc.narg(only_id)::uuid)
 ORDER BY (t.status IN ('resolved', 'closed')), t.created_at DESC, t.id
@@ -156,3 +159,9 @@ FROM (SELECT max(created_at) AS last FROM ticket_messages
 WHERE s.last IS NOT NULL
 ON CONFLICT (tenant_id, membership_id, ticket_id)
 DO UPDATE SET read_up_to = GREATEST(portal_ticket_reads.read_up_to, EXCLUDED.read_up_to);
+
+-- Avaliação do atendimento (ADR 0040): uma por chamado; a segunda não grava (o servidor responde 409).
+-- name: TicketRatingCreate :execrows
+INSERT INTO ticket_ratings (tenant_id, ticket_id, author_membership_id, score, comment, resolved_at)
+VALUES (app_current_tenant(), @ticket_id, @author_membership_id, @score, sqlc.narg(comment), now())
+ON CONFLICT (tenant_id, ticket_id) DO NOTHING;

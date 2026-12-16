@@ -274,9 +274,12 @@ const ticketList = `-- name: TicketList :many
 
 SELECT t.id, t.project_id, t.asset_id, a.kind AS asset_kind, a.manufacturer AS asset_manufacturer, a.serial AS asset_serial,
        t.title, t.description, t.opened_via, t.priority, t.status, t.assignee_membership_id, u.display_name AS assignee_name,
-       t.next_action, t.next_action_due, t.resolution, t.resolved_at, t.closed_at, t.version, t.created_at, t.updated_at
+       t.next_action, t.next_action_due, t.resolution, t.resolved_at, t.closed_at, t.version, t.created_at, t.updated_at,
+       rt.score AS rating_score, rt.comment AS rating_comment, rt.created_at AS rating_created_at,
+       rt.resolved_at AS rating_resolved_at
 FROM service_tickets t
 LEFT JOIN serialized_assets a ON a.tenant_id = t.tenant_id AND a.id = t.asset_id
+LEFT JOIN ticket_ratings rt ON rt.tenant_id = t.tenant_id AND rt.ticket_id = t.id
 LEFT JOIN tenant_memberships m ON m.tenant_id = t.tenant_id AND m.id = t.assignee_membership_id
 LEFT JOIN users u ON u.id = m.user_id
 WHERE t.tenant_id = app_current_tenant() AND t.project_id = $1
@@ -312,6 +315,10 @@ type TicketListRow struct {
 	Version              int32
 	CreatedAt            time.Time
 	UpdatedAt            time.Time
+	RatingScore          *int16
+	RatingComment        *string
+	RatingCreatedAt      *time.Time
+	RatingResolvedAt     *time.Time
 }
 
 // PROVISORIO (docs/adr/0026): chamados de pos-venda.
@@ -346,6 +353,10 @@ func (q *Queries) TicketList(ctx context.Context, arg TicketListParams) ([]Ticke
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.RatingScore,
+			&i.RatingComment,
+			&i.RatingCreatedAt,
+			&i.RatingResolvedAt,
 		); err != nil {
 			return nil, err
 		}

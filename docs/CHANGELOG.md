@@ -1,5 +1,13 @@
 # Histórico de mudanças
 
+## 2026-12-16 — O cliente avalia o atendimento (ADR 0040, migration 00035)
+- No chamado resolvido, o cliente dá nota de 1 a 5 e um comentário opcional pelo portal; uma avaliação por chamado,
+  que não muda. A equipe vê a nota no chamado do projeto, com a data da resolução avaliada. Entra na exportação
+  (`chamado_avaliacoes.csv`). Contrato 0.25.0.
+- Evidência: Go com banco, 9 pacotes ok; teste novo com 7 sabotagens, 7 detectadas; Vitest 104, typecheck e lint
+  PASS; E2E do portal em Chromium, Firefox, celular e WebKit PASS (8/8), com axe nas duas telas com a avaliação.
+
+
 ## 2026-12-15 — Aviso de resposta nova no portal (ADR 0039, migration 00034)
 - O cliente vê "Resposta nova da empresa" no chamado e a contagem ao lado de "Chamados". O aviso fica até ele marcar
   como lida ou responder; vale por conta (outra pessoa do mesmo cliente tem o seu). Contrato 0.24.0.

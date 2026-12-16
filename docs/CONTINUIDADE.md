@@ -386,6 +386,7 @@ Release 4, revisão de segurança e regressão (ADR 0030, sem migration): feita 
 - Feito: o cliente abre chamado e conversa com a equipe; a equipe responde pelo projeto. Evidência no CHANGELOG.
 - Escolha do equipamento pelo cliente: feita (ADR 0035). Fica para depois: aviso por e-mail (depende do provedor).
 - Aviso de resposta nova dentro do portal: feito (ADR 0039, migration 00034).
+- Avaliação do atendimento pelo cliente: feita (ADR 0040, migration 00035). Fica para depois: painel de médias.
 
 ### Foto no chamado — 2026-12-10 (ADR 0033, migration 00033)
 - Feito: o cliente anexa fotos ao chamado; a equipe baixa pela conversa. Evidência no CHANGELOG.

@@ -1823,6 +1823,7 @@ type PortalTicket struct {
 	Photos      []TicketPhoto         `json:"photos"`
 	ProjectId   openapi_types.UUID    `json:"project_id"`
 	ProjectName string                `json:"project_name"`
+	Rating      *TicketRating         `json:"rating"`
 
 	// Status Estado simplificado para o cliente.
 	Status PortalTicketStatus `json:"status"`
@@ -2386,9 +2387,12 @@ type Ticket struct {
 	AssigneeName         *string             `json:"assignee_name"`
 	ClosedAt             *time.Time          `json:"closed_at"`
 	CreatedAt            time.Time           `json:"created_at"`
-	Description          string              `json:"description"`
-	Events               []TicketEvent       `json:"events"`
-	Id                   openapi_types.UUID  `json:"id"`
+
+	// CustomerRating Avaliação do cliente pelo portal (ADR 0040); null se não avaliou.
+	CustomerRating *TicketRating      `json:"customer_rating"`
+	Description    string             `json:"description"`
+	Events         []TicketEvent      `json:"events"`
+	Id             openapi_types.UUID `json:"id"`
 
 	// Messages Conversa com o cliente (só em chamado do portal). O cliente lê tudo o que está aqui.
 	Messages      []TicketMessage     `json:"messages"`
@@ -2527,6 +2531,22 @@ type TicketPhotoStatus string
 
 // TicketPriority defines model for TicketPriority.
 type TicketPriority string
+
+// TicketRating defines model for TicketRating.
+type TicketRating struct {
+	Comment   *string   `json:"comment"`
+	CreatedAt time.Time `json:"created_at"`
+
+	// ResolvedAt Resolução a que a avaliação se refere.
+	ResolvedAt time.Time `json:"resolved_at"`
+	Score      int       `json:"score"`
+}
+
+// TicketRatingCreate defines model for TicketRatingCreate.
+type TicketRatingCreate struct {
+	Comment *string `json:"comment,omitempty"`
+	Score   int     `json:"score"`
+}
 
 // TicketStatus defines model for TicketStatus.
 type TicketStatus string
@@ -2864,6 +2884,12 @@ type CreatePortalPhotoDownloadUrlParams struct {
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
 
+// RatePortalTicketParams defines parameters for RatePortalTicket.
+type RatePortalTicketParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
 // MarkPortalTicketReadParams defines parameters for MarkPortalTicketRead.
 type MarkPortalTicketReadParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
@@ -3151,6 +3177,9 @@ type CreatePortalPhotoIntentJSONRequestBody = TicketPhotoCreate
 
 // CompletePortalPhotoJSONRequestBody defines body for CompletePortalPhoto for application/json ContentType.
 type CompletePortalPhotoJSONRequestBody = DocumentComplete
+
+// RatePortalTicketJSONRequestBody defines body for RatePortalTicket for application/json ContentType.
+type RatePortalTicketJSONRequestBody = TicketRatingCreate
 
 // MarkPortalTicketReadJSONRequestBody defines body for MarkPortalTicketRead for application/json ContentType.
 type MarkPortalTicketReadJSONRequestBody = PortalTicketRead

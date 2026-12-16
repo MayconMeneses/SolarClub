@@ -11,7 +11,7 @@ import UiButton from '@/shared/ui/UiButton.vue'
 import UiSelect from '@/shared/ui/UiSelect.vue'
 import UiTextArea from '@/shared/ui/UiTextArea.vue'
 import UiTextField from '@/shared/ui/UiTextField.vue'
-import { portalErrorMessage, ticketErrorMessage } from './portalErrors'
+import { portalErrorMessage, ratingErrorMessage, ticketErrorMessage } from './portalErrors'
 import PortalPhotos from './PortalPhotos.vue'
 
 // Chamados do cliente (ADR 0032): abrir, acompanhar e conversar com a empresa.
@@ -110,6 +110,42 @@ const markRead = useMutation({
   onSettled: () => refresh(),
 })
 
+// Avaliação do atendimento (ADR 0040): só no chamado resolvido, uma vez por chamado.
+const scoreOptions = [
+  { value: '5', label: '5 — Muito bom' },
+  { value: '4', label: '4 — Bom' },
+  { value: '3', label: '3 — Regular' },
+  { value: '2', label: '2 — Ruim' },
+  { value: '1', label: '1 — Muito ruim' },
+] as const
+const scores = reactive<Record<string, string>>({})
+const ratingComments = reactive<Record<string, string>>({})
+const ratingFailure = reactive<Record<string, string>>({})
+const rate = useMutation({
+  mutationFn: (t: Ticket) =>
+    call(() =>
+      api.POST('/api/v1/portal/tickets/{ticketId}/rating', {
+        params: { path: { ticketId: t.id }, header: store.csrfHeader() },
+        body: { score: Number(scores[t.id]), comment: ratingComments[t.id]?.trim() || null },
+      }),
+    ),
+  onSuccess: async (_, t) => {
+    ratingFailure[t.id] = ''
+    await refresh()
+  },
+  onError: (err, t) => {
+    ratingFailure[t.id] = ratingErrorMessage(err)
+    void refresh()
+  },
+})
+function submitRating(t: Ticket) {
+  if (!scores[t.id]) {
+    ratingFailure[t.id] = 'Escolha uma nota de 1 a 5.'
+    return
+  }
+  rate.mutate(t)
+}
+
 function submitReply(t: Ticket) {
   if (!replies[t.id]?.trim()) {
     replyFailure[t.id] = 'Escreva a mensagem.'
@@ -181,7 +217,28 @@ function submitReply(t: Ticket) {
             <UiButton type="submit" size="sm" variant="secondary" :aria-label="`Enviar mensagem em ${t.title}`" :loading="reply.isPending.value && reply.variables.value?.id === t.id">Enviar mensagem</UiButton>
           </div>
         </form>
-        <p v-else class="text-sm text-ink-muted">Chamado resolvido. Se o problema voltar, abra um novo.</p>
+        <template v-else>
+          <p class="text-sm text-ink-muted">Chamado resolvido. Se o problema voltar, abra um novo.</p>
+          <p v-if="t.rating" class="break-words text-sm text-ink" data-testid="portal-ticket-rating">
+            Sua avaliação: {{ t.rating.score }} de 5<template v-if="t.rating.comment"> · “{{ t.rating.comment }}”</template>
+          </p>
+          <form v-else class="grid gap-2 rounded-md border border-border p-3" novalidate data-testid="portal-rating-form" @submit.prevent="submitRating(t)">
+            <fieldset class="grid gap-2">
+              <legend class="mb-1 text-sm font-medium text-ink">Como foi o atendimento?</legend>
+              <div class="flex flex-wrap gap-2">
+                <label v-for="o in scoreOptions" :key="o.value" class="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-border-strong bg-surface px-3 text-[15px] text-ink">
+                  <input v-model="scores[t.id]" type="radio" :name="`nota-${t.id}`" :value="o.value" class="size-4" />
+                  {{ o.label }}
+                </label>
+              </div>
+            </fieldset>
+            <UiTextArea :model-value="ratingComments[t.id] ?? ''" label="Comentário (opcional)" maxlength="1000" @update:model-value="(v) => (ratingComments[t.id] = v ?? '')" />
+            <UiAlert v-if="ratingFailure[t.id]" tone="danger">{{ ratingFailure[t.id] }}</UiAlert>
+            <div>
+              <UiButton type="submit" size="sm" :aria-label="`Enviar avaliação de ${t.title}`" :loading="rate.isPending.value && rate.variables.value?.id === t.id">Enviar avaliação</UiButton>
+            </div>
+          </form>
+        </template>
       </li>
     </ul>
   </section>

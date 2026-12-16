@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.24.0
+  version: 0.25.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -2994,6 +2994,42 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /api/v1/portal/tickets/{ticketId}/rating:
+    parameters:
+      - name: ticketId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [portal]
+      operationId: ratePortalTicket
+      summary: Portal do cliente — avaliar o atendimento
+      description: |
+        PROVISÓRIO (ADR 0040). Exige `customer.portal.ticket`. Só chamado resolvido; uma avaliação por chamado, de
+        qualquer conta do cliente, e ela não muda. Ainda não resolvido → 409 `ticket_not_resolved`; já avaliado → 409
+        `already_rated`. Chamado de outro cliente → 404. Limite de envios por conta (429).
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TicketRatingCreate" }
+      responses:
+        "201":
+          description: Avaliação gravada; devolve o chamado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortalTicket" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
   /api/v1/portal/tickets/{ticketId}/photos:
     parameters:
       - name: ticketId
@@ -4494,9 +4530,12 @@ components:
       type: object
       required: [id, project_id, asset, title, description, opened_via, priority, status, assignee_membership_id,
         assignee_name, next_action, next_action_due, overdue, resolution, resolved_at, closed_at, version, created_at,
-        updated_at, events, work_orders, messages, photos]
+        updated_at, events, work_orders, messages, photos, customer_rating]
       additionalProperties: false
       properties:
+        customer_rating:
+          oneOf: [{ $ref: "#/components/schemas/TicketRating" }, { type: "null" }]
+          description: "Avaliação do cliente pelo portal (ADR 0040); null se não avaliou."
         id: { type: string, format: uuid }
         project_id: { type: string, format: uuid }
         asset: { oneOf: [{ $ref: "#/components/schemas/TicketAsset" }, { type: "null" }] }
@@ -4619,9 +4658,10 @@ components:
         created_at: { type: string, format: date-time }
     PortalTicket:
       type: object
-      required: [id, project_id, project_name, asset, title, description, status, created_at, messages, photos, unread]
+      required: [id, project_id, project_name, asset, title, description, status, created_at, messages, photos, unread, rating]
       additionalProperties: false
       properties:
+        rating: { oneOf: [{ $ref: "#/components/schemas/TicketRating" }, { type: "null" }] }
         unread:
           type: boolean
           description: "Há resposta da empresa que esta conta ainda não marcou como lida (ADR 0039)."
@@ -4635,6 +4675,22 @@ components:
         created_at: { type: string, format: date-time }
         messages: { type: array, items: { $ref: "#/components/schemas/PortalTicketMessage" } }
         photos: { type: array, items: { $ref: "#/components/schemas/TicketPhoto" } }
+    TicketRating:
+      type: object
+      required: [score, comment, created_at, resolved_at]
+      additionalProperties: false
+      properties:
+        score: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+        resolved_at: { type: string, format: date-time, description: "Resolução a que a avaliação se refere." }
+    TicketRatingCreate:
+      type: object
+      required: [score]
+      additionalProperties: false
+      properties:
+        score: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: [string, "null"], maxLength: 1000 }
     PortalTicketRead:
       type: object
       required: [read_up_to]
