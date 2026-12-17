@@ -4,6 +4,7 @@ import { api, call } from '@/shared/api/client'
 import UiAlert from '@/shared/ui/UiAlert.vue'
 import { formatDate } from '@/modules/commercial/format'
 import { priorityLabel, statusLabel, ticketError } from './labels'
+import TicketRatings from './TicketRatings.vue'
 
 // Chamados ativos (ADR 0026), no alcance de quem vê: empresa inteira ou só os projetos vinculados.
 const tickets = useQuery({
@@ -40,5 +41,6 @@ const tickets = useQuery({
         </RouterLink>
       </li>
     </ul>
+    <TicketRatings />
   </section>
 </template>

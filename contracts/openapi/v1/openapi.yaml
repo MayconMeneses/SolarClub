@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.25.0
+  version: 0.26.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -2351,6 +2351,31 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TicketOverviewList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/tickets/ratings:
+    get:
+      tags: [tickets]
+      operationId: getTicketRatingSummary
+      summary: Resumo das avaliações do atendimento no período, no alcance da pessoa
+      description: |
+        Exige `ticket.record.read`, com o mesmo alcance da lista de chamados (ADR 0041). Conta as avaliações feitas
+        nos últimos `days` dias: total, média, quantas de cada nota, por responsável atual do chamado e as 100 mais
+        recentes.
+      parameters:
+        - name: days
+          in: query
+          schema: { type: integer, enum: [30, 90, 365], default: 30 }
+      responses:
+        "200":
+          description: Resumo.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TicketRatingSummary" }
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
@@ -4737,6 +4762,51 @@ components:
         project_id: { type: string, format: uuid }
         project_code: { type: string }
         project_name: { type: string }
+    TicketRatingSummary:
+      type: object
+      required: [days, count, average, scores, by_assignee, items]
+      additionalProperties: false
+      properties:
+        days: { type: integer }
+        count: { type: integer, minimum: 0 }
+        average: { type: [number, "null"], description: Média com uma casa decimal; nula sem avaliações. }
+        scores:
+          type: array
+          description: Sempre 5 itens, da nota 5 à nota 1.
+          items: { $ref: "#/components/schemas/TicketRatingScoreCount" }
+        by_assignee: { type: array, items: { $ref: "#/components/schemas/TicketRatingByAssignee" } }
+        items: { type: array, items: { $ref: "#/components/schemas/TicketRatingItem" } }
+    TicketRatingScoreCount:
+      type: object
+      required: [score, count]
+      additionalProperties: false
+      properties:
+        score: { type: integer, minimum: 1, maximum: 5 }
+        count: { type: integer, minimum: 0 }
+    TicketRatingByAssignee:
+      type: object
+      required: [assignee_name, count, average]
+      additionalProperties: false
+      properties:
+        assignee_name: { type: [string, "null"], description: Nulo quando o chamado está sem responsável. }
+        count: { type: integer, minimum: 1 }
+        average: { type: number }
+    TicketRatingItem:
+      type: object
+      required: [ticket_id, title, project_id, project_code, project_name, assignee_name, score, comment,
+        created_at, resolved_at]
+      additionalProperties: false
+      properties:
+        ticket_id: { type: string, format: uuid }
+        title: { type: string }
+        project_id: { type: string, format: uuid }
+        project_code: { type: string }
+        project_name: { type: string }
+        assignee_name: { type: [string, "null"] }
+        score: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+        resolved_at: { type: string, format: date-time }
     TicketOverviewList:
       type: object
       required: [items]

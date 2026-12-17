@@ -1185,6 +1185,27 @@ func (e WorkOrderStatus) Valid() bool {
 	}
 }
 
+// Defines values for GetTicketRatingSummaryParamsDays.
+const (
+	N30  GetTicketRatingSummaryParamsDays = 30
+	N365 GetTicketRatingSummaryParamsDays = 365
+	N90  GetTicketRatingSummaryParamsDays = 90
+)
+
+// Valid indicates whether the value is a known member of the GetTicketRatingSummaryParamsDays enum.
+func (e GetTicketRatingSummaryParamsDays) Valid() bool {
+	switch e {
+	case N30:
+		return true
+	case N365:
+		return true
+	case N90:
+		return true
+	default:
+		return false
+	}
+}
+
 // Activity defines model for Activity.
 type Activity struct {
 	AuthorMembershipId openapi_types.UUID `json:"author_membership_id"`
@@ -2542,10 +2563,51 @@ type TicketRating struct {
 	Score      int       `json:"score"`
 }
 
+// TicketRatingByAssignee defines model for TicketRatingByAssignee.
+type TicketRatingByAssignee struct {
+	// AssigneeName Nulo quando o chamado está sem responsável.
+	AssigneeName *string `json:"assignee_name"`
+	Average      float32 `json:"average"`
+	Count        int     `json:"count"`
+}
+
 // TicketRatingCreate defines model for TicketRatingCreate.
 type TicketRatingCreate struct {
 	Comment *string `json:"comment,omitempty"`
 	Score   int     `json:"score"`
+}
+
+// TicketRatingItem defines model for TicketRatingItem.
+type TicketRatingItem struct {
+	AssigneeName *string            `json:"assignee_name"`
+	Comment      *string            `json:"comment"`
+	CreatedAt    time.Time          `json:"created_at"`
+	ProjectCode  string             `json:"project_code"`
+	ProjectId    openapi_types.UUID `json:"project_id"`
+	ProjectName  string             `json:"project_name"`
+	ResolvedAt   time.Time          `json:"resolved_at"`
+	Score        int                `json:"score"`
+	TicketId     openapi_types.UUID `json:"ticket_id"`
+	Title        string             `json:"title"`
+}
+
+// TicketRatingScoreCount defines model for TicketRatingScoreCount.
+type TicketRatingScoreCount struct {
+	Count int `json:"count"`
+	Score int `json:"score"`
+}
+
+// TicketRatingSummary defines model for TicketRatingSummary.
+type TicketRatingSummary struct {
+	// Average Média com uma casa decimal; nula sem avaliações.
+	Average    *float32                 `json:"average"`
+	ByAssignee []TicketRatingByAssignee `json:"by_assignee"`
+	Count      int                      `json:"count"`
+	Days       int                      `json:"days"`
+	Items      []TicketRatingItem       `json:"items"`
+
+	// Scores Sempre 5 itens, da nota 5 à nota 1.
+	Scores []TicketRatingScoreCount `json:"scores"`
 }
 
 // TicketStatus defines model for TicketStatus.
@@ -3117,6 +3179,14 @@ type SelectTenantParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
+
+// GetTicketRatingSummaryParams defines parameters for GetTicketRatingSummary.
+type GetTicketRatingSummaryParams struct {
+	Days *GetTicketRatingSummaryParamsDays `form:"days,omitempty" json:"days,omitempty"`
+}
+
+// GetTicketRatingSummaryParamsDays defines parameters for GetTicketRatingSummary.
+type GetTicketRatingSummaryParamsDays int
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest

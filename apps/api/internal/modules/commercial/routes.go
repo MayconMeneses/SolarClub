@@ -86,6 +86,7 @@ func (h *Handlers) Mount(r chi.Router, requireSession func(http.Handler) http.Ha
 		r.Post("/projects/{projectId}/assets/{assetId}/replace", h.replaceProjectAsset)
 		r.Post("/projects/{projectId}/assets/{assetId}/void", h.voidProjectAsset)
 		r.Get("/tickets", h.listActiveTickets)
+		r.Get("/tickets/ratings", h.getTicketRatingSummary)
 		r.Get("/projects/{projectId}/tickets", h.listProjectTickets)
 		r.Post("/projects/{projectId}/tickets", h.openProjectTicket)
 		r.Get("/projects/{projectId}/tickets/{ticketId}", h.getProjectTicket)

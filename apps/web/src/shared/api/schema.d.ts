@@ -1617,6 +1617,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tickets/ratings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resumo das avaliações do atendimento no período, no alcance da pessoa
+         * @description Exige `ticket.record.read`, com o mesmo alcance da lista de chamados (ADR 0041). Conta as avaliações feitas
+         *     nos últimos `days` dias: total, média, quantas de cada nota, por responsável atual do chamado e as 100 mais
+         *     recentes.
+         */
+        get: operations["getTicketRatingSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectId}/tickets": {
         parameters: {
             query?: never;
@@ -3546,6 +3568,42 @@ export interface components {
             project_id: string;
             project_code: string;
             project_name: string;
+        };
+        TicketRatingSummary: {
+            days: number;
+            count: number;
+            /** @description Média com uma casa decimal; nula sem avaliações. */
+            average: number | null;
+            /** @description Sempre 5 itens, da nota 5 à nota 1. */
+            scores: components["schemas"]["TicketRatingScoreCount"][];
+            by_assignee: components["schemas"]["TicketRatingByAssignee"][];
+            items: components["schemas"]["TicketRatingItem"][];
+        };
+        TicketRatingScoreCount: {
+            score: number;
+            count: number;
+        };
+        TicketRatingByAssignee: {
+            /** @description Nulo quando o chamado está sem responsável. */
+            assignee_name: string | null;
+            count: number;
+            average: number;
+        };
+        TicketRatingItem: {
+            /** Format: uuid */
+            ticket_id: string;
+            title: string;
+            /** Format: uuid */
+            project_id: string;
+            project_code: string;
+            project_name: string;
+            assignee_name: string | null;
+            score: number;
+            comment: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            resolved_at: string;
         };
         TicketOverviewList: {
             items: components["schemas"]["TicketOverview"][];
@@ -6427,6 +6485,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TicketOverviewList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getTicketRatingSummary: {
+        parameters: {
+            query?: {
+                days?: 30 | 90 | 365;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resumo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketRatingSummary"];
                 };
             };
             400: components["responses"]["Problem"];

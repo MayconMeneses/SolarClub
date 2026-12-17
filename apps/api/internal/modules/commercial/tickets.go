@@ -3,7 +3,9 @@ package commercial
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
+	"strconv"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -260,6 +262,73 @@ func (h *Handlers) listActiveTickets(w http.ResponseWriter, r *http.Request) {
 		return err
 	})
 	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusOK, out) })
+}
+
+// getTicketRatingSummary: avaliações do atendimento no período (ADR 0041), com o alcance da lista de chamados.
+func (h *Handlers) getTicketRatingSummary(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireTenant(w, r)
+	if !ok {
+		return
+	}
+	days := 30
+	if v := r.URL.Query().Get("days"); v != "" {
+		switch v {
+		case "30", "90", "365":
+			days, _ = strconv.Atoi(v)
+		default:
+			httpserver.WriteProblem(w, r, http.StatusBadRequest, "invalid_parameter", "Parâmetro inválido",
+				httpserver.FieldError{Field: "days", Code: "invalid"})
+			return
+		}
+	}
+	ev := audit.Event{Action: "project.ticket.ratings", ResourceType: "service_ticket"}
+	out := apitypes.TicketRatingSummary{Days: days, ByAssignee: []apitypes.TicketRatingByAssignee{}, Items: []apitypes.TicketRatingItem{}}
+	err := database.InTenantTx(r.Context(), h.Pool, *p.TenantID, p.UserID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
+		a, err := authorizeProject(ctx, q, "ticket.record.read")
+		if err != nil {
+			return err
+		}
+		owner, member := a.filters()
+		scores, err := q.TicketRatingScores(ctx, dbgen.TicketRatingScoresParams{Days: int32(days), Owner: owner, Member: member})
+		if err != nil {
+			return err
+		}
+		perScore := map[int]int{}
+		total := 0
+		for _, x := range scores {
+			perScore[int(x.Score)] = int(x.N)
+			out.Count += int(x.N)
+			total += int(x.Score) * int(x.N)
+		}
+		for s := 5; s >= 1; s-- {
+			out.Scores = append(out.Scores, apitypes.TicketRatingScoreCount{Score: s, Count: perScore[s]})
+		}
+		if out.Count > 0 {
+			avg := ratingAverage(total, out.Count)
+			out.Average = &avg
+		}
+		groups, err := q.TicketRatingByAssignee(ctx, dbgen.TicketRatingByAssigneeParams{Days: int32(days), Owner: owner, Member: member})
+		if err != nil {
+			return err
+		}
+		for _, g := range groups {
+			out.ByAssignee = append(out.ByAssignee, apitypes.TicketRatingByAssignee{AssigneeName: g.AssigneeName,
+				Count: int(g.N), Average: ratingAverage(int(g.Total), int(g.N))})
+		}
+		items, err := q.TicketRatingRecent(ctx, dbgen.TicketRatingRecentParams{Days: int32(days), Owner: owner, Member: member})
+		for _, x := range items {
+			out.Items = append(out.Items, apitypes.TicketRatingItem{TicketId: x.TicketID, Title: x.Title, ProjectId: x.ProjectID,
+				ProjectCode: x.ProjectCode, ProjectName: x.ProjectName, AssigneeName: x.AssigneeName, Score: int(x.Score),
+				Comment: x.Comment, CreatedAt: x.CreatedAt, ResolvedAt: x.ResolvedAt})
+		}
+		return err
+	})
+	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusOK, out) })
+}
+
+// ratingAverage: média com uma casa decimal.
+func ratingAverage(total, n int) float32 {
+	return float32(math.Round(float64(total)*10/float64(n)) / 10)
 }
 
 var ticketVersionConflict = conflictError{"version_conflict", "O chamado foi alterado por outra pessoa. Recarregue e tente de novo."}

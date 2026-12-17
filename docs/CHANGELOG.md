@@ -1,5 +1,14 @@
 # Histórico de mudanças
 
+## 2026-12-16 — Painel das avaliações do atendimento (ADR 0041)
+- Na página de chamados, a seção "Avaliação do atendimento" mostra, em 30 dias, 90 dias ou 12 meses: média com uma
+  casa, quantas de cada nota, média por responsável atual e as 100 avaliações mais recentes. Mesmo alcance da lista de
+  chamados. Rota `GET /api/v1/tickets/ratings`, contrato 0.26.0. Sem migration.
+- Evidência: Go com banco, 9 pacotes ok; teste novo com 5 sabotagens válidas, 5 detectadas (uma sexta não alterou o
+  código e não conta); Vitest 109, typecheck e lint PASS; E2E do portal em Chromium, Firefox, celular e WebKit PASS
+  (8/8), com axe no painel; E2E do chamado da equipe em Chromium e Firefox PASS.
+
+
 ## 2026-12-16 — O cliente avalia o atendimento (ADR 0040, migration 00035)
 - No chamado resolvido, o cliente dá nota de 1 a 5 e um comentário opcional pelo portal; uma avaliação por chamado,
   que não muda. A equipe vê a nota no chamado do projeto, com a data da resolução avaliada. Entra na exportação

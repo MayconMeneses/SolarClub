@@ -432,6 +432,177 @@ func (q *Queries) TicketMemberAssignedActive(ctx context.Context, arg TicketMemb
 	return assigned, err
 }
 
+const ticketRatingByAssignee = `-- name: TicketRatingByAssignee :many
+SELECT t.assignee_membership_id AS assignee_id, u.display_name AS assignee_name, count(*)::int AS n,
+       sum(rt.score)::int AS total
+FROM ticket_ratings rt
+JOIN service_tickets t ON t.tenant_id = rt.tenant_id AND t.id = rt.ticket_id
+JOIN projects j ON j.tenant_id = t.tenant_id AND j.id = t.project_id
+JOIN opportunities o ON o.tenant_id = j.tenant_id AND o.id = j.opportunity_id
+LEFT JOIN tenant_memberships m ON m.tenant_id = t.tenant_id AND m.id = t.assignee_membership_id
+LEFT JOIN users u ON u.id = m.user_id
+WHERE rt.tenant_id = app_current_tenant() AND rt.created_at >= now() - make_interval(days => $1::int)
+  AND ($2::uuid IS NULL OR o.owner_membership_id = $2::uuid)
+  AND ($3::uuid IS NULL OR EXISTS (SELECT 1 FROM project_members pm
+       WHERE pm.tenant_id = j.tenant_id AND pm.project_id = j.id AND pm.membership_id = $3::uuid))
+GROUP BY t.assignee_membership_id, u.display_name
+ORDER BY u.display_name NULLS LAST, t.assignee_membership_id
+`
+
+type TicketRatingByAssigneeParams struct {
+	Days   int32
+	Owner  *uuid.UUID
+	Member *uuid.UUID
+}
+
+type TicketRatingByAssigneeRow struct {
+	AssigneeID   *uuid.UUID
+	AssigneeName *string
+	N            int32
+	Total        int32
+}
+
+// Por responsável atual do chamado (ADR 0041).
+func (q *Queries) TicketRatingByAssignee(ctx context.Context, arg TicketRatingByAssigneeParams) ([]TicketRatingByAssigneeRow, error) {
+	rows, err := q.db.Query(ctx, ticketRatingByAssignee, arg.Days, arg.Owner, arg.Member)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TicketRatingByAssigneeRow{}
+	for rows.Next() {
+		var i TicketRatingByAssigneeRow
+		if err := rows.Scan(
+			&i.AssigneeID,
+			&i.AssigneeName,
+			&i.N,
+			&i.Total,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ticketRatingRecent = `-- name: TicketRatingRecent :many
+SELECT t.id AS ticket_id, t.title, j.id AS project_id, j.code AS project_code, j.name AS project_name,
+       u.display_name AS assignee_name, rt.score, rt.comment, rt.created_at, rt.resolved_at
+FROM ticket_ratings rt
+JOIN service_tickets t ON t.tenant_id = rt.tenant_id AND t.id = rt.ticket_id
+JOIN projects j ON j.tenant_id = t.tenant_id AND j.id = t.project_id
+JOIN opportunities o ON o.tenant_id = j.tenant_id AND o.id = j.opportunity_id
+LEFT JOIN tenant_memberships m ON m.tenant_id = t.tenant_id AND m.id = t.assignee_membership_id
+LEFT JOIN users u ON u.id = m.user_id
+WHERE rt.tenant_id = app_current_tenant() AND rt.created_at >= now() - make_interval(days => $1::int)
+  AND ($2::uuid IS NULL OR o.owner_membership_id = $2::uuid)
+  AND ($3::uuid IS NULL OR EXISTS (SELECT 1 FROM project_members pm
+       WHERE pm.tenant_id = j.tenant_id AND pm.project_id = j.id AND pm.membership_id = $3::uuid))
+ORDER BY rt.created_at DESC, t.id
+LIMIT 100
+`
+
+type TicketRatingRecentParams struct {
+	Days   int32
+	Owner  *uuid.UUID
+	Member *uuid.UUID
+}
+
+type TicketRatingRecentRow struct {
+	TicketID     uuid.UUID
+	Title        string
+	ProjectID    uuid.UUID
+	ProjectCode  string
+	ProjectName  string
+	AssigneeName *string
+	Score        int16
+	Comment      *string
+	CreatedAt    time.Time
+	ResolvedAt   time.Time
+}
+
+// As 100 avaliações mais recentes do período (ADR 0041).
+func (q *Queries) TicketRatingRecent(ctx context.Context, arg TicketRatingRecentParams) ([]TicketRatingRecentRow, error) {
+	rows, err := q.db.Query(ctx, ticketRatingRecent, arg.Days, arg.Owner, arg.Member)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TicketRatingRecentRow{}
+	for rows.Next() {
+		var i TicketRatingRecentRow
+		if err := rows.Scan(
+			&i.TicketID,
+			&i.Title,
+			&i.ProjectID,
+			&i.ProjectCode,
+			&i.ProjectName,
+			&i.AssigneeName,
+			&i.Score,
+			&i.Comment,
+			&i.CreatedAt,
+			&i.ResolvedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ticketRatingScores = `-- name: TicketRatingScores :many
+SELECT rt.score, count(*)::int AS n
+FROM ticket_ratings rt
+JOIN service_tickets t ON t.tenant_id = rt.tenant_id AND t.id = rt.ticket_id
+JOIN projects j ON j.tenant_id = t.tenant_id AND j.id = t.project_id
+JOIN opportunities o ON o.tenant_id = j.tenant_id AND o.id = j.opportunity_id
+LEFT JOIN tenant_memberships m ON m.tenant_id = t.tenant_id AND m.id = t.assignee_membership_id
+LEFT JOIN users u ON u.id = m.user_id
+WHERE rt.tenant_id = app_current_tenant() AND rt.created_at >= now() - make_interval(days => $1::int)
+  AND ($2::uuid IS NULL OR o.owner_membership_id = $2::uuid)
+  AND ($3::uuid IS NULL OR EXISTS (SELECT 1 FROM project_members pm
+       WHERE pm.tenant_id = j.tenant_id AND pm.project_id = j.id AND pm.membership_id = $3::uuid))
+GROUP BY rt.score
+`
+
+type TicketRatingScoresParams struct {
+	Days   int32
+	Owner  *uuid.UUID
+	Member *uuid.UUID
+}
+
+type TicketRatingScoresRow struct {
+	Score int16
+	N     int32
+}
+
+// Avaliações do período por nota (ADR 0041), no alcance de quem pede (mesmos filtros de TicketActive).
+func (q *Queries) TicketRatingScores(ctx context.Context, arg TicketRatingScoresParams) ([]TicketRatingScoresRow, error) {
+	rows, err := q.db.Query(ctx, ticketRatingScores, arg.Days, arg.Owner, arg.Member)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TicketRatingScoresRow{}
+	for rows.Next() {
+		var i TicketRatingScoresRow
+		if err := rows.Scan(&i.Score, &i.N); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ticketUpdate = `-- name: TicketUpdate :execrows
 UPDATE service_tickets
 SET title = $1, description = $2, priority = $3, status = $4,

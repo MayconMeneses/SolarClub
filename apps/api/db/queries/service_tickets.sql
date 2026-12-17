@@ -107,3 +107,52 @@ WHERE t.tenant_id = app_current_tenant() AND t.status NOT IN ('resolved', 'close
        WHERE pm.tenant_id = j.tenant_id AND pm.project_id = j.id AND pm.membership_id = sqlc.narg(member)::uuid))
 ORDER BY CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END, t.next_action_due, t.id
 LIMIT 300;
+
+-- name: TicketRatingScores :many
+-- Avaliações do período por nota (ADR 0041), no alcance de quem pede (mesmos filtros de TicketActive).
+SELECT rt.score, count(*)::int AS n
+FROM ticket_ratings rt
+JOIN service_tickets t ON t.tenant_id = rt.tenant_id AND t.id = rt.ticket_id
+JOIN projects j ON j.tenant_id = t.tenant_id AND j.id = t.project_id
+JOIN opportunities o ON o.tenant_id = j.tenant_id AND o.id = j.opportunity_id
+LEFT JOIN tenant_memberships m ON m.tenant_id = t.tenant_id AND m.id = t.assignee_membership_id
+LEFT JOIN users u ON u.id = m.user_id
+WHERE rt.tenant_id = app_current_tenant() AND rt.created_at >= now() - make_interval(days => @days::int)
+  AND (sqlc.narg(owner)::uuid IS NULL OR o.owner_membership_id = sqlc.narg(owner)::uuid)
+  AND (sqlc.narg(member)::uuid IS NULL OR EXISTS (SELECT 1 FROM project_members pm
+       WHERE pm.tenant_id = j.tenant_id AND pm.project_id = j.id AND pm.membership_id = sqlc.narg(member)::uuid))
+GROUP BY rt.score;
+
+-- name: TicketRatingByAssignee :many
+-- Por responsável atual do chamado (ADR 0041).
+SELECT t.assignee_membership_id AS assignee_id, u.display_name AS assignee_name, count(*)::int AS n,
+       sum(rt.score)::int AS total
+FROM ticket_ratings rt
+JOIN service_tickets t ON t.tenant_id = rt.tenant_id AND t.id = rt.ticket_id
+JOIN projects j ON j.tenant_id = t.tenant_id AND j.id = t.project_id
+JOIN opportunities o ON o.tenant_id = j.tenant_id AND o.id = j.opportunity_id
+LEFT JOIN tenant_memberships m ON m.tenant_id = t.tenant_id AND m.id = t.assignee_membership_id
+LEFT JOIN users u ON u.id = m.user_id
+WHERE rt.tenant_id = app_current_tenant() AND rt.created_at >= now() - make_interval(days => @days::int)
+  AND (sqlc.narg(owner)::uuid IS NULL OR o.owner_membership_id = sqlc.narg(owner)::uuid)
+  AND (sqlc.narg(member)::uuid IS NULL OR EXISTS (SELECT 1 FROM project_members pm
+       WHERE pm.tenant_id = j.tenant_id AND pm.project_id = j.id AND pm.membership_id = sqlc.narg(member)::uuid))
+GROUP BY t.assignee_membership_id, u.display_name
+ORDER BY u.display_name NULLS LAST, t.assignee_membership_id;
+
+-- name: TicketRatingRecent :many
+-- As 100 avaliações mais recentes do período (ADR 0041).
+SELECT t.id AS ticket_id, t.title, j.id AS project_id, j.code AS project_code, j.name AS project_name,
+       u.display_name AS assignee_name, rt.score, rt.comment, rt.created_at, rt.resolved_at
+FROM ticket_ratings rt
+JOIN service_tickets t ON t.tenant_id = rt.tenant_id AND t.id = rt.ticket_id
+JOIN projects j ON j.tenant_id = t.tenant_id AND j.id = t.project_id
+JOIN opportunities o ON o.tenant_id = j.tenant_id AND o.id = j.opportunity_id
+LEFT JOIN tenant_memberships m ON m.tenant_id = t.tenant_id AND m.id = t.assignee_membership_id
+LEFT JOIN users u ON u.id = m.user_id
+WHERE rt.tenant_id = app_current_tenant() AND rt.created_at >= now() - make_interval(days => @days::int)
+  AND (sqlc.narg(owner)::uuid IS NULL OR o.owner_membership_id = sqlc.narg(owner)::uuid)
+  AND (sqlc.narg(member)::uuid IS NULL OR EXISTS (SELECT 1 FROM project_members pm
+       WHERE pm.tenant_id = j.tenant_id AND pm.project_id = j.id AND pm.membership_id = sqlc.narg(member)::uuid))
+ORDER BY rt.created_at DESC, t.id
+LIMIT 100;
