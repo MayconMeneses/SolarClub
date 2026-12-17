@@ -112,6 +112,14 @@ WHERE t.tenant_id = app_current_tenant() AND t.opened_via = 'portal' AND p.custo
 ORDER BY (t.status IN ('resolved', 'closed')), t.created_at DESC, t.id
 LIMIT 100;
 
+-- Visitas técnicas que o cliente vê no chamado (ADR 0042): só data, período e situação, e só as que ainda vão
+-- acontecer ou estão acontecendo. Técnico, serviço e resultado são da equipe e nem saem do banco.
+-- name: PortalTicketVisits :many
+SELECT w.scheduled_date, w.period, w.status
+FROM work_orders w
+WHERE w.tenant_id = app_current_tenant() AND w.ticket_id = @ticket_id AND w.status IN ('scheduled', 'in_progress')
+ORDER BY w.scheduled_date, w.created_at, w.id;
+
 -- Equipamentos que o cliente pode apontar no chamado (ADR 0035): instalados, nos projetos dele. Módulo fica fora: são
 -- dezenas iguais, e do chão não se lê o número de série.
 -- name: PortalAssets :many

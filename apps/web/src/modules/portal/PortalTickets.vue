@@ -13,6 +13,7 @@ import UiTextArea from '@/shared/ui/UiTextArea.vue'
 import UiTextField from '@/shared/ui/UiTextField.vue'
 import { portalErrorMessage, ratingErrorMessage, ticketErrorMessage } from './portalErrors'
 import PortalPhotos from './PortalPhotos.vue'
+import { visitText } from './visits'
 
 // Chamados do cliente (ADR 0032): abrir, acompanhar e conversar com a empresa.
 type Schemas = components['schemas']
@@ -202,6 +203,9 @@ function submitReply(t: Ticket) {
         </div>
         <p class="text-sm text-ink-muted">{{ t.project_name }} · aberto em {{ formatDateTime(t.created_at) }}</p>
         <p v-if="t.asset" class="break-words text-sm text-ink-muted" data-testid="portal-ticket-asset">Equipamento: {{ assetText(t.asset) }}</p>
+        <ul v-if="t.visits.length" class="grid gap-1" data-testid="portal-ticket-visits">
+          <li v-for="(v, i) in t.visits" :key="i" class="text-sm font-medium text-ink">{{ visitText(v) }}</li>
+        </ul>
         <p class="whitespace-pre-line break-words text-[15px] text-ink">{{ t.description }}</p>
         <ul v-if="t.messages.length > 0" class="grid gap-2" :aria-label="`Conversa: ${t.title}`">
           <li v-for="(m, i) in t.messages" :key="i" class="rounded-md bg-surface-muted px-3 py-2">

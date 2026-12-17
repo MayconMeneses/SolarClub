@@ -1,5 +1,14 @@
 # Histórico de mudanças
 
+## 2026-12-16 — Visita técnica no chamado do portal (ADR 0042)
+- O cliente vê no chamado a data, o período e a situação das visitas agendadas ou em andamento; técnico, serviço,
+  resultado e motivo de cancelamento ficam só com a equipe. Campo `visits` em `PortalTicket`, contrato 0.27.0.
+  Sem migration.
+- Evidência: Go com banco, 9 pacotes ok; teste novo procura os textos internos na resposta do portal; 5 sabotagens
+  válidas, 5 detectadas (uma sexta não simulava vazamento e foi trocada); Vitest 111, typecheck e lint PASS; E2E do
+  portal em Chromium, Firefox, celular e WebKit PASS (8/8), com axe no portal com visita.
+
+
 ## 2026-12-16 — Painel das avaliações do atendimento (ADR 0041)
 - Na página de chamados, a seção "Avaliação do atendimento" mostra, em 30 dias, 90 dias ou 12 meses: média com uma
   casa, quantas de cada nota, média por responsável atual e as 100 avaliações mais recentes. Mesmo alcance da lista de

@@ -360,6 +360,15 @@ func portalTickets(ctx context.Context, q *dbgen.Queries, acct dbgen.PortalAccou
 		if x.Photos, err = ticketPhotos(ctx, q, t.ID); err != nil {
 			return nil, err
 		}
+		visits, err := q.PortalTicketVisits(ctx, t.ID)
+		if err != nil {
+			return nil, err
+		}
+		x.Visits = make([]apitypes.PortalVisit, 0, len(visits))
+		for _, v := range visits {
+			x.Visits = append(x.Visits, apitypes.PortalVisit{ScheduledDate: *apiDate(v.ScheduledDate),
+				Period: apitypes.VisitPeriod(v.Period), Status: apitypes.PortalVisitStatus(v.Status)})
+		}
 		msgs, err := q.TicketMessages(ctx, t.ID)
 		if err != nil {
 			return nil, err

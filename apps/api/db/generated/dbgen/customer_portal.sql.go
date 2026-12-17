@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const docPublishToCustomer = `-- name: DocPublishToCustomer :execrows
@@ -517,6 +518,41 @@ type PortalTicketMarkReadParams struct {
 func (q *Queries) PortalTicketMarkRead(ctx context.Context, arg PortalTicketMarkReadParams) error {
 	_, err := q.db.Exec(ctx, portalTicketMarkRead, arg.MembershipID, arg.TicketID, arg.UpTo)
 	return err
+}
+
+const portalTicketVisits = `-- name: PortalTicketVisits :many
+SELECT w.scheduled_date, w.period, w.status
+FROM work_orders w
+WHERE w.tenant_id = app_current_tenant() AND w.ticket_id = $1 AND w.status IN ('scheduled', 'in_progress')
+ORDER BY w.scheduled_date, w.created_at, w.id
+`
+
+type PortalTicketVisitsRow struct {
+	ScheduledDate pgtype.Date
+	Period        string
+	Status        string
+}
+
+// Visitas técnicas que o cliente vê no chamado (ADR 0042): só data, período e situação, e só as que ainda vão
+// acontecer ou estão acontecendo. Técnico, serviço e resultado são da equipe e nem saem do banco.
+func (q *Queries) PortalTicketVisits(ctx context.Context, ticketID uuid.UUID) ([]PortalTicketVisitsRow, error) {
+	rows, err := q.db.Query(ctx, portalTicketVisits, ticketID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PortalTicketVisitsRow{}
+	for rows.Next() {
+		var i PortalTicketVisitsRow
+		if err := rows.Scan(&i.ScheduledDate, &i.Period, &i.Status); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const portalTickets = `-- name: PortalTickets :many

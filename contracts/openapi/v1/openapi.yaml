@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.26.0
+  version: 0.27.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -4681,11 +4681,24 @@ components:
         from_customer: { type: boolean }
         body: { type: string }
         created_at: { type: string, format: date-time }
-    PortalTicket:
+    PortalVisit:
       type: object
-      required: [id, project_id, project_name, asset, title, description, status, created_at, messages, photos, unread, rating]
+      required: [scheduled_date, period, status]
       additionalProperties: false
       properties:
+        scheduled_date: { type: string, format: date }
+        period: { $ref: "#/components/schemas/VisitPeriod" }
+        status: { type: string, enum: [scheduled, in_progress] }
+    PortalTicket:
+      type: object
+      required: [id, project_id, project_name, asset, title, description, status, created_at, messages, photos, unread, rating,
+        visits]
+      additionalProperties: false
+      properties:
+        visits:
+          type: array
+          description: Visitas técnicas agendadas ou em andamento (ADR 0042), sem técnico nem textos internos.
+          items: { $ref: "#/components/schemas/PortalVisit" }
         rating: { oneOf: [{ $ref: "#/components/schemas/TicketRating" }, { type: "null" }] }
         unread:
           type: boolean

@@ -387,6 +387,7 @@ Release 4, revisão de segurança e regressão (ADR 0030, sem migration): feita 
 - Escolha do equipamento pelo cliente: feita (ADR 0035). Fica para depois: aviso por e-mail (depende do provedor).
 - Aviso de resposta nova dentro do portal: feito (ADR 0039, migration 00034).
 - Avaliação do atendimento pelo cliente: feita (ADR 0040, migration 00035); painel de médias feito (ADR 0041).
+- Visita técnica no chamado do portal: feita (ADR 0042). Cancelamento some sem aviso; a equipe avisa pela conversa.
 
 ### Foto no chamado — 2026-12-10 (ADR 0033, migration 00033)
 - Feito: o cliente anexa fotos ao chamado; a equipe baixa pela conversa. Evidência no CHANGELOG.

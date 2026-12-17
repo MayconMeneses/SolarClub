@@ -657,6 +657,24 @@ func (e PortalTicketStatus) Valid() bool {
 	}
 }
 
+// Defines values for PortalVisitStatus.
+const (
+	PortalVisitStatusInProgress PortalVisitStatus = "in_progress"
+	PortalVisitStatusScheduled  PortalVisitStatus = "scheduled"
+)
+
+// Valid indicates whether the value is a known member of the PortalVisitStatus enum.
+func (e PortalVisitStatus) Valid() bool {
+	switch e {
+	case PortalVisitStatusInProgress:
+		return true
+	case PortalVisitStatusScheduled:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProjectStatus.
 const (
 	ProjectStatusActive ProjectStatus = "active"
@@ -1852,6 +1870,9 @@ type PortalTicket struct {
 
 	// Unread Há resposta da empresa que esta conta ainda não marcou como lida (ADR 0039).
 	Unread bool `json:"unread"`
+
+	// Visits Visitas técnicas agendadas ou em andamento (ADR 0042), sem técnico nem textos internos.
+	Visits []PortalVisit `json:"visits"`
 }
 
 // PortalTicketCreate defines model for PortalTicketCreate.
@@ -1882,6 +1903,16 @@ type PortalTicketRead struct {
 
 // PortalTicketStatus Estado simplificado para o cliente.
 type PortalTicketStatus string
+
+// PortalVisit defines model for PortalVisit.
+type PortalVisit struct {
+	Period        VisitPeriod        `json:"period"`
+	ScheduledDate openapi_types.Date `json:"scheduled_date"`
+	Status        PortalVisitStatus  `json:"status"`
+}
+
+// PortalVisitStatus defines model for PortalVisit.Status.
+type PortalVisitStatus string
 
 // Problem defines model for Problem.
 type Problem struct {

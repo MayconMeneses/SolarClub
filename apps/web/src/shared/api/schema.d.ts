@@ -3495,7 +3495,16 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        PortalVisit: {
+            /** Format: date */
+            scheduled_date: string;
+            period: components["schemas"]["VisitPeriod"];
+            /** @enum {string} */
+            status: "scheduled" | "in_progress";
+        };
         PortalTicket: {
+            /** @description Visitas técnicas agendadas ou em andamento (ADR 0042), sem técnico nem textos internos. */
+            visits: components["schemas"]["PortalVisit"][];
             rating: components["schemas"]["TicketRating"] | null;
             /** @description Há resposta da empresa que esta conta ainda não marcou como lida (ADR 0039). */
             unread: boolean;
