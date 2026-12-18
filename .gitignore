@@ -29,3 +29,6 @@ apps/web/e2e/.auth/
 apps/web/e2e/.seed.json
 
 apps/web/screens/
+
+# Binários gerados no build (go build); não versionar.
+*.exe
