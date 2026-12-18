@@ -252,8 +252,9 @@ de dados).
   rota, só no Chromium; e o worker busca a navegação com `cache: 'no-store'`). Depois: PWA 24/24 nos 4 navegadores,
   Firefox 15/15 (a11y + comercial) e rodada completa final 63/63.
 - README com capturas de tela (`docs/images`, dados sintéticos) geradas por `e2e/readme-shots.spec.ts`.
-- Repositório: https://github.com/MayconMeneses/SolarClub (**privado**: conferido em 2026-12-01, responde 404 de fora; todos os direitos reservados;
-  ver `LICENSE`), branch `main`. Commits com o e-mail privado do GitHub.
+- Repositório: https://github.com/MayconMeneses/SolarClub (**público** desde a decisão do dono; todos os direitos
+  reservados, ver `LICENSE`), branch `main`. Commits com o e-mail privado do GitHub. Por ser público, nada de segredo,
+  dado pessoal ou detalhe da máquina do dono entra aqui; varredura de segredos antes de cada envio.
 
 ## 14. Documentos — 2026-11-27 (ADR 0013, provisório)
 | Gate | Estado | Evidência |
@@ -336,7 +337,7 @@ síncrono em ZIP de CSVs, sem arquivo guardado; só proprietário e administrado
 Release 4, exercício de restore (ADR 0029, sem migration): feito em 2026-12-04, local PASS.
 - Scripts `backup.ps1`, `restore.ps1` e `restore-check.ps1` (gpg AES-256; restore só em banco novo; verificação de
   conteúdo, RLS, políticas, gatilhos, GRANTs e SHA-256 dos anexos). Passo a passo em `docs/runbooks/backup-e-restore.md`.
-- As frases-senha ficam em `%USERPROFILE%\.solar-dev\backup-*.pass`; o dono precisa guardar cópia fora da máquina.
+- As frases-senha ficam só na máquina do dono, fora do repositório; ele precisa guardar cópia fora da máquina.
 - Produção: BLOCKED (falta ambiente, backup gerenciado do banco e cópia do R2).
 - Achado: o E2E usa o banco `solar_dev` com armazenamento temporário, e 136 documentos ficaram sem arquivo.
 
@@ -361,15 +362,15 @@ Release 4, revisão de segurança e regressão (ADR 0030, sem migration): feita 
   (papel controlador/operador, bases legais, prazos, suboperadores) e revisão de advogado antes de virar página pública.
 - Links quebrados (item 19): `e2e/links.spec.ts` (varredura automática; mutação detectada). axe no WebKit com
   `E2E_AXE_ALL=1` nas telas novas: sem violações.
-- Repositório: privado (404 de fora). Tornar público é decisão do dono.
+- Repositório: público, por decisão do dono.
 - Decisões do dono em 2026-12-02: Cloudflare R2 (feito, ADR 0025; falta a conta e as chaves, e o antivírus); e-mail
-  depois; tornar o repositório público (varredura de segredos no histórico limpa; a mudança é feita pelo dono no GitHub);
-  compactar os VHDs (o WSL recusou o modo esparso por risco de corrupção; script com diskpart em
-  `%USERPROFILE%\.solar-dev\compactar-discos.ps1`, a rodar como administrador pelo dono).
+  depois; tornar o repositório público (varredura de segredos no histórico limpa; feito pelo dono no GitHub);
+  compactar os VHDs (o WSL recusou o modo esparso por risco de corrupção; script com diskpart
+  guardado na máquina do dono, fora do repositório, a rodar como administrador por ele).
 - CI (ADR 0030): abrir o GitHub Actions no último commit e conferir os jobs `api`, `web` e `seguranca`. É a primeira
   execução do `seguranca`. Se vier vermelho, mandar o log.
-- Backup (ADR 0029): copiar `%USERPROFILE%\.solar-dev\backup-data.pass` e `backup-keys.pass` para fora desta máquina,
-  guardados separados um do outro e dos backups. Sem eles, nenhum backup abre.
+- Backup (ADR 0029): copiar as duas frases-senha do backup para fora desta máquina,
+  guardadas separadas uma da outra e dos backups. Sem eles, nenhum backup abre.
 - Continuam com o dono: antivírus, provedor de e-mail, Pacote MVP, dados da empresa e revisão jurídica da política e dos termos.
 
 ## 17. Portal do cliente — 2026-12-07 (ADR 0031, migration 00031)
