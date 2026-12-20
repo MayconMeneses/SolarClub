@@ -64,22 +64,30 @@ FROM projects j JOIN opportunities o ON o.tenant_id = j.tenant_id AND o.id = j.o
 WHERE j.tenant_id = app_current_tenant() AND j.id = @project_id
   AND (sqlc.narg(owner)::uuid IS NULL OR o.owner_membership_id = sqlc.narg(owner)::uuid);
 
--- Fotos do chamado (ADR 0033): só as que chegaram inteiras.
+-- Fotos do chamado (ADR 0033): só as que chegaram inteiras. from_customer: enviada por conta de portal (ADR 0043).
 -- name: TicketPhotos :many
-SELECT id, original_name, status, created_at FROM documents
-WHERE tenant_id = app_current_tenant() AND ticket_id = @ticket_id::uuid AND status IN ('quarantined', 'verified', 'rejected')
-ORDER BY created_at, id
+SELECT d.id, d.original_name, d.status, d.created_at,
+       EXISTS (SELECT 1 FROM customer_portal_accounts a
+         WHERE a.tenant_id = d.tenant_id AND a.membership_id = d.uploaded_by_membership_id)::boolean AS from_customer
+FROM documents d
+WHERE d.tenant_id = app_current_tenant() AND d.ticket_id = @ticket_id::uuid AND d.status IN ('quarantined', 'verified', 'rejected')
+ORDER BY d.created_at, d.id
 LIMIT 50;
 
--- Conta o que ocupa vaga: recusada, vencida e envio abandonado não contam.
+-- Conta o que ocupa vaga, de um lado só (ADR 0043: as fotos da equipe não tiram vaga do cliente, nem o contrário):
+-- recusada, vencida e envio abandonado não contam.
 -- name: TicketPhotosCount :one
-SELECT count(*) FROM documents
-WHERE tenant_id = app_current_tenant() AND ticket_id = @ticket_id::uuid AND status NOT IN ('rejected', 'expired')
-  AND NOT (status = 'pending' AND upload_expires_at < now());
+SELECT count(*) FROM documents d
+WHERE d.tenant_id = app_current_tenant() AND d.ticket_id = @ticket_id::uuid AND d.status NOT IN ('rejected', 'expired')
+  AND NOT (d.status = 'pending' AND d.upload_expires_at < now())
+  AND EXISTS (SELECT 1 FROM customer_portal_accounts a
+         WHERE a.tenant_id = d.tenant_id AND a.membership_id = d.uploaded_by_membership_id) = @from_customer::boolean;
 
 -- Alcance: cliente (portal), ou equipe pelo projeto (dono da venda, vínculo ou empresa inteira).
 -- name: TicketPhotoGet :one
-SELECT d.id, d.original_name, d.content_type, d.size, d.storage_key, d.status, t.id AS ticket_id
+SELECT d.id, d.original_name, d.content_type, d.size, d.storage_key, d.status, t.id AS ticket_id,
+       EXISTS (SELECT 1 FROM customer_portal_accounts a
+         WHERE a.tenant_id = d.tenant_id AND a.membership_id = d.uploaded_by_membership_id)::boolean AS from_customer
 FROM documents d
 JOIN service_tickets t ON t.tenant_id = d.tenant_id AND t.id = d.ticket_id
 JOIN projects p ON p.tenant_id = t.tenant_id AND p.id = t.project_id

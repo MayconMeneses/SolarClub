@@ -28,6 +28,8 @@ const tickets = useQuery({
   queryKey: ['project-tickets', () => props.projectId],
   // O cliente abre chamado pelo portal a qualquer hora: ao voltar ao projeto, a lista nunca pode abrir velha.
   refetchOnMount: 'always',
+  // Foto em verificação (do cliente ou da equipe, ADR 0043): confere de novo até o worker decidir, como no portal.
+  refetchInterval: (q) => (q.state.data?.items.some((t) => t.photos.some((p) => p.status === 'processing')) ? 2000 : false),
   queryFn: () => call(() => api.GET('/api/v1/projects/{projectId}/tickets', { params: { path: path.value } })),
 })
 const assets = useQuery({

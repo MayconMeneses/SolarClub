@@ -9,6 +9,12 @@ const seed = JSON.parse(readFileSync(new URL('./.seed.json', import.meta.url), '
 const password = process.env.E2E_PASSWORD ?? ''
 const customerPassword = 'frase longa do portal do cliente'
 
+// Imagem de verdade (40×20) para as fotos do chamado, sem o marcador inicial do JPEG.
+const imagem = Buffer.from(
+  '/9j/2wCEABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2MBERISGBUYLxoaL2NCOEJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY//AAAsIABQAKAEBEQD/xADSAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgsQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/aAAgBAQAAPwCOiiiiiiiiiiiiiiv/2Q==',
+  'base64',
+).subarray(2)
+
 async function login(page: Page, email: string, pass = password) {
   await page.goto('/entrar')
   await page.getByLabel('E-mail').fill(email)
@@ -30,9 +36,17 @@ async function axe(page: Page, where: string, projectName: string) {
   await page.emulateMedia({ colorScheme: 'light' })
 }
 
+// Igual ao commercial.spec.ts: quando há rolagem, diz quais elementos passam da largura.
 async function noHorizontalScroll(page: Page, where: string) {
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
-  expect(wide, `rolagem horizontal em ${where}`).toBe(false)
+  const wide = await page.evaluate(() => {
+    const max = document.documentElement.clientWidth
+    if (document.documentElement.scrollWidth <= max) return []
+    return [...document.body.querySelectorAll('*')]
+      .filter((el) => el.getBoundingClientRect().right > max + 1 && !el.parentElement?.closest('.overflow-x-auto'))
+      .slice(0, 5)
+      .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 80)} → ${Math.round(el.getBoundingClientRect().right)}px`)
+  })
+  expect(wide, `rolagem horizontal em ${where}`).toEqual([])
 }
 
 // Nada do navegador pode guardar dado privado nem o token do convite. Única exceção do projeto (app.spec.ts): o
@@ -126,14 +140,10 @@ test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ pag
   const bloco = (m: number, body: string) => Buffer.concat([Buffer.from([0xff, m, 0, body.length + 2]), Buffer.from(body, 'latin1')])
   const exif = (n: string, rest: string) => bloco(0xe1, `Exif\0\0MM\0\x2a\0\0\0\x08\0${n}\x01\x12\0\x03\0\0\0\x01\0\x06\0\0${rest}`)
   const inicio = Buffer.from([0xff, 0xd8])
-  // Imagem de verdade (40×20), para conferir também que ela aparece na tela, e em pé.
-  const imagem = Buffer.from(
-    '/9j/2wCEABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2MBERISGBUYLxoaL2NCOEJjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY//AAAsIABQAKAEBEQD/xADSAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgsQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/aAAgBAQAAPwCOiiiiiiiiiiiiiiv/2Q==',
-    'base64',
-  ).subarray(2)
+  // A imagem de verdade (topo do arquivo) confere também que a foto aparece na tela, e em pé.
   const verFoto = async (onde: Locator) => {
     await onde.getByRole('button', { name: `Ver foto inversor-${tag}.jpg` }).click()
-    const img = onde.getByRole('img', { name: `Foto enviada no chamado: inversor-${tag}.jpg` })
+    const img = onde.getByRole('img', { name: new RegExp(`no chamado: inversor-${tag}\\.jpg$`) })
     await expect.poll(() => img.evaluate((i: HTMLImageElement) => [i.naturalWidth, i.naturalHeight])).toEqual([20, 40])
   }
   const comLocal = Buffer.concat([inicio, exif('\x02', '\x88\x25\0\x04\0\0\0\x01\0\0\0\x26\0\0\0\0-23.5505'), imagem])
@@ -348,5 +358,64 @@ test('portal: convite, resgate, documento publicado, isolamento e retirada', asy
   await page.getByRole('link', { name: customerName, exact: true }).click()
   await expect(page.getByTestId('portal-accounts')).toContainText(customerEmail)
   await expect(page.getByTestId('portal-invites').getByTestId('portal-invite-redeemed')).toHaveCount(1)
+  await custCtx.close()
+})
+
+// A equipe manda foto no chamado do portal (ADR 0043); o cliente vê como "Foto da empresa", sem a localização.
+test('portal: a equipe envia foto no chamado', async ({ page, browser }, testInfo) => {
+  test.setTimeout(['webkit', 'firefox'].includes(testInfo.project.name) ? 240_000 : 120_000)
+  const tag = `${testInfo.project.name}-foto-${Date.now().toString(36)}`
+  const title = `Foto da equipe ${tag}`
+  await login(page, seed.ownerA)
+  await page.getByRole('button', { name: seed.tenantAName }).click()
+  await page.getByRole('link', { name: 'Clientes' }).click()
+  await page.getByLabel('Nome do cliente').fill(`Cliente Foto ${tag}`)
+  await page.getByRole('button', { name: 'Cadastrar cliente' }).click()
+  await page.getByRole('button', { name: 'Gerar link de convite' }).click()
+  const inviteUrl = await page.getByLabel('Link de convite').inputValue()
+  await page.getByLabel('Título do lead').fill(`Usina ${tag}`)
+  await page.getByRole('button', { name: 'Cadastrar lead' }).click()
+  await expect(page).toHaveURL(/\/oportunidades\/[0-9a-f-]{36}$/)
+  const projectId = await acceptProposal(page, `Proposta ${tag}`)
+
+  const custCtx = await browser.newContext()
+  const cust = await custCtx.newPage()
+  await redeem(cust, inviteUrl, `foto-${tag}@exemplo.test`)
+  await cust.getByRole('link', { name: 'Entrar' }).click()
+  await login(cust, `foto-${tag}@exemplo.test`, customerPassword)
+  await expect(cust).toHaveURL(/\/portal$/)
+  await cust.getByRole('button', { name: 'Abrir chamado' }).click()
+  await cust.getByLabel('Assunto').fill(title)
+  await cust.getByLabel('O que está acontecendo?').fill('Quero ver como ficou.')
+  await cust.getByRole('button', { name: 'Enviar chamado' }).click()
+  const ticket = cust.getByTestId('portal-ticket-list').locator('> li')
+  await expect(ticket).toHaveCount(1)
+
+  // A equipe manda a foto com a localização no EXIF; ela sai do arquivo antes do envio.
+  await page.goto(`/projetos/${projectId}`)
+  const staffTicket = page.getByTestId('tickets').locator('> li', { hasText: title })
+  const bloco = (m: number, body: string) => Buffer.concat([Buffer.from([0xff, m, 0, body.length + 2]), Buffer.from(body, 'latin1')])
+  const exif = (n: string, rest: string) => bloco(0xe1, `Exif\0\0MM\0\x2a\0\0\0\x08\0${n}\x01\x12\0\x03\0\0\0\x01\0\x06\0\0${rest}`)
+  await staffTicket.getByLabel('Foto para o cliente (JPG ou PNG, até 10 MB)').setInputFiles({
+    name: `servico-${tag}.jpg`,
+    mimeType: 'image/jpeg',
+    buffer: Buffer.concat([Buffer.from([0xff, 0xd8]), exif('\x02', '\x88\x25\0\x04\0\0\0\x01\0\0\0\x26\0\0\0\0-23.5505'), imagem]),
+  })
+  await staffTicket.getByRole('button', { name: `Enviar foto em ${title}` }).click()
+  await expect(staffTicket.getByTestId('photo-available')).toBeVisible({ timeout: 30_000 })
+  await expect(staffTicket.getByTestId('photo-origin')).toHaveText('Enviada pela equipe')
+  await axe(page, 'projeto com foto da equipe', testInfo.project.name)
+
+  await cust.reload()
+  await expect(ticket.getByTestId('photo-origin')).toHaveText('Foto da empresa')
+  await ticket.getByRole('button', { name: `Ver foto servico-${tag}.jpg` }).click()
+  const img = ticket.getByRole('img', { name: `Foto da empresa no chamado: servico-${tag}.jpg` })
+  await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
+  const [file] = await Promise.all([cust.waitForEvent('download'), ticket.getByRole('button', { name: `Baixar foto servico-${tag}.jpg` }).click()])
+  expect(readFileSync(await file.path()).includes(Buffer.from('-23.5505'))).toBe(false)
+  // A vaga do cliente continua livre.
+  await expect(ticket.getByLabel('Foto do problema (JPG ou PNG, até 10 MB)')).toBeVisible()
+  await axe(cust, 'portal com foto da empresa', testInfo.project.name)
+  await noHorizontalScroll(cust, 'portal com foto da empresa')
   await custCtx.close()
 })

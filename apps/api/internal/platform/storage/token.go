@@ -25,6 +25,8 @@ const (
 	// Foto do chamado (ADR 0033): envio pelo cliente e download pela equipe, cada um com a sua revalidação.
 	PurposeCustomerUpload      Purpose = 4
 	PurposeTicketPhotoDownload Purpose = 5
+	// PurposeTicketPhotoUpload: envio de foto da equipe no chamado (ADR 0043); revalida ticket.record.write ao receber.
+	PurposeTicketPhotoUpload Purpose = 6
 )
 
 // Claims são os dados carregados pelo link.

@@ -1,5 +1,17 @@
 # Histórico de mudanças
 
+## 2026-12-19 — A equipe envia foto no chamado do portal (ADR 0043, migration 00036)
+- Na conversa do chamado do portal, a equipe manda "Foto para o cliente" pelo mesmo caminho da foto do cliente
+  (localização removida na tela, SHA-256, quarentena e verificação). 5 vagas do cliente e 5 da equipe; só em chamado do
+  portal ainda ativo. Cada foto diz quem enviou ("Sua foto"/"Foto da empresa" no portal; "Enviada pelo cliente"/
+  "Enviada pela equipe" no projeto). Cada lado só conclui a própria foto. Contrato 0.28.0.
+- A lista de chamados do projeto confere de novo a cada 2 s enquanto há foto em verificação, como o portal.
+- Corrigido: no celular, o campo de foto alargava o cartão do chamado (rolagem lateral).
+- Evidência: Go com banco, 9 pacotes ok; 2 testes novos com 7 sabotagens, 7 detectadas; teste antigo da regra do
+  banco atualizado de propósito (ADR 0043); Vitest 115, typecheck e lint PASS; E2E do portal com teste novo, em
+  Chromium, Firefox, celular e WebKit PASS (12/12), com axe nas duas telas.
+
+
 ## 2026-12-16 — Visita técnica no chamado do portal (ADR 0042)
 - O cliente vê no chamado a data, o período e a situação das visitas agendadas ou em andamento; técnico, serviço,
   resultado e motivo de cancelamento ficam só com a equipe. Campo `visits` em `PortalTicket`, contrato 0.27.0.

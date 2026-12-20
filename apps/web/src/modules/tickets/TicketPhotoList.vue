@@ -5,9 +5,13 @@ import type { components } from '@/shared/api/schema'
 import UiAlert from '@/shared/ui/UiAlert.vue'
 import UiButton from '@/shared/ui/UiButton.vue'
 
-// Fotos do chamado (ADR 0033), iguais para o cliente e para a equipe; muda só quem pede o link.
+// Fotos do chamado (ADR 0033), iguais para o cliente e para a equipe; muda só quem pede o link e como se diz quem
+// enviou (ADR 0043).
 type Photo = components['schemas']['TicketPhoto']
-const props = defineProps<{ title: string; photos: Photo[]; link: (id: string) => Promise<{ url: string }> }>()
+const props = defineProps<{ title: string; photos: Photo[]; link: (id: string) => Promise<{ url: string }>; viewer: 'customer' | 'staff' }>()
+const origin = (p: Photo) =>
+  props.viewer === 'customer' ? (p.from_customer ? 'Sua foto' : 'Foto da empresa') : p.from_customer ? 'Enviada pelo cliente' : 'Enviada pela equipe'
+
 const statusLabel: Record<Photo['status'], string> = { processing: 'Em verificação', available: 'Disponível', rejected: 'Recusada' }
 const download = useMutation({
   mutationFn: (p: Photo) => props.link(p.id),
@@ -41,7 +45,7 @@ function onBroken() {
         <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <span class="min-w-0">
             <span class="block break-all text-[15px] text-ink">{{ p.original_name }}</span>
-            <span class="block text-xs text-ink-muted" :data-testid="`photo-${p.status}`">{{ statusLabel[p.status] }}</span>
+            <span class="block text-xs text-ink-muted"><span data-testid="photo-origin">{{ origin(p) }}</span> · <span :data-testid="`photo-${p.status}`">{{ statusLabel[p.status] }}</span></span>
           </span>
           <span v-if="p.status === 'available'" class="flex flex-wrap gap-2">
             <UiButton
@@ -67,7 +71,7 @@ function onBroken() {
         <img
           v-if="open?.id === p.id"
           :src="open.url"
-          :alt="`Foto enviada no chamado: ${p.original_name}`"
+          :alt="`${origin(p)} no chamado: ${p.original_name}`"
           class="max-h-[70vh] max-w-full justify-self-start rounded-md object-contain"
           @error="onBroken"
         />

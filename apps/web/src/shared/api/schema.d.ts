@@ -1742,6 +1742,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectId}/tickets/{ticketId}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Equipe — pedir o envio de uma foto no chamado do portal
+         * @description PROVISÓRIO (ADR 0043). Exige `ticket.record.write` no projeto. JPEG ou PNG de até 10 MB; 5 da equipe por chamado
+         *     (409 `photo_limit`), sem tirar vaga do cliente. Chamado que não veio do portal → 409 `ticket_not_portal`;
+         *     resolvido ou fechado → 409 `ticket_not_active`. Foto com metadados é recusada na verificação (ADR 0034).
+         */
+        post: operations["createTicketPhotoIntent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/tickets/{ticketId}/photos/{photoId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                ticketId: string;
+                photoId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Equipe — concluir o envio da foto
+         * @description PROVISÓRIO (ADR 0043). Confere o SHA-256 e põe a foto em verificação; devolve o chamado. Só conclui foto enviada
+         *     pela equipe (foto do cliente → 404).
+         */
+        post: operations["completeTicketPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectId}/tickets/{ticketId}/photos/{photoId}/download-url": {
         parameters: {
             query?: never;
@@ -2149,7 +2199,7 @@ export interface paths {
         put?: never;
         /**
          * Portal do cliente — pedir o envio de uma foto no chamado
-         * @description PROVISÓRIO (ADR 0033). JPEG ou PNG de até 10 MB, 5 por chamado (409 `photo_limit`). Chamado de outro cliente → 404;
+         * @description PROVISÓRIO (ADR 0033). JPEG ou PNG de até 10 MB, 5 do cliente por chamado (409 `photo_limit`). Chamado de outro cliente → 404;
          *     resolvido → 409 `ticket_not_active`. O arquivo vai com PUT no link, uma vez só. Foto com metadados (EXIF, XMP, texto)
          *     é recusada na verificação (ADR 0034).
          */
@@ -2174,7 +2224,8 @@ export interface paths {
         put?: never;
         /**
          * Portal do cliente — concluir o envio da foto
-         * @description PROVISÓRIO (ADR 0033). Confere o SHA-256 e põe a foto em verificação; devolve o chamado.
+         * @description PROVISÓRIO (ADR 0033). Confere o SHA-256 e põe a foto em verificação; devolve o chamado. Só conclui foto enviada
+         *     por conta de portal (foto da equipe → 404, ADR 0043).
          */
         post: operations["completePortalPhoto"];
         delete?: never;
@@ -3424,6 +3475,8 @@ export interface components {
         /** @enum {string} */
         TicketPhotoStatus: "processing" | "available" | "rejected";
         TicketPhoto: {
+            /** @description Enviada pelo cliente no portal; falso quando foi a equipe (ADR 0043). */
+            from_customer: boolean;
             /** Format: uuid */
             id: string;
             original_name: string;
@@ -6731,6 +6784,83 @@ export interface operations {
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createTicketPhotoIntent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: string;
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketPhotoCreate"];
+            };
+        };
+        responses: {
+            /** @description Link de envio. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketPhotoIntent"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    completeTicketPhoto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: string;
+                ticketId: string;
+                photoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentComplete"];
+            };
+        };
+        responses: {
+            /** @description Chamado com a foto em verificação. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ticket"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };

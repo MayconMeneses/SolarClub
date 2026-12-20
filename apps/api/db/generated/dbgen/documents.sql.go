@@ -309,7 +309,9 @@ func (q *Queries) DocReject(ctx context.Context, arg DocRejectParams) error {
 }
 
 const ticketPhotoGet = `-- name: TicketPhotoGet :one
-SELECT d.id, d.original_name, d.content_type, d.size, d.storage_key, d.status, t.id AS ticket_id
+SELECT d.id, d.original_name, d.content_type, d.size, d.storage_key, d.status, t.id AS ticket_id,
+       EXISTS (SELECT 1 FROM customer_portal_accounts a
+         WHERE a.tenant_id = d.tenant_id AND a.membership_id = d.uploaded_by_membership_id)::boolean AS from_customer
 FROM documents d
 JOIN service_tickets t ON t.tenant_id = d.tenant_id AND t.id = d.ticket_id
 JOIN projects p ON p.tenant_id = t.tenant_id AND p.id = t.project_id
@@ -338,6 +340,7 @@ type TicketPhotoGetRow struct {
 	StorageKey   string
 	Status       string
 	TicketID     uuid.UUID
+	FromCustomer bool
 }
 
 // Alcance: cliente (portal), ou equipe pelo projeto (dono da venda, vínculo ou empresa inteira).
@@ -358,14 +361,18 @@ func (q *Queries) TicketPhotoGet(ctx context.Context, arg TicketPhotoGetParams) 
 		&i.StorageKey,
 		&i.Status,
 		&i.TicketID,
+		&i.FromCustomer,
 	)
 	return i, err
 }
 
 const ticketPhotos = `-- name: TicketPhotos :many
-SELECT id, original_name, status, created_at FROM documents
-WHERE tenant_id = app_current_tenant() AND ticket_id = $1::uuid AND status IN ('quarantined', 'verified', 'rejected')
-ORDER BY created_at, id
+SELECT d.id, d.original_name, d.status, d.created_at,
+       EXISTS (SELECT 1 FROM customer_portal_accounts a
+         WHERE a.tenant_id = d.tenant_id AND a.membership_id = d.uploaded_by_membership_id)::boolean AS from_customer
+FROM documents d
+WHERE d.tenant_id = app_current_tenant() AND d.ticket_id = $1::uuid AND d.status IN ('quarantined', 'verified', 'rejected')
+ORDER BY d.created_at, d.id
 LIMIT 50
 `
 
@@ -374,9 +381,10 @@ type TicketPhotosRow struct {
 	OriginalName string
 	Status       string
 	CreatedAt    time.Time
+	FromCustomer bool
 }
 
-// Fotos do chamado (ADR 0033): só as que chegaram inteiras.
+// Fotos do chamado (ADR 0033): só as que chegaram inteiras. from_customer: enviada por conta de portal (ADR 0043).
 func (q *Queries) TicketPhotos(ctx context.Context, ticketID uuid.UUID) ([]TicketPhotosRow, error) {
 	rows, err := q.db.Query(ctx, ticketPhotos, ticketID)
 	if err != nil {
@@ -391,6 +399,7 @@ func (q *Queries) TicketPhotos(ctx context.Context, ticketID uuid.UUID) ([]Ticke
 			&i.OriginalName,
 			&i.Status,
 			&i.CreatedAt,
+			&i.FromCustomer,
 		); err != nil {
 			return nil, err
 		}
@@ -403,14 +412,22 @@ func (q *Queries) TicketPhotos(ctx context.Context, ticketID uuid.UUID) ([]Ticke
 }
 
 const ticketPhotosCount = `-- name: TicketPhotosCount :one
-SELECT count(*) FROM documents
-WHERE tenant_id = app_current_tenant() AND ticket_id = $1::uuid AND status NOT IN ('rejected', 'expired')
-  AND NOT (status = 'pending' AND upload_expires_at < now())
+SELECT count(*) FROM documents d
+WHERE d.tenant_id = app_current_tenant() AND d.ticket_id = $1::uuid AND d.status NOT IN ('rejected', 'expired')
+  AND NOT (d.status = 'pending' AND d.upload_expires_at < now())
+  AND EXISTS (SELECT 1 FROM customer_portal_accounts a
+         WHERE a.tenant_id = d.tenant_id AND a.membership_id = d.uploaded_by_membership_id) = $2::boolean
 `
 
-// Conta o que ocupa vaga: recusada, vencida e envio abandonado não contam.
-func (q *Queries) TicketPhotosCount(ctx context.Context, ticketID uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, ticketPhotosCount, ticketID)
+type TicketPhotosCountParams struct {
+	TicketID     uuid.UUID
+	FromCustomer bool
+}
+
+// Conta o que ocupa vaga, de um lado só (ADR 0043: as fotos da equipe não tiram vaga do cliente, nem o contrário):
+// recusada, vencida e envio abandonado não contam.
+func (q *Queries) TicketPhotosCount(ctx context.Context, arg TicketPhotosCountParams) (int64, error) {
+	row := q.db.QueryRow(ctx, ticketPhotosCount, arg.TicketID, arg.FromCustomer)
 	var count int64
 	err := row.Scan(&count)
 	return count, err

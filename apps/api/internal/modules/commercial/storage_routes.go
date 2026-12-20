@@ -49,6 +49,10 @@ func (h *Handlers) uploadDocumentContent(w http.ResponseWriter, r *http.Request)
 		reach = customerLinkUpload
 	}
 	if err != nil {
+		c, err = h.Storage.Signer.Verify(tok, storage.PurposeTicketPhotoUpload, now)
+		reach = staffLinkPhotoUpload
+	}
+	if err != nil {
 		httpserver.WriteProblem(w, r, http.StatusForbidden, "invalid_link", "Link inválido ou vencido. Peça um novo.")
 		return
 	}

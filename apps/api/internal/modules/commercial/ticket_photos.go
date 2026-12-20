@@ -66,25 +66,9 @@ func (h *Handlers) createPortalPhotoIntent(w http.ResponseWriter, r *http.Reques
 		if err != nil {
 			return err
 		}
-		if closedTicket(cur.Status) {
-			return conflictError{"ticket_not_active", "Chamado resolvido não recebe foto"}
-		}
-		if !req.ContentType.Valid() {
-			return invalidError{"content_type", "not_allowed"}
-		}
-		if req.Size < 1 || req.Size > min(h.Storage.MaxSize, ticketPhotoMaxSize) {
-			return invalidError{"size", "too_large"}
-		}
-		name, err := safeFileName(req.OriginalName)
+		name, err := h.photoIntentChecks(ctx, q, req, ticket, cur.Status, true)
 		if err != nil {
 			return err
-		}
-		n, err := q.TicketPhotosCount(ctx, ticket)
-		if err != nil {
-			return err
-		}
-		if n >= ticketPhotosMax {
-			return conflictError{"photo_limit", "Este chamado já tem o máximo de fotos"}
 		}
 		oppID, err := q.DocProjectOpportunity(ctx, dbgen.DocProjectOpportunityParams{ProjectID: cur.ProjectID})
 		if err != nil {
@@ -131,32 +115,72 @@ func (h *Handlers) completePortalPhoto(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		if _, err := ticketPhoto(ctx, q, ticket, dbgen.TicketPhotoGetParams{ID: id, Customer: &acct.CustomerID}); err != nil {
+		// Só foto do próprio lado: o cliente não conclui (nem recusa) foto da equipe (ADR 0043).
+		if d, err := ticketPhoto(ctx, q, ticket, dbgen.TicketPhotoGetParams{ID: id, Customer: &acct.CustomerID}); err != nil {
 			return err
+		} else if !d.FromCustomer {
+			return errNotFound
 		}
-		d, err := q.DocLock(ctx, id)
-		if err != nil {
+		if mismatch, err = h.quarantinePhoto(ctx, q, tx, p, id, want, ev); err != nil {
 			return err
-		}
-		switch d.Status {
-		case "pending", "expired":
-			return conflictError{"upload_missing", "A foto ainda não foi enviada"}
-		case "uploaded":
-			if mismatch = !bytes.Equal(d.Sha256, want); mismatch {
-				err = q.DocReject(ctx, dbgen.DocRejectParams{Reason: ptr("checksum_mismatch"), ID: id})
-			} else if err = q.DocMarkQuarantined(ctx, id); err == nil {
-				_, err = h.Jobs.InsertTx(ctx, tx, VerifyDocumentArgs{TenantID: *p.TenantID, DocumentID: id, ActorUserID: p.UserID}, nil)
-			}
-			if err != nil {
-				return err
-			}
-			if err := success(ctx, q, p, ev); err != nil {
-				return err
-			}
 		}
 		out, err = onePortalTicket(ctx, q, acct, ticket)
 		return err
 	})
+	h.respondPhoto(w, r, p, ev, err, mismatch, out)
+}
+
+// photoIntentChecks: chamado ativo, tipo, tamanho, nome e vaga do lado de quem envia. O chamado já está travado.
+func (h *Handlers) photoIntentChecks(ctx context.Context, q *dbgen.Queries, req apitypes.TicketPhotoCreate, ticket uuid.UUID,
+	status string, fromCustomer bool) (string, error) {
+	if closedTicket(status) {
+		return "", conflictError{"ticket_not_active", "Chamado resolvido não recebe foto"}
+	}
+	if !req.ContentType.Valid() {
+		return "", invalidError{"content_type", "not_allowed"}
+	}
+	if req.Size < 1 || req.Size > min(h.Storage.MaxSize, ticketPhotoMaxSize) {
+		return "", invalidError{"size", "too_large"}
+	}
+	name, err := safeFileName(req.OriginalName)
+	if err != nil {
+		return "", err
+	}
+	n, err := q.TicketPhotosCount(ctx, dbgen.TicketPhotosCountParams{TicketID: ticket, FromCustomer: fromCustomer})
+	if err != nil {
+		return "", err
+	}
+	if n >= ticketPhotosMax {
+		return "", conflictError{"photo_limit", "Este chamado já tem o máximo de fotos"}
+	}
+	return name, nil
+}
+
+// quarantinePhoto confere o checksum e põe a foto em quarentena, com o job de verificação na mesma transação.
+func (h *Handlers) quarantinePhoto(ctx context.Context, q *dbgen.Queries, tx pgx.Tx, p *authn.Principal, id uuid.UUID,
+	want []byte, ev audit.Event) (mismatch bool, err error) {
+	d, err := q.DocLock(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	switch d.Status {
+	case "pending", "expired":
+		return false, conflictError{"upload_missing", "A foto ainda não foi enviada"}
+	case "uploaded":
+		if mismatch = !bytes.Equal(d.Sha256, want); mismatch {
+			err = q.DocReject(ctx, dbgen.DocRejectParams{Reason: ptr("checksum_mismatch"), ID: id})
+		} else if err = q.DocMarkQuarantined(ctx, id); err == nil {
+			_, err = h.Jobs.InsertTx(ctx, tx, VerifyDocumentArgs{TenantID: *p.TenantID, DocumentID: id, ActorUserID: p.UserID}, nil)
+		}
+		if err != nil {
+			return false, err
+		}
+		return mismatch, success(ctx, q, p, ev)
+	}
+	return false, nil
+}
+
+func (h *Handlers) respondPhoto(w http.ResponseWriter, r *http.Request, p *authn.Principal, ev audit.Event, err error, mismatch bool, out any) {
 	h.respond(w, r, p, ev, err, func() {
 		if mismatch {
 			httpserver.WriteProblem(w, r, http.StatusUnprocessableEntity, "checksum_mismatch", "O arquivo recebido não confere. Envie de novo.",
@@ -253,7 +277,8 @@ func ticketPhotos(ctx context.Context, q *dbgen.Queries, ticket uuid.UUID) ([]ap
 		case "rejected":
 			st = apitypes.TicketPhotoStatusRejected
 		}
-		out = append(out, apitypes.TicketPhoto{Id: d.ID, OriginalName: d.OriginalName, Status: st, CreatedAt: d.CreatedAt})
+		out = append(out, apitypes.TicketPhoto{Id: d.ID, OriginalName: d.OriginalName, Status: st, CreatedAt: d.CreatedAt,
+			FromCustomer: d.FromCustomer})
 	}
 	return out, err
 }
@@ -277,8 +302,25 @@ func customerLinkUpload(ctx context.Context, q *dbgen.Queries, c storage.Claims)
 	if err != nil {
 		return err
 	}
-	_, err = q.TicketPhotoGet(ctx, dbgen.TicketPhotoGetParams{ID: c.DocumentID, Customer: &acct.CustomerID})
-	if errors.Is(err, pgx.ErrNoRows) {
+	d, err := q.TicketPhotoGet(ctx, dbgen.TicketPhotoGetParams{ID: c.DocumentID, Customer: &acct.CustomerID})
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !d.FromCustomer) {
+		return errBadLink
+	}
+	return err
+}
+
+// staffLinkPhotoUpload revalida, ao receber o arquivo, ticket.record.write no projeto e que a foto é da equipe.
+func staffLinkPhotoUpload(ctx context.Context, q *dbgen.Queries, c storage.Claims) error {
+	a, err := authorizeProject(ctx, q, "ticket.record.write")
+	if errors.Is(err, errDenied) || errors.Is(err, authorization.ErrNoActiveMembership) {
+		return errBadLink
+	}
+	if err != nil {
+		return err
+	}
+	owner, member := a.filters()
+	d, err := q.TicketPhotoGet(ctx, dbgen.TicketPhotoGetParams{ID: c.DocumentID, Owner: owner, Member: member})
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && d.FromCustomer) {
 		return errBadLink
 	}
 	return err

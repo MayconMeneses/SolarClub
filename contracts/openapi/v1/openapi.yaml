@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.27.0
+  version: 0.28.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -2554,6 +2554,74 @@ paths:
         "422": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /api/v1/projects/{projectId}/tickets/{ticketId}/photos:
+    parameters:
+      - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: ticketId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [tickets]
+      operationId: createTicketPhotoIntent
+      summary: Equipe — pedir o envio de uma foto no chamado do portal
+      description: |
+        PROVISÓRIO (ADR 0043). Exige `ticket.record.write` no projeto. JPEG ou PNG de até 10 MB; 5 da equipe por chamado
+        (409 `photo_limit`), sem tirar vaga do cliente. Chamado que não veio do portal → 409 `ticket_not_portal`;
+        resolvido ou fechado → 409 `ticket_not_active`. Foto com metadados é recusada na verificação (ADR 0034).
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TicketPhotoCreate" }
+      responses:
+        "201":
+          description: Link de envio.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TicketPhotoIntent" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/projects/{projectId}/tickets/{ticketId}/photos/{photoId}/complete:
+    parameters:
+      - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: ticketId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: photoId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [tickets]
+      operationId: completeTicketPhoto
+      summary: Equipe — concluir o envio da foto
+      description: |
+        PROVISÓRIO (ADR 0043). Confere o SHA-256 e põe a foto em verificação; devolve o chamado. Só conclui foto enviada
+        pela equipe (foto do cliente → 404).
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DocumentComplete" }
+      responses:
+        "200":
+          description: Chamado com a foto em verificação.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ticket" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+
   /api/v1/projects/{projectId}/tickets/{ticketId}/photos/{photoId}/download-url:
     parameters:
       - $ref: "#/components/parameters/ProjectIdPath"
@@ -3066,7 +3134,7 @@ paths:
       operationId: createPortalPhotoIntent
       summary: Portal do cliente — pedir o envio de uma foto no chamado
       description: |
-        PROVISÓRIO (ADR 0033). JPEG ou PNG de até 10 MB, 5 por chamado (409 `photo_limit`). Chamado de outro cliente → 404;
+        PROVISÓRIO (ADR 0033). JPEG ou PNG de até 10 MB, 5 do cliente por chamado (409 `photo_limit`). Chamado de outro cliente → 404;
         resolvido → 409 `ticket_not_active`. O arquivo vai com PUT no link, uma vez só. Foto com metadados (EXIF, XMP, texto)
         é recusada na verificação (ADR 0034).
       parameters:
@@ -3107,7 +3175,8 @@ paths:
       operationId: completePortalPhoto
       summary: Portal do cliente — concluir o envio da foto
       description: |
-        PROVISÓRIO (ADR 0033). Confere o SHA-256 e põe a foto em verificação; devolve o chamado.
+        PROVISÓRIO (ADR 0033). Confere o SHA-256 e põe a foto em verificação; devolve o chamado. Só conclui foto enviada
+        por conta de portal (foto da equipe → 404, ADR 0043).
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
       requestBody:
@@ -4595,9 +4664,10 @@ components:
       enum: [processing, available, rejected]
     TicketPhoto:
       type: object
-      required: [id, original_name, status, created_at]
+      required: [id, original_name, status, created_at, from_customer]
       additionalProperties: false
       properties:
+        from_customer: { type: boolean, description: "Enviada pelo cliente no portal; falso quando foi a equipe (ADR 0043)." }
         id: { type: string, format: uuid }
         original_name: { type: string }
         status: { $ref: "#/components/schemas/TicketPhotoStatus" }

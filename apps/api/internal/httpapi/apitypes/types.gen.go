@@ -2555,7 +2555,10 @@ type TicketOverviewList struct {
 
 // TicketPhoto defines model for TicketPhoto.
 type TicketPhoto struct {
-	CreatedAt    time.Time          `json:"created_at"`
+	CreatedAt time.Time `json:"created_at"`
+
+	// FromCustomer Enviada pelo cliente no portal; falso quando foi a equipe (ADR 0043).
+	FromCustomer bool               `json:"from_customer"`
 	Id           openapi_types.UUID `json:"id"`
 	OriginalName string             `json:"original_name"`
 	Status       TicketPhotoStatus  `json:"status"`
@@ -3163,6 +3166,18 @@ type SendTicketMessageParams struct {
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
 
+// CreateTicketPhotoIntentParams defines parameters for CreateTicketPhotoIntent.
+type CreateTicketPhotoIntentParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// CompleteTicketPhotoParams defines parameters for CompleteTicketPhoto.
+type CompleteTicketPhotoParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
 // CreateTicketPhotoDownloadUrlParams defines parameters for CreateTicketPhotoDownloadUrl.
 type CreateTicketPhotoDownloadUrlParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
@@ -3353,6 +3368,12 @@ type AssignProjectTicketJSONRequestBody = TicketAssign
 
 // SendTicketMessageJSONRequestBody defines body for SendTicketMessage for application/json ContentType.
 type SendTicketMessageJSONRequestBody = TicketMessageCreate
+
+// CreateTicketPhotoIntentJSONRequestBody defines body for CreateTicketPhotoIntent for application/json ContentType.
+type CreateTicketPhotoIntentJSONRequestBody = TicketPhotoCreate
+
+// CompleteTicketPhotoJSONRequestBody defines body for CompleteTicketPhoto for application/json ContentType.
+type CompleteTicketPhotoJSONRequestBody = DocumentComplete
 
 // CreateTicketWorkOrderJSONRequestBody defines body for CreateTicketWorkOrder for application/json ContentType.
 type CreateTicketWorkOrderJSONRequestBody = WorkOrderCreate

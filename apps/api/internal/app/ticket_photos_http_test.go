@@ -303,11 +303,15 @@ func TestTicketPhotoDatabaseGuards(t *testing.T) {
 	if err := ins("ticket_photo", "image/png", id, acct(pc.custA.Id)); err != nil {
 		t.Errorf("foto válida recusada: %v", err)
 	}
+	// Desde a ADR 0043 a equipe também envia foto no chamado ativo do portal (os casos recusados estão em
+	// TestStaffTicketPhotoDatabaseGuards).
+	if err := ins("ticket_photo", "image/png", id, owner); err != nil {
+		t.Errorf("foto da equipe recusada: %v", err)
+	}
 	for what, x := range map[string]struct {
 		err  error
 		text string
 	}{
-		"equipe com foto de chamado":  {ins("ticket_photo", "image/png", id, owner), "conta de portal"},
 		"cliente com documento comum": {ins("contract", "image/png", "NULL", acct(pc.custA.Id)), "conta de portal"},
 		"cliente B no chamado de A":   {ins("ticket_photo", "image/png", id, acct(pc.custB.Id)), "não confere"},
 		"pdf no chamado":              {ins("ticket_photo", "application/pdf", id, acct(pc.custA.Id)), "documents_ticket_image_ck"},
