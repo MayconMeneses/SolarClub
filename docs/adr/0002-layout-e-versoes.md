@@ -17,7 +17,7 @@ Especificação prevalece sobre recomendações complementares.
 
 | Componente | Versão | Observação |
 |---|---|---|
-| Go | toolchain go1.27.4 (`go 1.27` no go.mod) | último patch estável da linha 1.27 |
+| Go | toolchain go1.27.5 (`go 1.27` no go.mod) | último patch estável da linha 1.27 |
 | pgx | v5.13.0 | publicado em 11/11/2026 |
 | Goose | v3.30.1 | v3.30.2 saiu em 25/11/2026; aguardar 2 semanas antes de subir (prudência de cadeia de suprimentos) |
 | sqlc | v1.31.1 | fixado como `tool` no go.mod (`go tool sqlc`) |

@@ -87,9 +87,9 @@ Ele foi colocado no CI com versão fixada (v1.10.0), mas **ainda não houve exec
 - Pentest independente e reteste (§12.1): **BLOCKED**, contratação pelo dono.
 - Antivírus, R2, backup gerenciado e HSTS com domínio definitivo: **BLOCKED**, dependem do dono.
 - Revisão jurídica da política de privacidade e dos termos: **BLOCKED**, depende do dono.
-- `govulncheck` e o job `seguranca`: primeira execução no CI a observar. Pontos que podem dar vermelho na primeira vez:
-  - o `govulncheck` acusar vulnerabilidade da biblioteca padrão do Go 1.27.4;
-  - regra nova do Semgrep 1.188, porque localmente rodou a 1.184.
+- `govulncheck` e o job `seguranca`: observados no CI em 2026-12-22. O `govulncheck` reprovava vários envios. Causa: 4
+  vulnerabilidades publicadas (GO-2026-7038, 7049, 7051 e 7052) alcançadas pelo código, no Go 1.27.4 e no
+  `golang.org/x/net` 0.62.0. **Corrigido** com Go 1.27.5 e `x/net` 0.64.0.
   - O YAML do CI foi validado localmente: 3 jobs, 9 passos no `seguranca`.
 
 ## 6. Adendo de 2026-12-07 — portal do cliente (ADR 0031)

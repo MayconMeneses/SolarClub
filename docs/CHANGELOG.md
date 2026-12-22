@@ -1,5 +1,14 @@
 # Histórico de mudanças
 
+## 2026-12-22 — Vulnerabilidades conhecidas do Go e do x/net
+- O passo `govulncheck` do CI reprovava vários envios. Causa: GO-2026-7038, 7049, 7051 e 7052, alcançadas pelo código.
+  Corrigido com Go 1.27.5 (era 1.27.4) e `golang.org/x/net` 0.64.0 (era 0.62.0); `golang.org/x/crypto` foi a 0.60.0
+  por exigência do `x/net`. Sem mudança no código.
+- Evidência: `govulncheck` v1.10.0 local de "4 vulnerabilities" para "No vulnerabilities found"; Go com banco, 9
+  pacotes ok; `npm audit` de produção sem achados; E2E de login e portal nos 4 navegadores PASS (56/56).
+- Não explicado: alguns envios com as versões antigas passaram no mesmo passo.
+
+
 ## 2026-12-19 — A equipe envia foto no chamado do portal (ADR 0043, migration 00036)
 - Na conversa do chamado do portal, a equipe manda "Foto para o cliente" pelo mesmo caminho da foto do cliente
   (localização removida na tela, SHA-256, quarentena e verificação). 5 vagas do cliente e 5 da equipe; só em chamado do
