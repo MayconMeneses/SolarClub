@@ -44,11 +44,14 @@ WHERE tenant_id = app_current_tenant() AND id = @id AND version = @expected_vers
 UPDATE service_tickets SET assignee_membership_id = @assignee_membership_id, version = version + 1
 WHERE tenant_id = app_current_tenant() AND id = @id AND version = @expected_version;
 
+-- clock_timestamp(), não now(): com o chamado travado, a hora sai na ordem em que as transações entraram, e uma marca de
+-- leitura do portal (ADR 0044) não cobre um evento que ainda esperava a trava.
 -- name: TicketEvent :exec
 INSERT INTO ticket_events (id, tenant_id, ticket_id, kind, from_status, to_status, assignee_membership_id, note,
-                           work_order_id, actor_membership_id)
+                           work_order_id, visit_moved, actor_membership_id, occurred_at)
 VALUES (@id, app_current_tenant(), @ticket_id, @kind, sqlc.narg(from_status), sqlc.narg(to_status),
-        sqlc.narg(assignee_membership_id), sqlc.narg(note), sqlc.narg(work_order_id), @actor_membership_id);
+        sqlc.narg(assignee_membership_id), sqlc.narg(note), sqlc.narg(work_order_id), @visit_moved, @actor_membership_id,
+        clock_timestamp());
 
 -- name: TicketEvents :many
 SELECT e.id, e.kind, e.from_status, e.to_status, au.display_name AS assignee_name, e.note, e.work_order_id,

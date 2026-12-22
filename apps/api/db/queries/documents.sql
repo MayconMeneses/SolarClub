@@ -51,7 +51,7 @@ WHERE tenant_id = app_current_tenant() AND id = @id AND status = 'pending';
 UPDATE documents SET status = 'quarantined' WHERE tenant_id = app_current_tenant() AND id = @id AND status = 'uploaded';
 
 -- name: DocMarkVerified :exec
-UPDATE documents SET status = 'verified', verified_at = now()
+UPDATE documents SET status = 'verified', verified_at = clock_timestamp()
 WHERE tenant_id = app_current_tenant() AND id = @id AND status = 'quarantined';
 
 -- name: DocReject :exec

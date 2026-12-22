@@ -11,25 +11,25 @@ import (
 
 // Defines values for ActivityKind.
 const (
-	Call    ActivityKind = "call"
-	Meeting ActivityKind = "meeting"
-	Message ActivityKind = "message"
-	Note    ActivityKind = "note"
-	Visit   ActivityKind = "visit"
+	ActivityKindCall    ActivityKind = "call"
+	ActivityKindMeeting ActivityKind = "meeting"
+	ActivityKindMessage ActivityKind = "message"
+	ActivityKindNote    ActivityKind = "note"
+	ActivityKindVisit   ActivityKind = "visit"
 )
 
 // Valid indicates whether the value is a known member of the ActivityKind enum.
 func (e ActivityKind) Valid() bool {
 	switch e {
-	case Call:
+	case ActivityKindCall:
 		return true
-	case Meeting:
+	case ActivityKindMeeting:
 		return true
-	case Message:
+	case ActivityKindMessage:
 		return true
-	case Note:
+	case ActivityKindNote:
 		return true
-	case Visit:
+	case ActivityKindVisit:
 		return true
 	default:
 		return false
@@ -113,19 +113,19 @@ func (e AssetStatus) Valid() bool {
 
 // Defines values for ChecklistItemKind.
 const (
-	Check ChecklistItemKind = "check"
-	Photo ChecklistItemKind = "photo"
-	Text  ChecklistItemKind = "text"
+	ChecklistItemKindCheck ChecklistItemKind = "check"
+	ChecklistItemKindPhoto ChecklistItemKind = "photo"
+	ChecklistItemKindText  ChecklistItemKind = "text"
 )
 
 // Valid indicates whether the value is a known member of the ChecklistItemKind enum.
 func (e ChecklistItemKind) Valid() bool {
 	switch e {
-	case Check:
+	case ChecklistItemKindCheck:
 		return true
-	case Photo:
+	case ChecklistItemKindPhoto:
 		return true
-	case Text:
+	case ChecklistItemKindText:
 		return true
 	default:
 		return false
@@ -627,6 +627,36 @@ func (e PortalProjectInstallationStatus) Valid() bool {
 	case PortalProjectInstallationStatusPlanned:
 		return true
 	case PortalProjectInstallationStatusTeamConfirmed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalTicketNewsKind.
+const (
+	PortalTicketNewsKindMessage        PortalTicketNewsKind = "message"
+	PortalTicketNewsKindPhoto          PortalTicketNewsKind = "photo"
+	PortalTicketNewsKindResolved       PortalTicketNewsKind = "resolved"
+	PortalTicketNewsKindVisitCancelled PortalTicketNewsKind = "visit_cancelled"
+	PortalTicketNewsKindVisitChanged   PortalTicketNewsKind = "visit_changed"
+	PortalTicketNewsKindVisitScheduled PortalTicketNewsKind = "visit_scheduled"
+)
+
+// Valid indicates whether the value is a known member of the PortalTicketNewsKind enum.
+func (e PortalTicketNewsKind) Valid() bool {
+	switch e {
+	case PortalTicketNewsKindMessage:
+		return true
+	case PortalTicketNewsKindPhoto:
+		return true
+	case PortalTicketNewsKindResolved:
+		return true
+	case PortalTicketNewsKindVisitCancelled:
+		return true
+	case PortalTicketNewsKindVisitChanged:
+		return true
+	case PortalTicketNewsKindVisitScheduled:
 		return true
 	default:
 		return false
@@ -1831,6 +1861,12 @@ type PortalInviteRedeem struct {
 	Token       string `json:"token"`
 }
 
+// PortalNewsVisit defines model for PortalNewsVisit.
+type PortalNewsVisit struct {
+	Period        VisitPeriod        `json:"period"`
+	ScheduledDate openapi_types.Date `json:"scheduled_date"`
+}
+
 // PortalOverview defines model for PortalOverview.
 type PortalOverview struct {
 	CustomerName string          `json:"customer_name"`
@@ -1859,16 +1895,19 @@ type PortalTicket struct {
 	Description string                `json:"description"`
 	Id          openapi_types.UUID    `json:"id"`
 	Messages    []PortalTicketMessage `json:"messages"`
-	Photos      []TicketPhoto         `json:"photos"`
-	ProjectId   openapi_types.UUID    `json:"project_id"`
-	ProjectName string                `json:"project_name"`
-	Rating      *TicketRating         `json:"rating"`
+
+	// News O que a empresa fez no chamado e esta conta ainda não marcou como visto, do mais antigo ao mais novo.
+	News        []PortalTicketNews `json:"news"`
+	Photos      []TicketPhoto      `json:"photos"`
+	ProjectId   openapi_types.UUID `json:"project_id"`
+	ProjectName string             `json:"project_name"`
+	Rating      *TicketRating      `json:"rating"`
 
 	// Status Estado simplificado para o cliente.
 	Status PortalTicketStatus `json:"status"`
 	Title  string             `json:"title"`
 
-	// Unread Há resposta da empresa que esta conta ainda não marcou como lida (ADR 0039).
+	// Unread Há novidade em `news` (ADR 0039 e 0044).
 	Unread bool `json:"unread"`
 
 	// Visits Visitas técnicas agendadas ou em andamento (ADR 0042), sem técnico nem textos internos.
@@ -1895,6 +1934,19 @@ type PortalTicketMessage struct {
 	CreatedAt    time.Time `json:"created_at"`
 	FromCustomer bool      `json:"from_customer"`
 }
+
+// PortalTicketNews defines model for PortalTicketNews.
+type PortalTicketNews struct {
+	// HappenedAt O mais recente deste tipo; o de `news` mais novo é o `read_up_to` de quem viu a lista.
+	HappenedAt time.Time            `json:"happened_at"`
+	Kind       PortalTicketNewsKind `json:"kind"`
+
+	// Visit Data e período de agora, só nas novidades de visita. Sem motivo nem técnico.
+	Visit *PortalNewsVisit `json:"visit"`
+}
+
+// PortalTicketNewsKind defines model for PortalTicketNews.Kind.
+type PortalTicketNewsKind string
 
 // PortalTicketRead defines model for PortalTicketRead.
 type PortalTicketRead struct {

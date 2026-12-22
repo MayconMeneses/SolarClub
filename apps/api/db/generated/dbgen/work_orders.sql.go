@@ -106,7 +106,7 @@ func (q *Queries) WorkOrderList(ctx context.Context, ticketID uuid.UUID) ([]Work
 }
 
 const workOrderLock = `-- name: WorkOrderLock :one
-SELECT id, status, technician_membership_id, version FROM work_orders
+SELECT id, status, technician_membership_id, scheduled_date, period, version FROM work_orders
 WHERE tenant_id = app_current_tenant() AND ticket_id = $1 AND id = $2
 FOR UPDATE
 `
@@ -120,6 +120,8 @@ type WorkOrderLockRow struct {
 	ID                     uuid.UUID
 	Status                 string
 	TechnicianMembershipID uuid.UUID
+	ScheduledDate          pgtype.Date
+	Period                 string
 	Version                int32
 }
 
@@ -130,6 +132,8 @@ func (q *Queries) WorkOrderLock(ctx context.Context, arg WorkOrderLockParams) (W
 		&i.ID,
 		&i.Status,
 		&i.TechnicianMembershipID,
+		&i.ScheduledDate,
+		&i.Period,
 		&i.Version,
 	)
 	return i, err

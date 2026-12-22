@@ -185,13 +185,13 @@ test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ pag
   await cust.reload()
   await expect(ticket).toContainText('Vamos aí amanhã às 9h.')
   await expect(cust.locator('body')).not.toContainText('cliente insistente')
-  // Aviso de resposta nova (ADR 0039): fica até o cliente marcar como lida, mesmo recarregando.
+  // Aviso de novidade (ADR 0039 e 0044): fica até o cliente marcar como visto, mesmo recarregando.
   await expect(ticket.getByTestId('portal-ticket-unread')).toHaveText('Resposta nova da empresa')
-  await expect(cust.getByTestId('portal-unread-count')).toHaveText('1 com resposta nova')
+  await expect(cust.getByTestId('portal-unread-count')).toHaveText('1 com novidade')
   await axe(cust, 'portal com resposta nova', testInfo.project.name)
   await cust.reload()
   await expect(ticket.getByTestId('portal-ticket-unread')).toBeVisible()
-  await ticket.getByRole('button', { name: `Marcar como lida a resposta em ${title}` }).click()
+  await ticket.getByRole('button', { name: `Marcar como visto em ${title}` }).click()
   await expect(ticket.getByTestId('portal-ticket-unread')).toHaveCount(0)
   await expect(cust.getByTestId('portal-unread-count')).toHaveCount(0)
   await cust.reload()
@@ -227,6 +227,8 @@ test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ pag
   await expect(ticket.getByTestId('portal-ticket-visits')).toHaveText(
     `Visita técnica marcada: ${pad(day.getDate())}/${pad(day.getMonth() + 1)}/${day.getFullYear()} · Tarde`,
   )
+  const visitDay = `${pad(day.getDate())}/${pad(day.getMonth() + 1)}/${day.getFullYear()} · Tarde`
+  await expect(ticket.getByTestId('portal-ticket-unread')).toHaveText(`Visita marcada: ${visitDay}`)
   await expect(ticket).not.toContainText('Trocar disjuntor interno')
   await expect(ticket).not.toContainText('Ana')
   await axe(cust, 'portal com visita', testInfo.project.name)
@@ -237,11 +239,18 @@ test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ pag
   await expect(wos.getByTestId('work-order-status')).toHaveText('Cancelada')
   await cust.reload()
   await expect(ticket.getByTestId('portal-ticket-visits')).toHaveCount(0)
+  await expect(ticket.getByTestId('portal-ticket-unread')).toHaveText(`Visita cancelada: ${visitDay}`)
+  await expect(ticket).not.toContainText('Cliente resolveu no disjuntor')
   await edit.getByLabel('Estado').selectOption({ label: 'Resolvido' })
   await edit.getByLabel('Resolução').fill('Disjuntor trocado')
   await edit.getByRole('button', { name: 'Salvar' }).click()
   await expect(edit).toHaveCount(0)
   await cust.reload()
+  await expect(ticket.getByTestId('portal-ticket-unread').getByRole('listitem')).toHaveText([`Visita cancelada: ${visitDay}`, 'Chamado resolvido'])
+  await noHorizontalScroll(cust, 'portal com duas novidades')
+  await axe(cust, 'portal com duas novidades', testInfo.project.name)
+  await ticket.getByRole('button', { name: `Marcar como visto em ${title}` }).click()
+  await expect(ticket.getByTestId('portal-ticket-unread')).toHaveCount(0)
   const rating = ticket.getByTestId('portal-rating-form')
   await rating.getByRole('button', { name: `Enviar avaliação de ${title}` }).click()
   await expect(rating).toContainText('Escolha uma nota de 1 a 5.')
@@ -408,6 +417,7 @@ test('portal: a equipe envia foto no chamado', async ({ page, browser }, testInf
 
   await cust.reload()
   await expect(ticket.getByTestId('photo-origin')).toHaveText('Foto da empresa')
+  await expect(ticket.getByTestId('portal-ticket-unread')).toHaveText('Foto nova da empresa')
   await ticket.getByRole('button', { name: `Ver foto servico-${tag}.jpg` }).click()
   const img = ticket.getByRole('img', { name: `Foto da empresa no chamado: servico-${tag}.jpg` })
   await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)

@@ -20,6 +20,6 @@ alguém escrevesse na conversa.
   confunde mais do que ajuda.
 
 ## Limites
-- Visita cancelada some do portal sem aviso; a equipe deve escrever na conversa.
-- Agendar visita não acende "Resposta nova" (ADR 0039).
+- Visita cancelada some do portal sem aviso; a equipe deve escrever na conversa. Resolvido no ADR 0044.
+- Agendar visita não acende "Resposta nova" (ADR 0039). Resolvido no ADR 0044.
 - Visita com data passada que continua "agendada" segue aparecendo até a equipe atualizar a ordem.

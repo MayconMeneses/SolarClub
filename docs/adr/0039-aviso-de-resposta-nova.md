@@ -31,4 +31,4 @@ Ver o CHANGELOG de 2026-12-15.
 
 ## Limites
 - Não avisa fora do portal (e-mail ou WhatsApp continuam adiados).
-- Mudança de estado do chamado (por exemplo, resolvido) sem mensagem não gera aviso.
+- Mudança de estado do chamado (por exemplo, resolvido) sem mensagem não gera aviso. Ampliado no ADR 0044.

@@ -265,7 +265,7 @@ func (q *Queries) DocMarkUploaded(ctx context.Context, arg DocMarkUploadedParams
 }
 
 const docMarkVerified = `-- name: DocMarkVerified :exec
-UPDATE documents SET status = 'verified', verified_at = now()
+UPDATE documents SET status = 'verified', verified_at = clock_timestamp()
 WHERE tenant_id = app_current_tenant() AND id = $1 AND status = 'quarantined'
 `
 

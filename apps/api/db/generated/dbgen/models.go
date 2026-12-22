@@ -598,6 +598,7 @@ type TicketEvent struct {
 	ActorMembershipID    uuid.UUID
 	OccurredAt           time.Time
 	WorkOrderID          *uuid.UUID
+	VisitMoved           bool
 }
 
 type TicketMessage struct {

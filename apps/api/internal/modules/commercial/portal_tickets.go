@@ -144,13 +144,20 @@ func (h *Handlers) sendPortalTicketMessage(w http.ResponseWriter, r *http.Reques
 		if err != nil {
 			return err
 		}
+		news, err := portalNews(ctx, q, id, member)
+		if err != nil {
+			return err
+		}
 		if err := sendMessage(ctx, q, id, member, cur.Status, true, req.Body); err != nil {
 			return err
 		}
-		// Quem responde leu a conversa: marca até a própria mensagem, a última do chamado (ADR 0039).
-		if err := q.PortalTicketMarkRead(ctx, dbgen.PortalTicketMarkReadParams{MembershipID: member, TicketID: id,
-			UpTo: time.Now().Add(time.Hour)}); err != nil {
-			return err
+		// Quem responde leu a conversa: marca até a própria mensagem, a última do chamado (ADR 0039). Novidade de visita
+		// não some assim (ADR 0044): a visita cancelada sai da lista, e o aviso é o único lugar que conta ao cliente.
+		if !hasVisitNews(news) {
+			if err := q.PortalTicketMarkRead(ctx, dbgen.PortalTicketMarkReadParams{MembershipID: member, TicketID: id,
+				UpTo: time.Now().Add(time.Hour)}); err != nil {
+				return err
+			}
 		}
 		if out, err = onePortalTicket(ctx, q, acct, id); err != nil {
 			return err
@@ -344,7 +351,7 @@ func NewRedeemByInviteLimiter() *authn.Limiter { return authn.NewLimiter(5, time
 
 // portalTickets: o que a conta vê. "unread" é desta conta (ADR 0039), não do cliente.
 func portalTickets(ctx context.Context, q *dbgen.Queries, acct dbgen.PortalAccountCustomerRow, only *uuid.UUID) ([]apitypes.PortalTicket, error) {
-	rows, err := q.PortalTickets(ctx, dbgen.PortalTicketsParams{CustomerID: acct.CustomerID, MembershipID: acct.MembershipID, OnlyID: only})
+	rows, err := q.PortalTickets(ctx, dbgen.PortalTicketsParams{CustomerID: acct.CustomerID, OnlyID: only})
 	if err != nil {
 		return nil, err
 	}
@@ -352,11 +359,15 @@ func portalTickets(ctx context.Context, q *dbgen.Queries, acct dbgen.PortalAccou
 	for _, t := range rows {
 		x := apitypes.PortalTicket{Id: t.ID, ProjectId: t.ProjectID, ProjectName: t.ProjectName, Title: t.Title,
 			Description: t.Description, Status: portalStatus(t.Status), CreatedAt: t.CreatedAt, Messages: []apitypes.PortalTicketMessage{},
-			Unread: t.Unread, Rating: ratingOut(t.RatingScore, t.RatingComment, t.RatingCreatedAt, t.RatingResolvedAt)}
+			Rating: ratingOut(t.RatingScore, t.RatingComment, t.RatingCreatedAt, t.RatingResolvedAt)}
 		if t.AssetID != nil && t.AssetKind != nil && t.AssetManufacturer != nil && t.AssetSerial != nil {
 			x.Asset = &apitypes.TicketAsset{Id: *t.AssetID, Kind: apitypes.AssetKind(*t.AssetKind),
 				Manufacturer: *t.AssetManufacturer, Serial: *t.AssetSerial}
 		}
+		if x.News, err = portalNews(ctx, q, t.ID, acct.MembershipID); err != nil {
+			return nil, err
+		}
+		x.Unread = len(x.News) > 0
 		if x.Photos, err = ticketPhotos(ctx, q, t.ID); err != nil {
 			return nil, err
 		}
@@ -379,6 +390,32 @@ func portalTickets(ctx context.Context, q *dbgen.Queries, acct dbgen.PortalAccou
 		out = append(out, x)
 	}
 	return out, nil
+}
+
+// portalNews: o que a empresa fez no chamado e esta conta ainda não marcou como visto (ADR 0044), do mais antigo ao novo.
+func portalNews(ctx context.Context, q *dbgen.Queries, ticket, membership uuid.UUID) ([]apitypes.PortalTicketNews, error) {
+	rows, err := q.PortalTicketNews(ctx, dbgen.PortalTicketNewsParams{TicketID: ticket, MembershipID: membership})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]apitypes.PortalTicketNews, 0, len(rows))
+	for _, n := range rows {
+		x := apitypes.PortalTicketNews{Kind: apitypes.PortalTicketNewsKind(n.Kind), HappenedAt: n.HappenedAt}
+		if d := apiDate(n.ScheduledDate); d != nil {
+			x.Visit = &apitypes.PortalNewsVisit{ScheduledDate: *d, Period: apitypes.VisitPeriod(n.Period)}
+		}
+		out = append(out, x)
+	}
+	return out, nil
+}
+
+func hasVisitNews(news []apitypes.PortalTicketNews) bool {
+	for _, n := range news {
+		if n.Visit != nil {
+			return true
+		}
+	}
+	return false
 }
 
 func onePortalTicket(ctx context.Context, q *dbgen.Queries, acct dbgen.PortalAccountCustomerRow, id uuid.UUID) (apitypes.PortalTicket, error) {

@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.28.0
+  version: 0.29.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -3067,11 +3067,11 @@ paths:
     post:
       tags: [portal]
       operationId: markPortalTicketRead
-      summary: Portal do cliente — marcar respostas como lidas
+      summary: Portal do cliente — marcar novidades como vistas
       description: |
-        PROVISÓRIO (ADR 0039). Exige `customer.portal.read`. Marca, só para esta conta, a conversa como lida até
-        `read_up_to` (o `created_at` da última mensagem que a tela mostrou). A marca nunca passa da última mensagem do
-        chamado nem volta atrás; resposta que chegou depois continua nova. Chamado de outro cliente → 404.
+        PROVISÓRIO (ADR 0039 e 0044). Exige `customer.portal.read`. Marca, só para esta conta, as novidades como vistas até
+        `read_up_to` (o `happened_at` da última novidade que a tela mostrou). A marca nunca passa do último acontecimento
+        do chamado nem volta atrás; o que chegou depois continua novo. Chamado de outro cliente → 404.
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
       requestBody:
@@ -4759,10 +4759,30 @@ components:
         scheduled_date: { type: string, format: date }
         period: { $ref: "#/components/schemas/VisitPeriod" }
         status: { type: string, enum: [scheduled, in_progress] }
+    PortalNewsVisit:
+      type: object
+      required: [scheduled_date, period]
+      additionalProperties: false
+      properties:
+        scheduled_date: { type: string, format: date }
+        period: { $ref: "#/components/schemas/VisitPeriod" }
+    PortalTicketNews:
+      type: object
+      required: [kind, happened_at, visit]
+      additionalProperties: false
+      properties:
+        kind: { type: string, enum: [message, photo, visit_scheduled, visit_changed, visit_cancelled, resolved] }
+        happened_at:
+          type: string
+          format: date-time
+          description: "O mais recente deste tipo; o de `news` mais novo é o `read_up_to` de quem viu a lista."
+        visit:
+          description: Data e período de agora, só nas novidades de visita. Sem motivo nem técnico.
+          oneOf: [{ $ref: "#/components/schemas/PortalNewsVisit" }, { type: "null" }]
     PortalTicket:
       type: object
-      required: [id, project_id, project_name, asset, title, description, status, created_at, messages, photos, unread, rating,
-        visits]
+      required: [id, project_id, project_name, asset, title, description, status, created_at, messages, photos, unread, news,
+        rating, visits]
       additionalProperties: false
       properties:
         visits:
@@ -4772,7 +4792,11 @@ components:
         rating: { oneOf: [{ $ref: "#/components/schemas/TicketRating" }, { type: "null" }] }
         unread:
           type: boolean
-          description: "Há resposta da empresa que esta conta ainda não marcou como lida (ADR 0039)."
+          description: "Há novidade em `news` (ADR 0039 e 0044)."
+        news:
+          type: array
+          description: O que a empresa fez no chamado e esta conta ainda não marcou como visto, do mais antigo ao mais novo.
+          items: { $ref: "#/components/schemas/PortalTicketNews" }
         id: { type: string, format: uuid }
         project_id: { type: string, format: uuid }
         project_name: { type: string }

@@ -500,8 +500,11 @@ func (q *Queries) PortalTicketLock(ctx context.Context, arg PortalTicketLockPara
 const portalTicketMarkRead = `-- name: PortalTicketMarkRead :exec
 INSERT INTO portal_ticket_reads (tenant_id, membership_id, ticket_id, read_up_to)
 SELECT app_current_tenant(), $1, $2, LEAST($3::timestamptz, s.last)
-FROM (SELECT max(created_at) AS last FROM ticket_messages
-      WHERE tenant_id = app_current_tenant() AND ticket_id = $2) s
+FROM (SELECT GREATEST(
+        (SELECT max(m.created_at) FROM ticket_messages m WHERE m.tenant_id = app_current_tenant() AND m.ticket_id = $2),
+        (SELECT max(e.occurred_at) FROM ticket_events e WHERE e.tenant_id = app_current_tenant() AND e.ticket_id = $2),
+        (SELECT max(d.verified_at) FROM documents d WHERE d.tenant_id = app_current_tenant() AND d.ticket_id = $2)
+      ) AS last) s
 WHERE s.last IS NOT NULL
 ON CONFLICT (tenant_id, membership_id, ticket_id)
 DO UPDATE SET read_up_to = GREATEST(portal_ticket_reads.read_up_to, EXCLUDED.read_up_to)
@@ -513,11 +516,92 @@ type PortalTicketMarkReadParams struct {
 	UpTo         time.Time
 }
 
-// Marca como lido até a última mensagem que a tela mostrou (não "agora": resposta que chegou depois continua nova).
-// Nunca passa da última mensagem do chamado e nunca volta atrás. Sem mensagem, nada a marcar.
+// Marca como lido até a última novidade que a tela mostrou (não "agora": o que chegou depois continua novo).
+// Nunca passa do último acontecimento do chamado e nunca volta atrás.
 func (q *Queries) PortalTicketMarkRead(ctx context.Context, arg PortalTicketMarkReadParams) error {
 	_, err := q.db.Exec(ctx, portalTicketMarkRead, arg.MembershipID, arg.TicketID, arg.UpTo)
 	return err
+}
+
+const portalTicketNews = `-- name: PortalTicketNews :many
+WITH mark AS (
+  SELECT COALESCE((SELECT r.read_up_to FROM portal_ticket_reads r WHERE r.tenant_id = app_current_tenant()
+    AND r.ticket_id = $1 AND r.membership_id = $2), '-infinity'::timestamptz) AS up_to
+)
+SELECT n.kind::text AS kind, n.happened_at::timestamptz AS happened_at, n.scheduled_date::date AS scheduled_date,
+       COALESCE(n.period, '')::text AS period
+FROM (
+  SELECT 'message' AS kind, max(x.created_at) AS happened_at, NULL::date AS scheduled_date, NULL::text AS period
+  FROM ticket_messages x, mark
+  WHERE x.tenant_id = app_current_tenant() AND x.ticket_id = $1 AND NOT x.from_customer AND x.created_at > mark.up_to
+  HAVING count(*) > 0
+  UNION ALL
+  SELECT 'photo', max(d.verified_at), NULL, NULL
+  FROM documents d, mark
+  WHERE d.tenant_id = app_current_tenant() AND d.ticket_id = $1 AND d.status = 'verified' AND d.verified_at > mark.up_to
+    AND NOT EXISTS (SELECT 1 FROM customer_portal_accounts a
+      WHERE a.tenant_id = d.tenant_id AND a.membership_id = d.uploaded_by_membership_id)
+  HAVING count(*) > 0
+  UNION ALL
+  SELECT CASE WHEN w.status = 'cancelled' THEN 'visit_cancelled'
+              WHEN bool_or(e.kind = 'work_order_created') THEN 'visit_scheduled' ELSE 'visit_changed' END,
+         max(e.occurred_at), w.scheduled_date, w.period
+  FROM mark, ticket_events e
+  JOIN work_orders w ON w.tenant_id = e.tenant_id AND w.id = e.work_order_id
+  WHERE e.tenant_id = app_current_tenant() AND e.ticket_id = $1 AND e.occurred_at > mark.up_to
+    AND w.status <> 'completed'
+    AND (e.kind = 'work_order_created' OR e.visit_moved
+         OR (e.kind = 'work_order_status_changed' AND e.to_status = 'cancelled'))
+  GROUP BY w.id, w.status, w.scheduled_date, w.period
+  UNION ALL
+  SELECT 'resolved', max(e.occurred_at), NULL, NULL
+  FROM mark, ticket_events e
+  JOIN service_tickets t ON t.tenant_id = e.tenant_id AND t.id = e.ticket_id AND t.status IN ('resolved', 'closed')
+  WHERE e.tenant_id = app_current_tenant() AND e.ticket_id = $1 AND e.occurred_at > mark.up_to
+    AND e.kind = 'status_changed' AND e.to_status IN ('resolved', 'closed') AND e.from_status NOT IN ('resolved', 'closed')
+  HAVING count(*) > 0
+) n
+ORDER BY n.happened_at, n.kind
+`
+
+type PortalTicketNewsParams struct {
+	TicketID     uuid.UUID
+	MembershipID uuid.UUID
+}
+
+type PortalTicketNewsRow struct {
+	Kind          string
+	HappenedAt    time.Time
+	ScheduledDate pgtype.Date
+	Period        string
+}
+
+// O que a empresa fez no chamado depois da marca desta conta (ADR 0039 e 0044). Mensagens e fotos: uma linha cada, com a
+// mais recente. Visita: uma linha por visita, com a situação de agora; visita já concluída não é novidade. Só data e
+// período: técnico, serviço e motivo do cancelamento são da equipe e nem saem do banco.
+func (q *Queries) PortalTicketNews(ctx context.Context, arg PortalTicketNewsParams) ([]PortalTicketNewsRow, error) {
+	rows, err := q.db.Query(ctx, portalTicketNews, arg.TicketID, arg.MembershipID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PortalTicketNewsRow{}
+	for rows.Next() {
+		var i PortalTicketNewsRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.HappenedAt,
+			&i.ScheduledDate,
+			&i.Period,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const portalTicketVisits = `-- name: PortalTicketVisits :many
@@ -558,26 +642,21 @@ func (q *Queries) PortalTicketVisits(ctx context.Context, ticketID uuid.UUID) ([
 const portalTickets = `-- name: PortalTickets :many
 SELECT t.id, t.project_id, p.name AS project_name, t.title, t.description, t.status, t.created_at,
        t.asset_id, a.kind AS asset_kind, a.manufacturer AS asset_manufacturer, a.serial AS asset_serial,
-       -- Resposta nova (ADR 0039): mensagem da equipe depois do que esta conta marcou como lido.
-       EXISTS (SELECT 1 FROM ticket_messages x WHERE x.tenant_id = t.tenant_id AND x.ticket_id = t.id AND NOT x.from_customer
-         AND x.created_at > COALESCE((SELECT r.read_up_to FROM portal_ticket_reads r WHERE r.tenant_id = t.tenant_id
-           AND r.ticket_id = t.id AND r.membership_id = $1), '-infinity'))::boolean AS unread,
        rt.score AS rating_score, rt.comment AS rating_comment, rt.created_at AS rating_created_at,
        rt.resolved_at AS rating_resolved_at
 FROM service_tickets t
 JOIN projects p ON p.tenant_id = t.tenant_id AND p.id = t.project_id
 LEFT JOIN serialized_assets a ON a.tenant_id = t.tenant_id AND a.id = t.asset_id
 LEFT JOIN ticket_ratings rt ON rt.tenant_id = t.tenant_id AND rt.ticket_id = t.id
-WHERE t.tenant_id = app_current_tenant() AND t.opened_via = 'portal' AND p.customer_id = $2
-  AND ($3::uuid IS NULL OR t.id = $3::uuid)
+WHERE t.tenant_id = app_current_tenant() AND t.opened_via = 'portal' AND p.customer_id = $1
+  AND ($2::uuid IS NULL OR t.id = $2::uuid)
 ORDER BY (t.status IN ('resolved', 'closed')), t.created_at DESC, t.id
 LIMIT 100
 `
 
 type PortalTicketsParams struct {
-	MembershipID uuid.UUID
-	CustomerID   uuid.UUID
-	OnlyID       *uuid.UUID
+	CustomerID uuid.UUID
+	OnlyID     *uuid.UUID
 }
 
 type PortalTicketsRow struct {
@@ -592,7 +671,6 @@ type PortalTicketsRow struct {
 	AssetKind         *string
 	AssetManufacturer *string
 	AssetSerial       *string
-	Unread            bool
 	RatingScore       *int16
 	RatingComment     *string
 	RatingCreatedAt   *time.Time
@@ -602,7 +680,7 @@ type PortalTicketsRow struct {
 // Chamados do portal (ADR 0032): só os abertos pelo portal, nos projetos do cliente. Sem nota interna, resolução,
 // responsável nem próxima ação: o que o cliente vê sai daqui.
 func (q *Queries) PortalTickets(ctx context.Context, arg PortalTicketsParams) ([]PortalTicketsRow, error) {
-	rows, err := q.db.Query(ctx, portalTickets, arg.MembershipID, arg.CustomerID, arg.OnlyID)
+	rows, err := q.db.Query(ctx, portalTickets, arg.CustomerID, arg.OnlyID)
 	if err != nil {
 		return nil, err
 	}
@@ -622,7 +700,6 @@ func (q *Queries) PortalTickets(ctx context.Context, arg PortalTicketsParams) ([
 			&i.AssetKind,
 			&i.AssetManufacturer,
 			&i.AssetSerial,
-			&i.Unread,
 			&i.RatingScore,
 			&i.RatingComment,
 			&i.RatingCreatedAt,
@@ -653,8 +730,8 @@ func (q *Queries) PortalTicketsActiveCount(ctx context.Context, customerID uuid.
 }
 
 const ticketMessageCreate = `-- name: TicketMessageCreate :exec
-INSERT INTO ticket_messages (id, tenant_id, ticket_id, author_membership_id, from_customer, body)
-VALUES ($1, app_current_tenant(), $2, $3, $4, $5)
+INSERT INTO ticket_messages (id, tenant_id, ticket_id, author_membership_id, from_customer, body, created_at)
+VALUES ($1, app_current_tenant(), $2, $3, $4, $5, clock_timestamp())
 `
 
 type TicketMessageCreateParams struct {

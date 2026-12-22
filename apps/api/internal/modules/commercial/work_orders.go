@@ -135,7 +135,9 @@ func (h *Handlers) updateTicketWorkOrder(w http.ResponseWriter, r *http.Request)
 			return workOrderVersionConflict
 		}
 		e := dbgen.TicketEventParams{ID: mustV7(), TicketID: ticketID, Kind: "work_order_updated", AssigneeMembershipID: &tech,
-			WorkOrderID: &id, ActorMembershipID: a.membership}
+			WorkOrderID: &id, ActorMembershipID: a.membership,
+			// Só data e período interessam ao cliente (ADR 0044); trocar técnico ou serviço não avisa.
+			VisitMoved: !cur.ScheduledDate.Time.Equal(req.ScheduledDate.Time) || cur.Period != string(req.Period)}
 		if to != cur.Status {
 			e.Kind, e.AssigneeMembershipID, e.FromStatus, e.ToStatus, e.Note = "work_order_status_changed", nil, &cur.Status, &to, outcome
 		}

@@ -1,5 +1,17 @@
 # Histórico de mudanças
 
+## 2026-12-22 — O portal avisa toda novidade do chamado (ADR 0044, migration 00037)
+- Além da mensagem, o cliente é avisado de foto da equipe, visita marcada, remarcada ou cancelada (com data e período) e
+  chamado resolvido. Contador "N com novidade"; o aviso some com "Marcar como visto". Contrato 0.29.0.
+- Troca de técnico ou serviço, triagem, responsável e início da visita não avisam; motivo do cancelamento não aparece.
+- Responder ao chamado não apaga mais aviso de visita. Horas de mensagem, evento e verificação usam `clock_timestamp()`.
+- Evidência: Go com banco, 9 pacotes ok; teste novo com 10 sabotagens, 10 detectadas; Vitest 122, typecheck e lint PASS;
+  E2E do portal PASS em Chromium, Firefox, celular e WebKit (12 cenários), com axe.
+- O teste longo do portal falhou no celular em 4 de 13 execuções com o computador de desenvolvimento sem memória (0,6 GB
+  livres): o PostgreSQL registrou zero esperas por trava e até 6,5 s num "ping". Com memória livre, 3/3 em cerca de 1 min.
+  Os prazos do teste não foram alterados.
+
+
 ## 2026-12-22 — Vulnerabilidades conhecidas do Go e do x/net
 - O passo `govulncheck` do CI reprovava vários envios. Causa: GO-2026-7038, 7049, 7051 e 7052, alcançadas pelo código.
   Corrigido com Go 1.27.5 (era 1.27.4) e `golang.org/x/net` 0.64.0 (era 0.62.0); `golang.org/x/crypto` foi a 0.60.0

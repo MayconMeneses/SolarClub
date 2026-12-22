@@ -184,9 +184,10 @@ func (q *Queries) TicketCreate(ctx context.Context, arg TicketCreateParams) erro
 
 const ticketEvent = `-- name: TicketEvent :exec
 INSERT INTO ticket_events (id, tenant_id, ticket_id, kind, from_status, to_status, assignee_membership_id, note,
-                           work_order_id, actor_membership_id)
+                           work_order_id, visit_moved, actor_membership_id, occurred_at)
 VALUES ($1, app_current_tenant(), $2, $3, $4, $5,
-        $6, $7, $8, $9)
+        $6, $7, $8, $9, $10,
+        clock_timestamp())
 `
 
 type TicketEventParams struct {
@@ -198,9 +199,12 @@ type TicketEventParams struct {
 	AssigneeMembershipID *uuid.UUID
 	Note                 *string
 	WorkOrderID          *uuid.UUID
+	VisitMoved           bool
 	ActorMembershipID    uuid.UUID
 }
 
+// clock_timestamp(), não now(): com o chamado travado, a hora sai na ordem em que as transações entraram, e uma marca de
+// leitura do portal (ADR 0044) não cobre um evento que ainda esperava a trava.
 func (q *Queries) TicketEvent(ctx context.Context, arg TicketEventParams) error {
 	_, err := q.db.Exec(ctx, ticketEvent,
 		arg.ID,
@@ -211,6 +215,7 @@ func (q *Queries) TicketEvent(ctx context.Context, arg TicketEventParams) error 
 		arg.AssigneeMembershipID,
 		arg.Note,
 		arg.WorkOrderID,
+		arg.VisitMoved,
 		arg.ActorMembershipID,
 	)
 	return err

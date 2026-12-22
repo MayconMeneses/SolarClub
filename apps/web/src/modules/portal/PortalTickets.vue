@@ -13,6 +13,7 @@ import UiTextArea from '@/shared/ui/UiTextArea.vue'
 import UiTextField from '@/shared/ui/UiTextField.vue'
 import { portalErrorMessage, ratingErrorMessage, ticketErrorMessage } from './portalErrors'
 import PortalPhotos from './PortalPhotos.vue'
+import { newsText, seenUpTo } from './news'
 import { visitText } from './visits'
 
 // Chamados do cliente (ADR 0032): abrir, acompanhar e conversar com a empresa.
@@ -97,15 +98,15 @@ const reply = useMutation({
     void refresh()
   },
 })
-// Resposta nova (ADR 0039): o aviso só some quando o cliente marca como lida ou responde, nunca porque a lista
-// foi buscada de novo. A marca vai até a última mensagem que a tela mostrou: resposta que chegar depois continua nova.
+// Novidades (ADR 0039 e 0044): o aviso só some quando o cliente marca como visto ou responde, nunca porque a lista
+// foi buscada de novo. A marca vai até a última novidade que a tela mostrou: o que chegar depois continua novo.
 const unreadCount = computed(() => tickets.data.value?.items.filter((t) => t.unread).length ?? 0)
 const markRead = useMutation({
   mutationFn: (t: Ticket) =>
     call(() =>
       api.POST('/api/v1/portal/tickets/{ticketId}/read', {
         params: { path: { ticketId: t.id }, header: store.csrfHeader() },
-        body: { read_up_to: t.messages[t.messages.length - 1]?.created_at ?? t.created_at },
+        body: { read_up_to: seenUpTo(t) },
       }),
     ),
   onSettled: () => refresh(),
@@ -162,7 +163,7 @@ function submitReply(t: Ticket) {
       <h2 id="portal-tickets" class="text-lg font-semibold text-ink">
         Chamados
         <span v-if="unreadCount > 0" class="ml-1 whitespace-nowrap rounded bg-surface-muted px-1.5 py-0.5 text-sm font-medium text-ink" data-testid="portal-unread-count">
-          {{ unreadCount === 1 ? '1 com resposta nova' : `${unreadCount} com resposta nova` }}
+          {{ `${unreadCount} com novidade` }}
         </span>
       </h2>
       <UiButton v-if="projects.length > 0 && !opening" size="sm" @click="startOpen">Abrir chamado</UiButton>
@@ -196,9 +197,11 @@ function submitReply(t: Ticket) {
           <p class="text-sm text-ink-muted" data-testid="portal-ticket-status">{{ statusLabel[t.status] }}</p>
         </div>
         <div v-if="t.unread" class="flex flex-wrap items-center gap-2">
-          <span class="whitespace-nowrap rounded bg-surface-muted px-1.5 py-0.5 text-xs font-medium text-ink" data-testid="portal-ticket-unread">Resposta nova da empresa</span>
-          <UiButton size="sm" variant="secondary" :aria-label="`Marcar como lida a resposta em ${t.title}`" :loading="markRead.isPending.value && markRead.variables.value?.id === t.id" @click="markRead.mutate(t)">
-            Marcar como lida
+          <ul class="flex min-w-0 flex-wrap gap-2" :aria-label="`Novidades: ${t.title}`" data-testid="portal-ticket-unread">
+            <li v-for="(n, i) in t.news" :key="i" class="rounded bg-surface-muted px-1.5 py-0.5 text-xs font-medium text-ink">{{ newsText(n) }}</li>
+          </ul>
+          <UiButton size="sm" variant="secondary" :aria-label="`Marcar como visto em ${t.title}`" :loading="markRead.isPending.value && markRead.variables.value?.id === t.id" @click="markRead.mutate(t)">
+            Marcar como visto
           </UiButton>
         </div>
         <p class="text-sm text-ink-muted">{{ t.project_name }} · aberto em {{ formatDateTime(t.created_at) }}</p>

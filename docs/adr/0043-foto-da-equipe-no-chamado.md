@@ -26,7 +26,7 @@ Desde a ADR 0033 só o cliente mandava foto no chamado. A equipe não tinha como
 - Foto da equipe em chamado resolvido: a regra continua a mesma do cliente; a equipe envia antes de resolver.
 
 ## Limites
-- Foto da equipe não acende "Resposta nova" (ADR 0039); a equipe pode avisar com uma mensagem.
+- Foto da equipe não acende "Resposta nova" (ADR 0039). Resolvido no ADR 0044.
 - O nome do arquivo enviado pela equipe chega ao cliente, inclusive no download.
 - O teste antigo que esperava a recusa da foto da equipe no banco (`TestTicketPhotoDatabaseGuards`) passou a esperar o
   aceite no chamado ativo; os casos recusados estão em `TestStaffTicketPhotoDatabaseGuards`.

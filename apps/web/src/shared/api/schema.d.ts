@@ -2150,10 +2150,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Portal do cliente — marcar respostas como lidas
-         * @description PROVISÓRIO (ADR 0039). Exige `customer.portal.read`. Marca, só para esta conta, a conversa como lida até
-         *     `read_up_to` (o `created_at` da última mensagem que a tela mostrou). A marca nunca passa da última mensagem do
-         *     chamado nem volta atrás; resposta que chegou depois continua nova. Chamado de outro cliente → 404.
+         * Portal do cliente — marcar novidades como vistas
+         * @description PROVISÓRIO (ADR 0039 e 0044). Exige `customer.portal.read`. Marca, só para esta conta, as novidades como vistas até
+         *     `read_up_to` (o `happened_at` da última novidade que a tela mostrou). A marca nunca passa do último acontecimento
+         *     do chamado nem volta atrás; o que chegou depois continua novo. Chamado de outro cliente → 404.
          */
         post: operations["markPortalTicketRead"];
         delete?: never;
@@ -3555,12 +3555,30 @@ export interface components {
             /** @enum {string} */
             status: "scheduled" | "in_progress";
         };
+        PortalNewsVisit: {
+            /** Format: date */
+            scheduled_date: string;
+            period: components["schemas"]["VisitPeriod"];
+        };
+        PortalTicketNews: {
+            /** @enum {string} */
+            kind: "message" | "photo" | "visit_scheduled" | "visit_changed" | "visit_cancelled" | "resolved";
+            /**
+             * Format: date-time
+             * @description O mais recente deste tipo; o de `news` mais novo é o `read_up_to` de quem viu a lista.
+             */
+            happened_at: string;
+            /** @description Data e período de agora, só nas novidades de visita. Sem motivo nem técnico. */
+            visit: components["schemas"]["PortalNewsVisit"] | null;
+        };
         PortalTicket: {
             /** @description Visitas técnicas agendadas ou em andamento (ADR 0042), sem técnico nem textos internos. */
             visits: components["schemas"]["PortalVisit"][];
             rating: components["schemas"]["TicketRating"] | null;
-            /** @description Há resposta da empresa que esta conta ainda não marcou como lida (ADR 0039). */
+            /** @description Há novidade em `news` (ADR 0039 e 0044). */
             unread: boolean;
+            /** @description O que a empresa fez no chamado e esta conta ainda não marcou como visto, do mais antigo ao mais novo. */
+            news: components["schemas"]["PortalTicketNews"][];
             /** Format: uuid */
             id: string;
             /** Format: uuid */

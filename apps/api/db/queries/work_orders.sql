@@ -16,7 +16,7 @@ VALUES (@id, app_current_tenant(), @ticket_id, @technician_membership_id, @sched
         @created_by_membership_id);
 
 -- name: WorkOrderLock :one
-SELECT id, status, technician_membership_id, version FROM work_orders
+SELECT id, status, technician_membership_id, scheduled_date, period, version FROM work_orders
 WHERE tenant_id = app_current_tenant() AND ticket_id = @ticket_id AND id = @id
 FOR UPDATE;
 
