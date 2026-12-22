@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-22 — A demonstração não encerra programas de outros projetos
+- `demo.ps1` encerrava qualquer programa nas portas 4180 e 8080. Agora só encerra os próprios processos, usa a porta
+  18080 para a API e, se a porta for de outro programa, para com um aviso.
+- Evidência: servidor alheio na 4180 sobreviveu a `stop` e a `start`, que recusou; `start` com as portas livres PASS.
+
+
 ## 2026-12-22 — O portal avisa toda novidade do chamado (ADR 0044, migration 00037)
 - Além da mensagem, o cliente é avisado de foto da equipe, visita marcada, remarcada ou cancelada (com data e período) e
   chamado resolvido. Contador "N com novidade"; o aviso some com "Marcar como visto". Contrato 0.29.0.

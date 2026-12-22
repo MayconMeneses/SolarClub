@@ -3,7 +3,7 @@
   Sobe o sistema completo no próprio computador para ver funcionando (dados fictícios).
 
 .DESCRIPTION
-  start  liga o banco local, prepara o banco próprio solar_demo, compila, inicia o worker, a API (127.0.0.1:8080) e a
+  start  liga o banco local, prepara o banco próprio solar_demo, compila, inicia o worker, a API (127.0.0.1:18080) e a
          interface (http://localhost:4180) e, na primeira vez, cria a empresa "Solar Demonstração" com a história
          completa: funil, projetos, instalação, chamados e portal do cliente.
   reset  apaga só o banco solar_demo e começa a demonstração de novo, do jeito original.
@@ -23,6 +23,7 @@ $Logs = Join-Path $Root 'demo-logs'
 $Repo = Split-Path $PSScriptRoot -Parent
 $Api = Join-Path $Repo 'apps\api'
 $Web = Join-Path $Repo 'apps\web'
+$ApiPort = 18080 # própria: a 8080 é comum em outros projetos
 
 function Stop-Demo {
   if (Test-Path $Pids) {
@@ -31,14 +32,24 @@ function Stop-Demo {
     }
     Remove-Item $Pids -Force
   }
-  # vite preview roda via node: encerra o que estiver escutando na porta da interface.
-  Get-NetTCPConnection -LocalPort 4180, 8080 -State Listen -ErrorAction SilentlyContinue |
-    ForEach-Object { try { Stop-Process -Id $_.OwningProcess -Force -ErrorAction Stop } catch {} }
+  # vite preview roda via node, fora de $Pids. Só encerra o que for desta demonstração: a porta pode ser de outro programa.
+  Get-NetTCPConnection -LocalPort 4180, $ApiPort -State Listen -ErrorAction SilentlyContinue |
+    Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object {
+      $cmd = [string](Get-CimInstance Win32_Process -Filter "ProcessId=$_").CommandLine
+      if ($cmd.Contains($Web) -or $cmd.Contains((Join-Path $Api 'bin\demo-'))) {
+        try { Stop-Process -Id $_ -Force -ErrorAction Stop } catch {}
+      }
+    }
 }
 
 if ($Command -eq 'stop') { Stop-Demo; Write-Output 'Demonstração parada.'; return }
 
 Stop-Demo
+foreach ($port in 4180, $ApiPort) {
+  if (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) {
+    throw "A porta $port está em uso por outro programa. Feche-o e tente de novo."
+  }
+}
 & (Join-Path $PSScriptRoot 'dev-db.ps1') start | Out-Null
 $dev = @{}
 foreach ($line in Get-Content (Join-Path $Root 'dev.env')) { if ($line -match '^([A-Z_]+)=(.+)$') { $dev[$Matches[1]] = $Matches[2] } }
@@ -99,7 +110,7 @@ Push-Location $Web
 try { Write-Output 'Gerando a interface…'; npm run build | Out-Null; Assert-Step 'gerar a interface' } finally { Pop-Location }
 
 $env:DATABASE_URL = $AppUrl
-$env:HTTP_ADDR = '127.0.0.1:8080'
+$env:HTTP_ADDR = "127.0.0.1:$ApiPort"
 $env:PUBLIC_ORIGIN = 'http://localhost:4180'
 $env:CSRF_SECRET = $sec['CSRF_SECRET']
 $env:APP_ENV = 'development'
@@ -107,7 +118,7 @@ $env:STORAGE_DRIVER = 'local'
 $env:STORAGE_LOCAL_DIR = Join-Path $Root 'demo-storage'
 $env:STORAGE_SIGNING_KEY = $sec['STORAGE_SIGNING_KEY']
 $env:DOCUMENT_SCANNER = 'dev'
-$env:API_TARGET = 'http://127.0.0.1:8080'
+$env:API_TARGET = "http://127.0.0.1:$ApiPort"
 $env:WEB_PORT = '4180'
 Remove-Item Env:E2E_TLS_CERT -ErrorAction SilentlyContinue
 
@@ -123,7 +134,7 @@ $v = Start-Process 'npx.cmd' -ArgumentList 'vite', 'preview', '--host', 'localho
 $ok = $false
 for ($i = 0; $i -lt 30; $i++) {
   try {
-    $r1 = Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 'http://127.0.0.1:8080/health/ready'
+    $r1 = Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 "http://127.0.0.1:$ApiPort/health/ready"
     $r2 = Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 'http://localhost:4180/'
     if ($r1.StatusCode -eq 200 -and $r2.StatusCode -eq 200) { $ok = $true; break }
   } catch {}
