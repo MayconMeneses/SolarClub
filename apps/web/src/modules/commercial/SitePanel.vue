@@ -106,8 +106,9 @@ const saveSite = useMutation({
       }),
     ),
   onSuccess: async () => {
-    editingSite.value = false
+    // Fecha só depois da releitura: antes disso a lista ainda mostra o registro antigo, com os botões ativos.
     await queryClient.invalidateQueries({ queryKey: ['project-site'] })
+    editingSite.value = false
   },
 })
 function submitSite() {
@@ -171,8 +172,8 @@ const record = useMutation({
       }),
     ),
   onSuccess: async () => {
-    recording.value = null
     await queryClient.invalidateQueries({ queryKey: ['project-surveys'] })
+    recording.value = null
   },
 })
 function submitRecord(v: Survey) {

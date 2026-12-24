@@ -20,8 +20,10 @@ const props = defineProps<{
   canWrite: boolean
   canAssign: boolean
   technicians: { value: string; label: string }[]
+  /** Vem de `@changed`; é prop, e não evento, para esperar a releitura terminar. */
+  onChanged: () => Promise<void>
 }>()
-const emit = defineEmits<{ changed: []; failed: [message: string] }>()
+const emit = defineEmits<{ failed: [message: string] }>()
 const store = useSessionStore()
 const active = computed(() => !isClosed(props.ticket.status))
 const periodOptions = Object.entries(periodLabel).map(([value, label]) => ({ value: value as VisitPeriod, label }))
@@ -38,9 +40,9 @@ const create = useMutation({
         body: { technician_membership_id: form.technician, scheduled_date: form.date, period: form.period, description: form.description.trim() },
       }),
     ),
-  onSuccess: () => {
+  onSuccess: async () => {
     Object.assign(form, { technician: '', date: '', description: '' })
-    emit('changed')
+    await props.onChanged()
   },
   onError: fail,
 })
@@ -84,9 +86,10 @@ const update = useMutation({
         },
       }),
     ),
-  onSuccess: () => {
-    editing.value = null
-    emit('changed')
+  onSuccess: async (_, o) => {
+    // Fecha só depois da releitura: antes disso a lista ainda mostra o registro antigo, com os botões ativos.
+    await props.onChanged()
+    if (editing.value?.id === o.id) editing.value = null
   },
   onError: fail,
 })

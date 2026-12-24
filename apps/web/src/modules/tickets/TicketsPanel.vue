@@ -140,9 +140,10 @@ const update = useMutation({
         },
       }),
     ),
-  onSuccess: async () => {
-    editing.value = null
+  onSuccess: async (_, t) => {
+    // Fecha só depois da releitura: antes disso a lista ainda mostra o registro antigo, com os botões ativos.
     await refresh()
+    if (editing.value?.id === t.id) editing.value = null
   },
   onError: (err) => (failure.value = ticketError(err)),
 })

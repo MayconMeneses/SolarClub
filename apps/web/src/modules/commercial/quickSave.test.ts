@@ -195,6 +195,61 @@ describe('salvar e continuar sem esperar a releitura', () => {
     await vi.waitFor(() => expect(button('Salvar').disabled).toBe(false))
   })
 
+  it('chamado e ordem de serviço: o formulário só fecha com os dados novos na lista', async () => {
+    const wo = { id: 'w1', status: 'scheduled', version: 1, description: 'Trocar disjuntor', technician_membership_id: 'm1', technician_name: 'Ana', scheduled_date: '2030-01-10', period: 'morning', outcome: null }
+    const t = { id: 't1', title: 'Inversor parado', description: 'Sem gerar', status: 'open', priority: 'normal', opened_via: 'phone', asset: null, assignee_membership_id: null, assignee_name: null, next_action: 'Ligar', next_action_due: '2030-01-10', overdue: false, resolution: null, customer_rating: null, version: 1, events: [], messages: [], photos: [], work_orders: [wo] }
+    const base = '/api/v1/projects/p1'
+    await mountPage(() => import('@/modules/tickets/TicketsPanel.vue'), { projectId: 'p1' }, ['ticket.record.read', 'ticket.record.write', 'ticket.record.assign'], {
+      [`GET ${base}/tickets`]: () => read(() => ({ items: [structuredClone(t)] })),
+      [`GET ${base}/assets`]: () => json(200, { items: [] }),
+      [`GET ${base}/members`]: () => json(200, { items: [{ membership_id: 'm1', display_name: 'Ana' }] }),
+      [`PATCH ${base}/tickets/t1`]: () => {
+        t.version++
+        return json(200, structuredClone(t))
+      },
+      [`PATCH ${base}/tickets/t1/work-orders/w1`]: () => {
+        wo.version++
+        return json(200, structuredClone(t))
+      },
+    })
+    for (const [open, save] of [['Atualizar', 'Salvar'], ['Atualizar ordem', 'Salvar ordem']] as const) {
+      await press(open)
+      slow = true
+      await press(save)
+      await vi.waitFor(() => expect(release).toHaveLength(1))
+      expect(button(save).disabled, save).toBe(true)
+      await letGo()
+      await vi.waitFor(() => expect(button(open).disabled).toBe(false))
+    }
+  })
+
+  it('equipamento: depois da troca, o antigo não reaparece com "Substituir" ativo', async () => {
+    const old = { id: 'a1', kind: 'inverter', manufacturer: 'Fab', model: 'M1', serial: 'SN-1', status: 'installed', version: 1, replaces_asset_id: null, replaced_by_asset_id: null as string | null, closed_reason: null as string | null, events: [] }
+    const items = [old]
+    const base = '/api/v1/projects/p1'
+    await mountPage(() => import('@/modules/installations/AssetsPanel.vue'), { projectId: 'p1' }, ['project.asset.write', 'project.installation.write'], {
+      [`GET ${base}/assets`]: () => read(() => ({ items: structuredClone(items) })),
+      [`POST ${base}/assets/a1/replace`]: () => {
+        Object.assign(old, { status: 'replaced', replaced_by_asset_id: 'a2', closed_reason: 'Defeito' })
+        items.push({ ...old, id: 'a2', serial: 'SN-2', status: 'installed', replaced_by_asset_id: null, closed_reason: null })
+        return json(201, structuredClone(items[1]))
+      },
+    })
+    await press('Substituir')
+    const fields = [...document.querySelectorAll<HTMLInputElement>('[data-testid="replace-SN-1"] input')]
+    fields.forEach((el) => {
+      el.value = 'Defeito'
+      el.dispatchEvent(new Event('input'))
+    })
+    slow = true
+    await press('Registrar troca')
+    await vi.waitFor(() => expect(release).toHaveLength(1))
+    expect(document.querySelector('[data-testid="assets-installed"]')?.textContent).not.toContain('Substituir')
+    await letGo()
+    await vi.waitFor(() => expect(document.querySelector('[data-testid="assets-installed"]')?.textContent).toContain('SN-2'))
+    expect(document.querySelector('[data-testid="replace-SN-1"]')).toBeNull()
+  })
+
   it('instalação: bloquear, cancelar e concluir por exceção esperam a gravação em curso', async () => {
     const i = { id: 'i1', status: 'in_field', version: 1, team: [], visits: [], checklists_completed: 0, checklists_open: 0, blocked_reason: null, cancel_reason: null, exception_reason: null, materials_checked_at: null, completed_at: null }
     const base = '/api/v1/projects/p1'

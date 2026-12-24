@@ -1,5 +1,14 @@
 # Histórico de mudanças
 
+## 2026-12-24 — O formulário só fecha com os dados novos na tela
+- Equipamento, chamado, ordem de serviço, pendência, local e vistoria: depois de salvar, o formulário fechava antes da
+  releitura, e o registro antigo voltava por instantes com os botões ativos. Agora fecha quando os dados novos chegam.
+- Evidência: 2 testes novos, que falham sem a correção (equipamento; chamado e ordem de serviço); Vitest 146, typecheck e
+  lint PASS. E2E de pendência, local, vistoria, instalação, equipamento, chamado e ordem de serviço PASS em Chromium,
+  celular, Firefox e WebKit.
+- Limite: no WebKit, o teste de pendência, local e vistoria falhou duas vezes por tempo com a máquina sobrecarregada e
+  passou com `E2E_AXE_ALL=1`, que dobra o prazo e inclui o axe (7,3 min).
+
 ## 2026-12-24 — Salvar e continuar sem falso conflito
 - Proposta e modelo de checklist: salvar e, em seguida, enviar ou publicar não mostra mais "Outra pessoa alterou este
   registro". A tela usa a revisão devolvida pela gravação, sem esperar a releitura.
@@ -8,8 +17,8 @@
 - ADRs 0002 e 0029 e o runbook de testes não citam mais a pasta local de senhas e backups.
 - Evidência: 7 testes novos, que falham sem a correção; Vitest 144, typecheck e lint PASS. E2E de proposta e modelo de
   checklist PASS em Chromium, celular, Firefox e WebKit; de instalação e chamado, PASS em Chromium, celular e Firefox.
-- **BLOCKED:** instalação e chamado no WebKit. Com a máquina sem memória livre, estouram o tempo em pontos variados, e a
-  versão anterior também falha. Repetir com a máquina livre.
+- Instalação e chamado no WebKit ficaram BLOCKED neste envio (tempo esgotado com a máquina sem memória; a versão anterior
+  também falhava). Repetidos na entrada acima: PASS.
 
 ## 2026-12-24 — Página do cliente no celular estreito e documentos sem caminhos locais
 - Cliente com oportunidade de título longo não faz mais a página rolar para o lado (de 320 a 1920 px). No celular, a etapa

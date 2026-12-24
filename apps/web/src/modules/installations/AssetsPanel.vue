@@ -87,9 +87,10 @@ const replace = useMutation({
         body: { version: a.version, reason: rep.reason.trim(), manufacturer: rep.manufacturer.trim(), model: rep.model.trim(), serial: rep.serial.trim() },
       }),
     ),
-  onSuccess: async () => {
-    replacing.value = null
+  onSuccess: async (_, a) => {
+    // Fecha só depois da releitura: antes disso a lista ainda mostra o registro antigo, com os botões ativos.
     await refresh()
+    if (replacing.value?.id === a.id) replacing.value = null
   },
   onError: (err) => (failure.value = assetError(err)),
 })
@@ -113,9 +114,9 @@ const voidAsset = useMutation({
       }),
     ),
   onSuccess: async () => {
+    await refresh()
     voiding.value = null
     voidReason.value = ''
-    await refresh()
   },
   onError: (err) => {
     voiding.value = null
