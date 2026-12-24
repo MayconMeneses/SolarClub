@@ -11,10 +11,10 @@ ainda não existe; a seção 6 lista o que falta. Só dados sintéticos; nenhuma
 | `keys.env.gpg` | chaves da aplicação (`CSRF_SECRET`, `STORAGE_SIGNING_KEY`, senha da demonstração) | AES-256, **outra** frase-senha |
 | `manifest.json` | data, banco, versão do goose e do pg_dump, quantidade de arquivos, tamanho e SHA-256 de cada `.gpg` | não tem dado pessoal |
 
-- Frases-senha: `%USERPROFILE%\.solar-dev\backup-data.pass` e `backup-keys.pass`, criadas no primeiro backup. Guarde
+- Frases-senha: uma para os dados e outra para as chaves, criadas no primeiro backup, fora do repositório. Guarde
   as duas **fora deste computador**, separadas dos backups e uma da outra. Sem elas não há restore.
-- Os backups ficam em `%USERPROFILE%\.solar-dev\backups\<data UTC>`, fora do OneDrive e do repositório. O script
-  recusa pasta de destino no OneDrive ou no repositório.
+- Cada backup vai para uma pasta própria, com a data UTC, fora do OneDrive e do repositório. O `backup.ps1` mostra o
+  caminho no fim; `-OutRoot` troca o destino. O script recusa pasta de destino no OneDrive ou no repositório.
 - O texto claro (dump, tar, chaves) só existe numa pasta de trabalho apagada no fim, com sucesso ou erro.
 
 ## 2. Fazer o backup
@@ -28,7 +28,7 @@ sai **vazio** sem dar erro.
 
 ## 3. Restaurar (sempre num banco novo)
 ```powershell
-.\scripts\restore.ps1 -Backup "$env:USERPROFILE\.solar-dev\backups\<data>" -TargetDb solar_restore_x -StorageDir "<pasta nova>" -KeysOut "<arquivo novo>"
+.\scripts\restore.ps1 -Backup "<pasta mostrada pelo backup.ps1>" -TargetDb solar_restore_x -StorageDir "<pasta nova>" -KeysOut "<arquivo novo>"
 ```
 - O nome do banco precisa começar com `solar_restore_`, o banco não pode existir, a pasta precisa estar vazia e o
   arquivo de chaves não pode existir. O restore **nunca** sobrescreve.

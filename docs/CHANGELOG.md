@@ -1,5 +1,14 @@
 # Histórico de mudanças
 
+## 2026-12-24 — Página do cliente no celular estreito e documentos sem caminhos locais
+- Cliente com oportunidade de título longo não faz mais a página rolar para o lado (de 320 a 1920 px). No celular, a etapa
+  e o valor descem para a linha de baixo quando não cabem ao lado do título.
+- Este histórico, o roteiro da demonstração e o runbook de backup não citam mais a pasta local de senhas e backups.
+- Evidência: o teste novo falhava antes da correção (417 px a mais em 320 px); depois, PASS em
+  Chromium, celular, Firefox e WebKit. Vitest 137, typecheck e lint PASS.
+- Defeito antigo visto nos testes, **não corrigido**: salvar o rascunho da proposta e enviar em seguida pode dar conflito de
+  versão (409). Falhou uma vez no Firefox e passou na repetição.
+
 ## 2026-12-24 — Dez melhorias de uso (ADR 0046 a 0049, migrations 00038 e 00039)
 - Técnico interno e coordenador de instalação enviam e veem a foto do local nos projetos deles, e concluem o checklist que
   a exige. Outros documentos continuam fechados. Abrir projeto não grava mais negação falsa na auditoria.
@@ -366,7 +375,7 @@
   Contrato 0.10.0.
 - Tela: "Custos" no projeto, com totais por estado e o vendido ao lado. A fixture de testes ganha o financeiro.
 - `scripts/demo.ps1 start|stop`: sobe o sistema no próprio computador (http://localhost:4180) com a empresa fictícia
-  "Solar Demonstração" (`cmd/seed-demo`); a senha fica só em `%USERPROFILE%\.solar-dev\demo.txt`.
+  "Solar Demonstração" (`cmd/seed-demo`); a senha é gerada no computador e fica fora do repositório.
 
 ## 2026-11-29 — Release 2 provisório, fatia 2: pendências e protocolo com a distribuidora (ADR 0017)
 - Migration 00019: `project_pendings` (responsável, fonte, estado e próxima ação com data obrigatórios enquanto

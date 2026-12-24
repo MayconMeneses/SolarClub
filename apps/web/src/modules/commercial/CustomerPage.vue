@@ -86,7 +86,7 @@ function submitOpp() {
       <h1 class="mt-2 text-2xl font-semibold tracking-tight text-ink">{{ customer.data.value.display_name }}</h1>
       <p class="text-[15px] text-ink-muted">{{ customer.data.value.kind === 'company' ? 'Empresa' : 'Pessoa' }}</p>
 
-      <div class="mt-6 grid gap-6 lg:grid-cols-2">
+      <div class="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
         <div>
           <h2 class="text-lg font-semibold text-ink">Contatos</h2>
           <p v-if="contacts.data.value?.items.length === 0" class="mt-2 text-ink-muted">Nenhum contato ainda.</p>
@@ -116,7 +116,7 @@ function submitOpp() {
           <p v-if="opportunities.data.value?.items.length === 0" class="mt-2 text-ink-muted">Nenhuma oportunidade para este cliente.</p>
           <ul v-else class="mt-2 divide-y divide-border rounded-lg border border-border bg-surface">
             <li v-for="o in opportunities.data.value?.items" :key="o.id">
-              <RouterLink :to="{ name: 'opportunity', params: { id: o.id } }" class="flex items-center justify-between gap-4 px-4 py-3 hover:bg-surface-muted">
+              <RouterLink :to="{ name: 'opportunity', params: { id: o.id } }" class="flex flex-wrap items-center justify-between gap-x-4 px-4 py-3 hover:bg-surface-muted sm:flex-nowrap">
                 <span class="min-w-0 truncate font-medium text-ink">{{ o.title }}</span>
                 <span class="shrink-0 text-sm text-ink-muted">{{ stageLabel[o.stage] }} · {{ formatCents(o.estimated_value_cents) }}</span>
               </RouterLink>

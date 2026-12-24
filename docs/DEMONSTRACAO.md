@@ -5,7 +5,7 @@ Tudo é fictício e roda só neste computador, no banco próprio `solar_demo`.
 - Ligar: `.\scripts\demo.ps1 start`, e abrir http://localhost:4180
 - Recomeçar do jeito original (apaga só o `solar_demo`): `.\scripts\demo.ps1 reset`
 - Desligar: `.\scripts\demo.ps1 stop`
-- Usuários e senha: `%USERPROFILE%\.solar-dev\demo.txt`
+- Usuários e senha: aparecem na tela no fim do `start`. A senha é gerada neste computador e não entra no repositório.
 
 ## O que mostrar (uns 10 minutos)
 1. **Ana, proprietária** (`proprietaria@demo.test`)

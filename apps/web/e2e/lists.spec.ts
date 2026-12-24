@@ -125,3 +125,33 @@ test('listas: busca, atraso, etapa, atalhos, contatos e proposta impressa', asyn
   await axe(page, 'busca de projetos', browserName)
   await noHorizontalScroll(page, 'busca de projetos')
 })
+
+// Dado longo de verdade: com título curto a página cabia, e com título comprido a linha empurrava a tela para o lado.
+test('cliente com oportunidade de título longo não rola para o lado', async ({ page }, testInfo) => {
+  test.setTimeout(['webkit', 'firefox'].includes(testInfo.project.name) ? 180_000 : 90_000)
+  const tag = `${testInfo.project.name}-${Date.now().toString(36)}`
+  const title = `Usina solar de 12 kWp no telhado do galpão principal ${tag}`
+  await page.goto('/entrar')
+  await page.getByLabel('E-mail').fill(seed.sellerA)
+  await page.getByLabel('Senha', { exact: true }).fill(process.env.E2E_PASSWORD ?? '')
+  await page.getByRole('button', { name: 'Entrar' }).click()
+  await page.getByRole('link', { name: 'Clientes' }).click()
+  await page.getByLabel('Nome do cliente').fill(`Mercado ${tag}`)
+  await page.getByRole('button', { name: 'Cadastrar cliente' }).click()
+  await page.getByLabel('Título do lead').fill(title)
+  await page.getByLabel('Valor estimado (R$, opcional)').fill('1.234.567,89')
+  await page.getByRole('button', { name: 'Cadastrar lead' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
+  await page.getByRole('link', { name: `Mercado ${tag}` }).click()
+
+  const row = page.getByRole('link', { name: title })
+  for (const width of [320, 360, 768, 1366, 1920]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(row).toBeVisible()
+    await noHorizontalScroll(page, `cliente com título longo a ${width} px`)
+    // O título continua legível: não some para dar lugar ao valor.
+    expect((await row.getByText(title).boundingBox())?.width ?? 0, `título a ${width} px`).toBeGreaterThan(150)
+    const value = await row.getByText('1.234.567,89').boundingBox()
+    expect((value?.x ?? width) + (value?.width ?? 0), `valor a ${width} px`).toBeLessThanOrEqual(width)
+  }
+})
