@@ -372,8 +372,8 @@ func (h *Handlers) removeInstallationVisit(w http.ResponseWriter, r *http.Reques
 	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusOK, out) })
 }
 
-// getAgenda: dias de campo das instalações em andamento e visitas de pós-venda abertas (ADR 0045), no alcance de quem
-// pede. Cada lista segue a própria permissão: sem ticket.record.read, só as instalações.
+// getAgenda: dias de campo das instalações em andamento, vistorias agendadas (ADR 0051) e visitas de pós-venda abertas
+// (ADR 0045), no alcance de quem pede. Sem ticket.record.read, as visitas de pós-venda não vêm.
 func (h *Handlers) getAgenda(w http.ResponseWriter, r *http.Request) {
 	p, ok := requireTenant(w, r)
 	if !ok {
@@ -400,7 +400,7 @@ func (h *Handlers) getAgenda(w http.ResponseWriter, r *http.Request) {
 		from = &t
 	}
 	ev := audit.Event{Action: "project.agenda.read", ResourceType: "installation"}
-	out := apitypes.Agenda{Items: []apitypes.AgendaEntry{}, WorkOrders: []apitypes.AgendaWorkOrder{}}
+	out := apitypes.Agenda{Items: []apitypes.AgendaEntry{}, WorkOrders: []apitypes.AgendaWorkOrder{}, Surveys: []apitypes.AgendaSurvey{}}
 	err := database.InTenantTx(r.Context(), h.Pool, *p.TenantID, p.UserID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
 		a, err := authorizeProject(ctx, q, "project.record.read")
 		if err != nil {
@@ -437,6 +437,16 @@ func (h *Handlers) getAgenda(w http.ResponseWriter, r *http.Request) {
 				Period: apitypes.VisitPeriod(v.Period), Notes: v.Notes, InstallationId: v.InstallationID,
 				InstallationStatus: apitypes.InstallationStatus(v.InstallationStatus), ProjectId: v.ProjectID,
 				ProjectCode: v.ProjectCode, ProjectName: v.ProjectName, Team: people})
+		}
+		surveys, err := q.SurveyAgenda(ctx, dbgen.SurveyAgendaParams{FromDate: pgtype.Date{Time: start, Valid: true},
+			ToDate: pgtype.Date{Time: end, Valid: true}, Owner: owner, Member: member})
+		if err != nil {
+			return err
+		}
+		for _, v := range surveys {
+			out.Surveys = append(out.Surveys, apitypes.AgendaSurvey{Id: v.ID, ScheduledFor: openapi_types.Date{Time: v.ScheduledFor.Time},
+				Assignee:  apitypes.AgendaPerson{MembershipId: v.AssigneeMembershipID, Name: v.AssigneeName},
+				ProjectId: v.ProjectID, ProjectCode: v.ProjectCode, ProjectName: v.ProjectName})
 		}
 		out.WorkOrders, err = agendaWorkOrders(ctx, q, start, end)
 		return err

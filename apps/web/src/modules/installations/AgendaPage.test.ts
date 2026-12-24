@@ -17,6 +17,7 @@ const agenda = {
   work_orders: [
     { id: 'w1', scheduled_date: day, period: 'afternoon', status: 'scheduled', description: 'Medir', technician: ana, ticket_id: 't1', ticket_title: 'Inversor desligando', project_id: 'p2', project_code: 'PRJ-2', project_name: 'Obra Dois' },
   ],
+  surveys: [{ id: 's1', scheduled_for: '2030-02-05', assignee: bia, project_id: 'p4', project_code: 'PRJ-4', project_name: 'Obra Quatro' }],
 }
 const session = {
   user: { id: 'u1', display_name: 'Ana', email: 'ana@exemplo.test' }, active_tenant: { id: 'e1', name: 'Solar Teste' }, tenants: [], csrf_token: 'c',
@@ -42,7 +43,7 @@ describe('telas com a agenda (ADR 0045)', () => {
   it('Agenda: junta instalação e visita, avisa o mesmo horário e filtra por pessoa', async () => {
     const wrapper = await mountPage(() => import('./AgendaPage.vue'))
     const links = () => wrapper.findAll('[data-testid="agenda"] a').map((a) => a.text())
-    expect(links()).toHaveLength(3)
+    expect(links()).toHaveLength(4)
     expect(links()[0]).toContain('Instalação · Em campo · Levar escada')
     expect(links()[0]).toContain('Ana Técnica, Bia Coordenadora')
     expect(links()[0]).toContain('Mesmo horário em outro projeto: Ana Técnica')
@@ -50,15 +51,17 @@ describe('telas com a agenda (ADR 0045)', () => {
     expect(links()[1]).toContain('Mesmo horário em outro projeto: Ana Técnica')
     expect(links()[2]).toContain('Sem equipe definida')
     expect(links()[2]).not.toContain('Mesmo horário')
+    expect(links()[3]).toContain('Horário a combinar · PRJ-4 · Obra Quatro')
+    expect(links()[3]).toContain('Vistoria · Agendada')
 
     await wrapper.find('select').setValue('m-bia')
-    expect(links()).toHaveLength(1)
+    expect(links()).toHaveLength(2)
     // O aviso da Ana continua: o filtro esconde linhas, não muda o que se sabe do dia.
     expect(links()[0]).toContain('Mesmo horário em outro projeto: Ana Técnica')
   })
 
   it('Agenda vazia: sem filtro e com o aviso', async () => {
-    const wrapper = await mountPage(() => import('./AgendaPage.vue'), { ...agenda, items: [], work_orders: [] })
+    const wrapper = await mountPage(() => import('./AgendaPage.vue'), { ...agenda, items: [], work_orders: [], surveys: [] })
     expect(wrapper.text()).toContain('Nenhum dia de campo agendado neste período.')
     expect(wrapper.find('select').exists()).toBe(false)
   })
@@ -66,10 +69,11 @@ describe('telas com a agenda (ADR 0045)', () => {
   it('Início: mostra as visitas junto com as instalações, na ordem do dia', async () => {
     const wrapper = await mountPage(() => import('@/modules/home/HomePage.vue'))
     const rows = wrapper.findAll('[data-testid="home-agenda"] li').map((li) => li.text())
-    expect(rows).toHaveLength(3)
+    expect(rows).toHaveLength(4)
     expect(rows[0]).toContain('PRJ-1 · Instalação · Levar escada')
     expect(rows[1]).toContain('03/02/2030 · Tarde')
     expect(rows[1]).toContain('PRJ-2 · Visita de pós-venda · Inversor desligando')
     expect(rows[2]).toContain('Obra Três')
+    expect(rows[3]).toContain('PRJ-4 · Vistoria')
   })
 })

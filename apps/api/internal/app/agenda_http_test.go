@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -22,7 +23,7 @@ func TestAgendaWorkOrders(t *testing.T) {
 		expectStatus(t, "agenda: "+name, res, body, http.StatusOK)
 		var ag apitypes.Agenda
 		mustJSON(t, body, &ag)
-		if ag.Items == nil || ag.WorkOrders == nil {
+		if ag.Items == nil || ag.WorkOrders == nil || ag.Surveys == nil {
 			t.Fatalf("%s: listas vazias vêm como [], não null: %s", name, body)
 		}
 		return ag
@@ -123,4 +124,49 @@ func TestAgendaWorkOrders(t *testing.T) {
 		}
 	}
 	expect("cancelada sai", c.post, feb3, 1, 0)
+}
+
+// Vistoria na agenda (ADR 0051): só a agendada, dentro do período, no alcance do projeto.
+func TestAgendaSurveys(t *testing.T) {
+	s := newServer(t, app.DefaultLimits())
+	c := newTicketCase(t, s, "Solar Agenda Vistoria")
+	owner := c.cs.owner
+	expect := func(name string, cl *client, query string, want int) []apitypes.AgendaSurvey {
+		t.Helper()
+		res, body := cl.do(http.MethodGet, "/api/v1/agenda"+query, nil)
+		expectStatus(t, "agenda: "+name, res, body, http.StatusOK)
+		var ag apitypes.Agenda
+		mustJSON(t, body, &ag)
+		if len(ag.Surveys) != want {
+			t.Fatalf("%s: esperava %d vistorias, veio %s", name, want, body)
+		}
+		return ag.Surveys
+	}
+	const feb = "?from=2030-02-01&days=5"
+	res, body := owner.do(http.MethodPost, c.cs.path+"/surveys", map[string]any{"scheduled_for": "2030-02-03"})
+	expectStatus(t, "agendar vistoria", res, body, http.StatusCreated)
+	var v apitypes.SiteSurvey
+	mustJSON(t, body, &v)
+	got := expect("proprietária", owner, feb, 1)[0]
+	if got.Id != v.Id || got.ScheduledFor.String() != "2030-02-03" || got.Assignee.MembershipId != v.AssigneeMembershipId ||
+		got.Assignee.Name != v.AssigneeName || got.ProjectCode == "" || got.ProjectName == "" || !strings.HasSuffix(c.cs.path, got.ProjectId.String()) {
+		t.Fatalf("vistoria na agenda: %+v", got)
+	}
+	expect("vendedor da venda", c.seller, feb, 1)
+	expect("técnico sem vínculo", c.tech, feb, 0)
+	res, body = owner.do(http.MethodPost, c.cs.path+"/members", map[string]any{"membership_id": c.ten.Seller2Member})
+	expectStatus(t, "vincular", res, body, http.StatusOK)
+	expect("técnico vinculado", c.tech, feb, 1)
+	expect("outra empresa", newTicketCase(t, s, "Solar Vizinha Vistoria").cs.owner, feb, 0)
+
+	expect("último dia", owner, "?from=2030-02-01&days=3", 1)
+	expect("primeiro dia", owner, "?from=2030-02-03&days=1", 1)
+	expect("termina na véspera", owner, "?from=2030-02-01&days=2", 0)
+	expect("começa no dia seguinte", owner, "?from=2030-02-04&days=5", 0)
+
+	res, body = owner.do(http.MethodPatch, c.cs.path+"/surveys/"+v.Id.String(), map[string]any{"version": v.Version, "status": "cancelled",
+		"scheduled_for": "2030-02-03", "assignee_membership_id": v.AssigneeMembershipId, "performed_on": nil, "roof_type": nil,
+		"usable_area_m2": nil, "shading_notes": nil, "findings": nil, "cancel_reason": "Cliente viajou"})
+	expectStatus(t, "cancelar vistoria", res, body, http.StatusOK)
+	expect("cancelada sai", owner, feb, 0)
 }

@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.32.0
+  version: 0.33.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -2203,13 +2203,14 @@ paths:
     get:
       tags: [installations]
       operationId: getAgenda
-      summary: Dias de campo das instalações e visitas de pós-venda abertas, no alcance da pessoa
+      summary: Dias de campo das instalações, vistorias agendadas e visitas de pós-venda abertas, no alcance da pessoa
       description: |
         Exige `project.record.read`: empresa vê tudo; vendedor, os projetos das próprias vendas; escopo de projeto,
         os vinculados. Período padrão: de hoje a 30 dias.
 
         `work_orders` traz as ordens de serviço agendadas ou em execução (ADR 0045) no alcance de `ticket.record.read`.
         Sem essa permissão a lista vem vazia, e as instalações continuam.
+        `surveys` traz as vistorias agendadas (ADR 0051), com o mesmo alcance das instalações. A vistoria só tem dia.
       parameters:
         - name: from
           in: query
@@ -4520,15 +4521,27 @@ components:
         project_id: { type: string, format: uuid }
         project_code: { type: string }
         project_name: { type: string }
+    AgendaSurvey:
+      type: object
+      required: [id, scheduled_for, assignee, project_id, project_code, project_name]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        scheduled_for: { type: string, format: date }
+        assignee: { $ref: "#/components/schemas/AgendaPerson" }
+        project_id: { type: string, format: uuid }
+        project_code: { type: string }
+        project_name: { type: string }
     Agenda:
       type: object
-      required: [from, to, items, work_orders]
+      required: [from, to, items, work_orders, surveys]
       additionalProperties: false
       properties:
         from: { type: string, format: date }
         to: { type: string, format: date }
         items: { type: array, items: { $ref: "#/components/schemas/AgendaEntry" } }
         work_orders: { type: array, items: { $ref: "#/components/schemas/AgendaWorkOrder" } }
+        surveys: { type: array, items: { $ref: "#/components/schemas/AgendaSurvey" } }
     AssetKind: { type: string, enum: [module, inverter, microinverter, battery, meter, other] }
     AssetStatus: { type: string, enum: [installed, replaced, voided] }
     AssetEventKind: { type: string, enum: [registered, replaced, replacement, voided] }

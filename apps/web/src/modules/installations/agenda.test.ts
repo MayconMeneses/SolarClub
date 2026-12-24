@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Agenda, VisitPeriod } from '@/shared/api/client'
-import { agendaPeople, agendaRows } from './agenda'
+import { agendaPeople, agendaRows, rowPeriod } from './agenda'
 
 const ana = { membership_id: 'm-ana', name: 'Ana' }
 const bia = { membership_id: 'm-bia', name: 'Bia' }
@@ -12,7 +12,11 @@ const visit = (id: string, date: string, period: VisitPeriod, project: string, t
   id, scheduled_date: date, period, status: 'scheduled', description: 'Medir', technician, ticket_id: `t-${id}`, ticket_title: `Chamado ${id}`,
   project_id: project, project_code: project, project_name: `Obra ${project}`,
 })
-const rows = (items: Agenda['items'], work_orders: Agenda['work_orders'] = []) => agendaRows({ from: '2030-02-01', to: '2030-03-02', items, work_orders })
+const rows = (items: Agenda['items'], work_orders: Agenda['work_orders'] = [], surveys: Agenda['surveys'] = []) =>
+  agendaRows({ from: '2030-02-01', to: '2030-03-02', items, work_orders, surveys })
+const survey = (id: string, date: string, project: string, assignee = ana): Agenda['surveys'][number] => ({
+  id, scheduled_for: date, assignee, project_id: project, project_code: project, project_name: `Obra ${project}`,
+})
 
 describe('agenda com visitas de pós-venda (ADR 0045)', () => {
   it('sem dados', () => {
@@ -45,6 +49,24 @@ describe('agenda com visitas de pós-venda (ADR 0045)', () => {
     ['mesmo projeto', visit('b', '2030-02-03', 'morning', 'P1')],
     ['outra pessoa de mesmo nome', visit('b', '2030-02-03', 'morning', 'P2', { membership_id: 'm-outra', name: 'Ana' })],
   ])('não avisa: %s', (_, w) => expect(rows([inst('a', '2030-02-03', 'morning', 'P1')], [w]).flatMap((r) => r.clashes)).toEqual([]))
+
+  it('vistoria (ADR 0051) vem no fim do dia, sem inventar horário', () => {
+    const got = rows([inst('a', '2030-02-03', 'afternoon', 'P1', [])], [], [survey('s', '2030-02-03', 'P2')])
+    expect(got.map((r) => r.key)).toEqual(['i-a', 's-s'])
+    expect([got[1]?.kind, got[1]?.hash, got[1]?.period, rowPeriod(null)]).toEqual(['Vistoria', '#vistoria', null, 'Horário a combinar'])
+  })
+  it('vistoria no mesmo dia pede para confirmar, sem afirmar que o horário coincide', () => {
+    const got = rows([inst('a', '2030-02-03', 'full_day', 'P1')], [], [survey('s', '2030-02-03', 'P2')])
+    expect(got.map((r) => [r.clashes, r.sameDay])).toEqual([[[], ['Ana']], [[], ['Ana']]])
+  })
+  it('vistoria no mesmo projeto, em outro dia ou de outra pessoa não avisa', () => {
+    const got = rows([inst('a', '2030-02-03', 'morning', 'P1')], [], [survey('s', '2030-02-03', 'P1'), survey('u', '2030-02-04', 'P2'), survey('v', '2030-02-03', 'P3', bia)])
+    expect(got.flatMap((r) => [...r.clashes, ...r.sameDay])).toEqual([])
+  })
+  it('conflito certo não repete o aviso de mesmo dia', () => {
+    const got = rows([inst('a', '2030-02-03', 'morning', 'P1')], [visit('b', '2030-02-03', 'morning', 'P2')], [survey('s', '2030-02-03', 'P3')])
+    expect(got.map((r) => [r.clashes, r.sameDay])).toEqual([[['Ana'], []], [['Ana'], []], [[], ['Ana']]])
+  })
 
   it('lista cada pessoa uma vez, por nome', () =>
     expect(agendaPeople(rows([inst('a', '2030-02-03', 'morning', 'P1', [bia, ana])], [visit('b', '2030-02-04', 'morning', 'P2')]))).toEqual([

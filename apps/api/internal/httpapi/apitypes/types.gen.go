@@ -1284,6 +1284,7 @@ type ActivityList struct {
 type Agenda struct {
 	From       openapi_types.Date `json:"from"`
 	Items      []AgendaEntry      `json:"items"`
+	Surveys    []AgendaSurvey     `json:"surveys"`
 	To         openapi_types.Date `json:"to"`
 	WorkOrders []AgendaWorkOrder  `json:"work_orders"`
 }
@@ -1306,6 +1307,16 @@ type AgendaEntry struct {
 type AgendaPerson struct {
 	MembershipId openapi_types.UUID `json:"membership_id"`
 	Name         string             `json:"name"`
+}
+
+// AgendaSurvey defines model for AgendaSurvey.
+type AgendaSurvey struct {
+	Assignee     AgendaPerson       `json:"assignee"`
+	Id           openapi_types.UUID `json:"id"`
+	ProjectCode  string             `json:"project_code"`
+	ProjectId    openapi_types.UUID `json:"project_id"`
+	ProjectName  string             `json:"project_name"`
+	ScheduledFor openapi_types.Date `json:"scheduled_for"`
 }
 
 // AgendaWorkOrder defines model for AgendaWorkOrder.

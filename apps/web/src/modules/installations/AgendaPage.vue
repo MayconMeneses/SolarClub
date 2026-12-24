@@ -5,10 +5,10 @@ import { api, call } from '@/shared/api/client'
 import UiAlert from '@/shared/ui/UiAlert.vue'
 import UiSelect from '@/shared/ui/UiSelect.vue'
 import { formatDate } from '@/modules/commercial/format'
-import { agendaPeople, agendaRows, type AgendaRow } from './agenda'
-import { installationError, periodLabel } from './labels'
+import { agendaPeople, agendaRows, rowPeriod, type AgendaRow } from './agenda'
+import { installationError } from './labels'
 
-// Agenda de campo (ADRs 0023 e 0045): próximos 30 dias de instalação e de visita de pós-venda. O servidor decide o
+// Agenda de campo (ADRs 0023, 0045 e 0051): próximos 30 dias de instalação, vistoria e visita de pós-venda. O servidor decide o
 // alcance de cada lista (empresa, próprias vendas ou vinculados).
 const agenda = useQuery({
   queryKey: ['agenda'],
@@ -50,10 +50,11 @@ const days = computed(() => {
           <ul class="mt-2 divide-y divide-border rounded-lg border border-border bg-surface">
             <li v-for="r in entries" :key="r.key">
               <RouterLink :to="{ name: 'project', params: { id: r.projectId }, hash: r.hash }" class="grid gap-0.5 px-4 py-3 hover:bg-surface-muted">
-                <span class="break-words font-medium text-ink">{{ periodLabel[r.period] }} · {{ r.projectCode }} · {{ r.projectName }}</span>
+                <span class="break-words font-medium text-ink">{{ rowPeriod(r.period) }} · {{ r.projectCode }} · {{ r.projectName }}</span>
                 <span class="break-words text-sm text-ink-muted">{{ r.kind }} · {{ r.status }}<template v-if="r.detail"> · {{ r.detail }}</template></span>
                 <span class="break-words text-sm text-ink-muted">{{ r.people.length ? r.people.map((p) => p.name).join(', ') : 'Sem equipe definida' }}</span>
                 <span v-if="r.clashes.length" class="break-words text-sm font-medium text-danger">Mesmo horário em outro projeto: {{ r.clashes.join(', ') }}</span>
+                <span v-if="r.sameDay.length" class="break-words text-sm text-ink">Mesmo dia em outro projeto, confirme o horário: {{ r.sameDay.join(', ') }}</span>
               </RouterLink>
             </li>
           </ul>

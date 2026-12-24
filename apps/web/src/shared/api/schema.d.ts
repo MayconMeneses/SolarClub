@@ -1514,12 +1514,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Dias de campo das instalações e visitas de pós-venda abertas, no alcance da pessoa
+         * Dias de campo das instalações, vistorias agendadas e visitas de pós-venda abertas, no alcance da pessoa
          * @description Exige `project.record.read`: empresa vê tudo; vendedor, os projetos das próprias vendas; escopo de projeto,
          *     os vinculados. Período padrão: de hoje a 30 dias.
          *
          *     `work_orders` traz as ordens de serviço agendadas ou em execução (ADR 0045) no alcance de `ticket.record.read`.
          *     Sem essa permissão a lista vem vazia, e as instalações continuam.
+         *     `surveys` traz as vistorias agendadas (ADR 0051), com o mesmo alcance das instalações. A vistoria só tem dia.
          */
         get: operations["getAgenda"];
         put?: never;
@@ -3331,6 +3332,17 @@ export interface components {
             project_code: string;
             project_name: string;
         };
+        AgendaSurvey: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            scheduled_for: string;
+            assignee: components["schemas"]["AgendaPerson"];
+            /** Format: uuid */
+            project_id: string;
+            project_code: string;
+            project_name: string;
+        };
         Agenda: {
             /** Format: date */
             from: string;
@@ -3338,6 +3350,7 @@ export interface components {
             to: string;
             items: components["schemas"]["AgendaEntry"][];
             work_orders: components["schemas"]["AgendaWorkOrder"][];
+            surveys: components["schemas"]["AgendaSurvey"][];
         };
         /** @enum {string} */
         AssetKind: "module" | "inverter" | "microinverter" | "battery" | "meter" | "other";

@@ -20,7 +20,7 @@ pessoa podia ser marcada em dois lugares sem ninguém perceber. O dono escolheu 
 
 ## Limites
 - O aviso considera só o que quem está vendo pode ver, e só na agenda. A tela nunca afirma que não há conflito.
-- Vistoria (ADR 0019) não entra na agenda nem no aviso.
+- Vistoria (ADR 0019) não entra na agenda nem no aviso. Resolvido no ADR 0051.
 - O formulário de agendamento não avisa antes de salvar.
 - Visita aberta com data passada sai da agenda e continua no chamado, como já acontecia com o dia de instalação.
 - Até 200 linhas de cada tipo por consulta.

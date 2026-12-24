@@ -129,7 +129,7 @@ const schedule = useMutation({
     call(() => api.POST('/api/v1/projects/{projectId}/surveys', { params: { path: path.value, header: store.csrfHeader() }, body: { scheduled_for: scheduleDate.value } })),
   onSuccess: async () => {
     scheduleDate.value = ''
-    await queryClient.invalidateQueries({ queryKey: ['project-surveys'] })
+    await Promise.all(['project-surveys', 'agenda'].map((k) => queryClient.invalidateQueries({ queryKey: [k] })))
   },
 })
 function submitSchedule() {
@@ -172,7 +172,7 @@ const record = useMutation({
       }),
     ),
   onSuccess: async () => {
-    await queryClient.invalidateQueries({ queryKey: ['project-surveys'] })
+    await Promise.all(['project-surveys', 'agenda'].map((k) => queryClient.invalidateQueries({ queryKey: [k] })))
     recording.value = null
   },
 })
@@ -249,7 +249,7 @@ const statusLabel: Record<Survey['status'], string> = { scheduled: 'Agendada', d
       </form>
     </section>
 
-    <section aria-labelledby="survey-title">
+    <section id="vistoria" class="scroll-mt-4" aria-labelledby="survey-title">
       <h2 id="survey-title" class="text-lg font-semibold text-ink">Vistoria</h2>
       <p v-if="surveys.isPending.value" class="mt-2 text-ink-muted" role="status">Carregando…</p>
       <UiAlert v-else-if="surveys.isError.value" tone="danger" class="mt-2">{{ commercialError(surveys.error.value, 'Não foi possível carregar as vistorias.') }}</UiAlert>

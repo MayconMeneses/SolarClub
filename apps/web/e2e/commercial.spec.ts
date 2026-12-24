@@ -489,6 +489,15 @@ test('engenharia vinculada vê o projeto sem valores, acompanha pendência e nã
   await sched.getByLabel('Agendar vistoria para').fill(isoInDays(3))
   await sched.getByRole('button', { name: 'Agendar' }).click()
   await expect(eng.getByTestId('surveys-list')).toContainText('Agendada')
+  // A vistoria aparece na agenda de campo e leva de volta a ela (ADR 0051).
+  await eng.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Agenda' }).click()
+  const inAgenda = eng.getByTestId('agenda').getByRole('link', { name: new RegExp(`Obra Engenharia ${tag}`) })
+  await expect(inAgenda).toContainText('Horário a combinar')
+  await expect(inAgenda).toContainText('Vistoria · Agendada')
+  await inAgenda.click()
+  await expect(eng).toHaveURL(/#vistoria$/)
+  await expect(eng.locator('#vistoria')).toBeInViewport()
+  await expect(eng.getByTestId('surveys-list')).toContainText('Agendada')
   // Checklist ligado à vistoria (ADR 0022): sem ele concluído, a vistoria não fica realizada.
   await reveal(eng, 'Novo checklist')
   const apply = eng.getByTestId('checklist-apply')

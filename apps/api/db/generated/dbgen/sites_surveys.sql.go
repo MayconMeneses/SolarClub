@@ -175,6 +175,75 @@ func (q *Queries) SiteUpdate(ctx context.Context, arg SiteUpdateParams) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const surveyAgenda = `-- name: SurveyAgenda :many
+SELECT v.id, v.scheduled_for, v.assignee_membership_id, u.display_name AS assignee_name,
+       j.id AS project_id, j.code AS project_code, j.name AS project_name
+FROM site_surveys v
+JOIN projects j ON j.tenant_id = v.tenant_id AND j.id = v.project_id
+JOIN opportunities o ON o.tenant_id = j.tenant_id AND o.id = j.opportunity_id
+JOIN tenant_memberships m ON m.tenant_id = v.tenant_id AND m.id = v.assignee_membership_id
+JOIN users u ON u.id = m.user_id
+WHERE v.tenant_id = app_current_tenant()
+  AND v.scheduled_for BETWEEN $1 AND $2
+  AND v.status = 'scheduled'
+  AND ($3::uuid IS NULL OR o.owner_membership_id = $3::uuid)
+  AND ($4::uuid IS NULL OR EXISTS (SELECT 1 FROM project_members pm WHERE pm.tenant_id = j.tenant_id
+       AND pm.project_id = j.id AND pm.membership_id = $4::uuid))
+ORDER BY v.scheduled_for, j.code, v.id
+LIMIT 200
+`
+
+type SurveyAgendaParams struct {
+	FromDate pgtype.Date
+	ToDate   pgtype.Date
+	Owner    *uuid.UUID
+	Member   *uuid.UUID
+}
+
+type SurveyAgendaRow struct {
+	ID                   uuid.UUID
+	ScheduledFor         pgtype.Date
+	AssigneeMembershipID uuid.UUID
+	AssigneeName         string
+	ProjectID            uuid.UUID
+	ProjectCode          string
+	ProjectName          string
+}
+
+// Vistorias agendadas do período (ADR 0051), no mesmo alcance de InstAgenda.
+func (q *Queries) SurveyAgenda(ctx context.Context, arg SurveyAgendaParams) ([]SurveyAgendaRow, error) {
+	rows, err := q.db.Query(ctx, surveyAgenda,
+		arg.FromDate,
+		arg.ToDate,
+		arg.Owner,
+		arg.Member,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SurveyAgendaRow{}
+	for rows.Next() {
+		var i SurveyAgendaRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ScheduledFor,
+			&i.AssigneeMembershipID,
+			&i.AssigneeName,
+			&i.ProjectID,
+			&i.ProjectCode,
+			&i.ProjectName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const surveyCreate = `-- name: SurveyCreate :exec
 INSERT INTO site_surveys (id, tenant_id, project_id, scheduled_for, assignee_membership_id, created_by_membership_id)
 VALUES ($1, app_current_tenant(), $2, $3, $4, $5)

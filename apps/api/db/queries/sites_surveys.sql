@@ -63,3 +63,21 @@ SET status = @status, scheduled_for = @scheduled_for, assignee_membership_id = @
     closed_at = CASE WHEN @status::text IN ('done', 'cancelled') THEN now() ELSE NULL END,
     version = version + 1
 WHERE tenant_id = app_current_tenant() AND id = @id AND version = @expected_version;
+
+-- name: SurveyAgenda :many
+-- Vistorias agendadas do período (ADR 0051), no mesmo alcance de InstAgenda.
+SELECT v.id, v.scheduled_for, v.assignee_membership_id, u.display_name AS assignee_name,
+       j.id AS project_id, j.code AS project_code, j.name AS project_name
+FROM site_surveys v
+JOIN projects j ON j.tenant_id = v.tenant_id AND j.id = v.project_id
+JOIN opportunities o ON o.tenant_id = j.tenant_id AND o.id = j.opportunity_id
+JOIN tenant_memberships m ON m.tenant_id = v.tenant_id AND m.id = v.assignee_membership_id
+JOIN users u ON u.id = m.user_id
+WHERE v.tenant_id = app_current_tenant()
+  AND v.scheduled_for BETWEEN @from_date AND @to_date
+  AND v.status = 'scheduled'
+  AND (sqlc.narg(owner)::uuid IS NULL OR o.owner_membership_id = sqlc.narg(owner)::uuid)
+  AND (sqlc.narg(member)::uuid IS NULL OR EXISTS (SELECT 1 FROM project_members pm WHERE pm.tenant_id = j.tenant_id
+       AND pm.project_id = j.id AND pm.membership_id = sqlc.narg(member)::uuid))
+ORDER BY v.scheduled_for, j.code, v.id
+LIMIT 200;

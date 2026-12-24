@@ -3,8 +3,7 @@ import { useQuery } from '@tanstack/vue-query'
 import { computed } from 'vue'
 import ExceptionsPanel from '@/modules/commercial/ExceptionsPanel.vue'
 import { formatDate } from '@/modules/commercial/format'
-import { agendaRows } from '@/modules/installations/agenda'
-import { periodLabel } from '@/modules/installations/labels'
+import { agendaRows, rowPeriod } from '@/modules/installations/agenda'
 import { priorityLabel, statusLabel } from '@/modules/tickets/labels'
 import { api, call } from '@/shared/api/client'
 import { permissionLabel } from '@/shared/session/permissions'
@@ -55,7 +54,7 @@ const fieldRows = computed<HomeRow[]>(() =>
     hash: r.hash,
     title: r.projectName,
     detail: [r.projectCode, r.kind, r.detail].filter(Boolean).join(' · '),
-    badge: `${formatDate(r.date)} · ${periodLabel[r.period]}`,
+    badge: `${formatDate(r.date)} · ${rowPeriod(r.period)}`,
   })),
 )
 </script>
