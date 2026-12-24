@@ -231,28 +231,28 @@ const busy = computed(() => move.isPending.value || team.isPending.value || visi
 
         <div v-if="canWrite" class="grid gap-3">
           <div class="flex flex-wrap gap-2">
-            <UiButton v-if="nextStep[active.status]" :loading="move.isPending.value" @click="move.mutate({ i: active, status: nextStep[active.status]!.to })">
+            <UiButton v-if="nextStep[active.status]" :disabled="busy" :loading="move.isPending.value" @click="move.mutate({ i: active, status: nextStep[active.status]!.to })">
               {{ nextStep[active.status]!.label }}
             </UiButton>
-            <UiButton v-if="active.status === 'in_field' || active.status === 'blocked'" :loading="move.isPending.value" @click="move.mutate({ i: active, status: 'completed' })">
+            <UiButton v-if="active.status === 'in_field' || active.status === 'blocked'" :disabled="busy" :loading="move.isPending.value" @click="move.mutate({ i: active, status: 'completed' })">
               Concluir instalação
             </UiButton>
           </div>
           <form v-if="active.status === 'in_field'" class="flex flex-wrap items-end gap-2" novalidate @submit.prevent="move.mutate({ i: active, status: 'blocked', blocked: blockReason })">
             <div class="min-w-[16rem] flex-1"><UiTextField v-model="blockReason" label="Motivo do bloqueio" maxlength="500" /></div>
-            <UiButton type="submit" variant="secondary" size="sm">Bloquear</UiButton>
+            <UiButton type="submit" variant="secondary" size="sm" :disabled="busy">Bloquear</UiButton>
           </form>
           <UiReveal label="Cancelar esta instalação">
             <form class="flex flex-wrap items-end gap-2" novalidate @submit.prevent="askCancel">
               <div class="min-w-[16rem] flex-1"><UiTextField v-model="cancelReason" label="Motivo do cancelamento" maxlength="500" /></div>
-              <UiButton type="submit" variant="secondary" size="sm">Cancelar instalação</UiButton>
+              <UiButton type="submit" variant="secondary" size="sm" :disabled="busy">Cancelar instalação</UiButton>
             </form>
           </UiReveal>
         </div>
         <form v-if="canException && (active.status === 'in_field' || active.status === 'blocked')" class="grid gap-2 rounded-md border border-border p-3" novalidate data-testid="installation-exception" @submit.prevent="askException">
           <p class="text-sm text-ink-muted">Exceção autorizada: conclui sem checklist concluído. Fica registrada com o seu nome e o motivo.</p>
           <UiTextArea v-model="exceptionReason" label="Motivo da exceção" maxlength="1000" />
-          <div><UiButton type="submit" variant="secondary" size="sm">Concluir por exceção</UiButton></div>
+          <div><UiButton type="submit" variant="secondary" size="sm" :disabled="busy">Concluir por exceção</UiButton></div>
         </form>
         <UiAlert v-if="failure" tone="danger">{{ failure }}</UiAlert>
       </div>

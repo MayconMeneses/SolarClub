@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useMutation } from '@tanstack/vue-query'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { api, call, type ProposalLineInput, type ProposalVersion } from '@/shared/api/client'
 import { useSessionStore } from '@/shared/session/store'
 import UiAlert from '@/shared/ui/UiAlert.vue'
@@ -52,19 +52,27 @@ const preview = computed(() =>
   }, 0),
 )
 
+// A revisão vem da resposta de cada gravação, sem esperar a releitura: salvar e enviar em seguida não pode virar 409.
+const revision = ref(props.version.revision)
+watch(() => props.version.revision, (r) => (revision.value = Math.max(revision.value, r)))
 function body(lines: ProposalLineInput[]) {
-  return { revision: props.version.revision, valid_until: validUntil.value || null, notes: notes.value.trim() || null, lines }
+  return { revision: revision.value, valid_until: validUntil.value || null, notes: notes.value.trim() || null, lines }
 }
 const path = computed(() => ({ proposalId: props.proposalId, number: props.version.number }))
+async function put(lines: ProposalLineInput[]) {
+  const saved = await call(() =>
+    api.PUT('/api/v1/proposals/{proposalId}/versions/{number}', { params: { path: path.value, header: store.csrfHeader() }, body: body(lines) }),
+  )
+  revision.value = saved.revision
+}
 const save = useMutation({
-  mutationFn: (lines: ProposalLineInput[]) =>
-    call(() => api.PUT('/api/v1/proposals/{proposalId}/versions/{number}', { params: { path: path.value, header: store.csrfHeader() }, body: body(lines) })),
+  mutationFn: put,
   onSuccess: () => emit('changed'),
 })
 const confirmSend = ref(false)
 const send = useMutation({
   mutationFn: async (lines: ProposalLineInput[]) => {
-    await call(() => api.PUT('/api/v1/proposals/{proposalId}/versions/{number}', { params: { path: path.value, header: store.csrfHeader() }, body: body(lines) }))
+    await put(lines)
     return call(() => api.POST('/api/v1/proposals/{proposalId}/versions/{number}/send', { params: { path: path.value, header: store.csrfHeader() } }))
   },
   onSuccess: () => {
@@ -135,8 +143,8 @@ function onSend() {
     <UiAlert v-if="problem" tone="danger">{{ problem }}</UiAlert>
     <UiAlert v-else-if="save.isError.value || send.isError.value" tone="danger">{{ commercialError(save.error.value ?? send.error.value) }}</UiAlert>
     <div class="flex flex-wrap gap-3">
-      <UiButton type="submit" variant="secondary" :loading="save.isPending.value">Salvar rascunho</UiButton>
-      <UiButton :loading="send.isPending.value" @click="askSend">Enviar versão</UiButton>
+      <UiButton type="submit" variant="secondary" :disabled="send.isPending.value" :loading="save.isPending.value">Salvar rascunho</UiButton>
+      <UiButton :disabled="save.isPending.value" :loading="send.isPending.value" @click="askSend">Enviar versão</UiButton>
     </div>
     <UiConfirmDialog
       v-model:open="confirmSend"

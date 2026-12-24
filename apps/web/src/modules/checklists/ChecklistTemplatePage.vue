@@ -108,7 +108,7 @@ function rename() {
 
       <p v-if="version.isPending.value" class="mt-6 text-ink-muted" role="status">Carregando versão…</p>
       <template v-else-if="version.data.value">
-        <ChecklistDraftEditor v-if="version.data.value.status === 'draft'" :key="`${number}-${version.data.value.revision}`" :template-id="id" :version="version.data.value" @changed="refresh" />
+        <ChecklistDraftEditor v-if="version.data.value.status === 'draft'" :key="`${id}-${number}`" :template-id="id" :version="version.data.value" @changed="refresh" />
         <div v-else class="mt-6 grid gap-4" data-testid="published-version">
           <p class="text-[15px] text-ink-muted">
             Versão {{ version.data.value.number }} · Publicada

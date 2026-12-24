@@ -200,7 +200,7 @@ const assign = useMutation({
           <div v-if="editing?.id === t.id" class="grid gap-3 rounded-md border border-border p-3" :data-testid="`ticket-edit-${t.title}`">
             <form v-if="canAssign" class="flex flex-wrap items-end gap-2" novalidate @submit.prevent="edit.assignee && assign.mutate(t)">
               <UiSelect v-model="edit.assignee" label="Responsável" :options="[{ value: '', label: 'Escolha' }, ...assigneeOptions]" class="min-w-56" />
-              <UiButton type="submit" size="sm" variant="secondary" :loading="assign.isPending.value">Definir responsável</UiButton>
+              <UiButton type="submit" size="sm" variant="secondary" :disabled="update.isPending.value" :loading="assign.isPending.value">Definir responsável</UiButton>
             </form>
             <form v-if="canWrite" class="grid gap-3 sm:grid-cols-2" novalidate @submit.prevent="update.mutate(t)">
               <UiSelect v-model="edit.status" label="Estado" :options="statusOptions" />
@@ -212,7 +212,7 @@ const assign = useMutation({
               <UiTextArea v-else v-model="edit.resolution" label="Resolução" maxlength="1000" class="sm:col-span-2" />
               <UiTextArea v-model="edit.note" label="Observação (vai para o histórico)" maxlength="1000" class="sm:col-span-2" />
               <div class="flex flex-wrap gap-2 sm:col-span-2">
-                <UiButton type="submit" size="sm" :loading="update.isPending.value">Salvar</UiButton>
+                <UiButton type="submit" size="sm" :disabled="assign.isPending.value" :loading="update.isPending.value">Salvar</UiButton>
                 <UiButton size="sm" variant="secondary" @click="editing = null">Desistir</UiButton>
               </div>
             </form>

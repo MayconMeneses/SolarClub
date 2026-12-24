@@ -1,12 +1,23 @@
 # Histórico de mudanças
 
+## 2026-12-24 — Salvar e continuar sem falso conflito
+- Proposta e modelo de checklist: salvar e, em seguida, enviar ou publicar não mostra mais "Outra pessoa alterou este
+  registro". A tela usa a revisão devolvida pela gravação, sem esperar a releitura.
+- Modelo de checklist: o que é digitado logo depois de salvar não some. Mudança feita por outra pessoa continua aparecendo.
+- Checklist do projeto, chamado e instalação: os botões que gravam o mesmo registro esperam a gravação em curso.
+- ADRs 0002 e 0029 e o runbook de testes não citam mais a pasta local de senhas e backups.
+- Evidência: 7 testes novos, que falham sem a correção; Vitest 144, typecheck e lint PASS. E2E de proposta e modelo de
+  checklist PASS em Chromium, celular, Firefox e WebKit; de instalação e chamado, PASS em Chromium, celular e Firefox.
+- **BLOCKED:** instalação e chamado no WebKit. Com a máquina sem memória livre, estouram o tempo em pontos variados, e a
+  versão anterior também falha. Repetir com a máquina livre.
+
 ## 2026-12-24 — Página do cliente no celular estreito e documentos sem caminhos locais
 - Cliente com oportunidade de título longo não faz mais a página rolar para o lado (de 320 a 1920 px). No celular, a etapa
   e o valor descem para a linha de baixo quando não cabem ao lado do título.
 - Este histórico, o roteiro da demonstração e o runbook de backup não citam mais a pasta local de senhas e backups.
 - Evidência: o teste novo falhava antes da correção (417 px a mais em 320 px); depois, PASS em
   Chromium, celular, Firefox e WebKit. Vitest 137, typecheck e lint PASS.
-- Defeito antigo visto nos testes, **não corrigido**: salvar o rascunho da proposta e enviar em seguida pode dar conflito de
+- Defeito antigo visto nos testes, corrigido na entrada acima: salvar o rascunho da proposta e enviar em seguida pode dar conflito de
   versão (409). Falhou uma vez no Firefox e passou na repetição.
 
 ## 2026-12-24 — Dez melhorias de uso (ADR 0046 a 0049, migrations 00038 e 00039)

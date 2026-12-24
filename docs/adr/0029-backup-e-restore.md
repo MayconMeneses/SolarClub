@@ -24,7 +24,7 @@ Até aqui não havia script de backup. O banco tem RLS forçada: o dono das tabe
 - **Criptografia:**
   - gpg simétrico, AES-256, com chaveiro temporário para não tocar no da pessoa;
   - dados (banco e arquivos) e chaves com frases-senha **diferentes**;
-  - as frases ficam em `%USERPROFILE%\.solar-dev`, fora do repositório, e o dono guarda cópia fora da máquina;
+  - as frases ficam fora do repositório, e o dono guarda cópia fora da máquina;
   - os backups ficam fora do OneDrive, e o texto claro só existe numa pasta de trabalho apagada no fim.
 - **Integridade:** o manifest guarda o SHA-256 de cada `.gpg`, e o restore confere antes de decifrar. O gpg também
   recusa arquivo adulterado por conta própria.

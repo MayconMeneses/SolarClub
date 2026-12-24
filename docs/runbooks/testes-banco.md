@@ -3,8 +3,8 @@
 Somente dados sintéticos. Nada aqui serve para produção.
 
 ## 1. Criar o banco local (uma vez)
-1. Baixe os binários oficiais do PostgreSQL 18.x para Windows (zip "binaries" da EDB) e extraia em
-   `%USERPROFILE%\.solar-dev\pgsql` (precisa existir `pgsql\bin\initdb.exe`). Fica fora do OneDrive de propósito.
+1. Baixe os binários oficiais do PostgreSQL 18.x para Windows (zip "binaries" da EDB) e extraia na
+   pasta indicada no cabeçalho de `scripts/dev-db.ps1` (precisa existir `pgsql\bin\initdb.exe`). Fica fora do OneDrive de propósito.
 2. Rode:
 
 ```powershell
@@ -12,7 +12,8 @@ Somente dados sintéticos. Nada aqui serve para produção.
 ```
 
 Isso cria o cluster em `127.0.0.1:55432`, os papéis `solar_owner`, `app_runtime`, `solar_app` (ADR 0003),
-os bancos `solar_dev` e `solar_test`, e grava as URLs com senhas aleatórias em `%USERPROFILE%\.solar-dev\dev.env`.
+os bancos `solar_dev` e `solar_test`, e grava as URLs com senhas aleatórias em `dev.env`, fora do
+repositório (`dev-db.ps1 env` mostra o caminho).
 O E2E (`npm run e2e`) não usa nenhum dos dois: o runner apaga e recria o banco `solar_e2e` (mesmos papéis) a cada
 execução, com o superusuário de `dev.env`. Nada do E2E cai na demonstração (`solar_dev`).
 

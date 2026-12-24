@@ -30,5 +30,5 @@ Especificação prevalece sobre recomendações complementares.
 
 ## Consequências
 - Atualizações de versão passam por PR com leitura de changelog e testes completos.
-- A pasta do cluster local fica em `%USERPROFILE%\.solar-dev`, fora do OneDrive (sincronização de arquivos
-  de um cluster ativo pode corromper dados).
+- A pasta do cluster local fica fora do OneDrive e do repositório (sincronização de arquivos de um cluster ativo
+  pode corromper dados). O cabeçalho de `scripts/dev-db.ps1` diz qual é.

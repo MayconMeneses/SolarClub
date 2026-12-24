@@ -201,7 +201,7 @@ const inputCls = 'h-11 w-full rounded-md border border-border-strong bg-surface 
           </li>
         </ol>
         <UiAlert v-if="failed?.id === c.id" tone="danger" class="mt-2">{{ failed.message }}</UiAlert>
-        <UiButton v-if="c.status === 'open' && canWrite" class="mt-3" :loading="complete.isPending.value" @click="completing = c">Concluir checklist</UiButton>
+        <UiButton v-if="c.status === 'open' && canWrite" class="mt-3" :disabled="answer.isPending.value" :loading="complete.isPending.value" @click="completing = c">Concluir checklist</UiButton>
       </li>
     </ul>
 

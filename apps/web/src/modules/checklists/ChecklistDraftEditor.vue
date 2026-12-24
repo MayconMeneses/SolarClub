@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useMutation } from '@tanstack/vue-query'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { api, call, type ChecklistItemInput, type ChecklistItemKind, type ChecklistVersion } from '@/shared/api/client'
 import { useSessionStore } from '@/shared/session/store'
 import UiAlert from '@/shared/ui/UiAlert.vue'
@@ -14,10 +14,24 @@ const emit = defineEmits<{ changed: [] }>()
 const store = useSessionStore()
 
 type Row = { label: string; kind: ChecklistItemKind; required: boolean; help: string }
-const rows = ref<Row[]>(props.version.items.map((i) => ({ label: i.label, kind: i.kind, required: i.required, help: i.help_text ?? '' })))
+const readRows = (): Row[] => props.version.items.map((i) => ({ label: i.label, kind: i.kind, required: i.required, help: i.help_text ?? '' }))
+const rows = ref(readRows())
 const source = ref(props.version.requirements_source ?? '')
 const problem = ref('')
 const inputCls = 'h-11 w-full rounded-md border border-border-strong bg-surface px-3 text-[15px] text-ink'
+
+// A revisão vem da resposta de cada gravação, sem esperar a releitura: salvar e publicar em seguida não pode virar 409,
+// e a releitura da própria gravação não mexe no que já foi digitado depois. Revisão que não é nossa: vale a do servidor.
+const revision = ref(props.version.revision)
+watch(
+  () => props.version.revision,
+  (r) => {
+    if (r <= revision.value) return
+    revision.value = r
+    rows.value = readRows()
+    source.value = props.version.requirements_source ?? ''
+  },
+)
 
 function addRow() {
   rows.value.push({ label: '', kind: 'check', required: true, help: '' })
@@ -49,23 +63,26 @@ function toItems(): ChecklistItemInput[] | undefined {
 
 const path = computed(() => ({ templateId: props.templateId, number: props.version.number }))
 function body(items: ChecklistItemInput[]) {
-  return { revision: props.version.revision, requirements_source: source.value.trim() || null, items }
+  return { revision: revision.value, requirements_source: source.value.trim() || null, items }
+}
+async function put(items: ChecklistItemInput[]) {
+  const saved = await call(() =>
+    api.PUT('/api/v1/checklist-templates/{templateId}/versions/{number}', { params: { path: path.value, header: store.csrfHeader() }, body: body(items) }),
+  )
+  revision.value = saved.revision
 }
 const save = useMutation({
-  mutationFn: (items: ChecklistItemInput[]) =>
-    call(() => api.PUT('/api/v1/checklist-templates/{templateId}/versions/{number}', { params: { path: path.value, header: store.csrfHeader() }, body: body(items) })),
+  mutationFn: put,
   onSuccess: () => emit('changed'),
 })
 const confirmPublish = ref(false)
 const publish = useMutation({
   mutationFn: async (items: ChecklistItemInput[]) => {
-    const saved = await call(() =>
-      api.PUT('/api/v1/checklist-templates/{templateId}/versions/{number}', { params: { path: path.value, header: store.csrfHeader() }, body: body(items) }),
-    )
+    await put(items)
     return call(() =>
       api.POST('/api/v1/checklist-templates/{templateId}/versions/{number}/publish', {
         params: { path: path.value, header: store.csrfHeader() },
-        body: { revision: saved.revision },
+        body: { revision: revision.value },
       }),
     )
   },
@@ -144,8 +161,8 @@ function onPublish() {
     <UiAlert v-if="problem" tone="danger">{{ problem }}</UiAlert>
     <UiAlert v-else-if="save.isError.value || publish.isError.value" tone="danger">{{ checklistError(save.error.value ?? publish.error.value) }}</UiAlert>
     <div class="flex flex-wrap gap-3">
-      <UiButton type="submit" variant="secondary" :loading="save.isPending.value">Salvar rascunho</UiButton>
-      <UiButton :loading="publish.isPending.value" @click="askPublish">Publicar versão</UiButton>
+      <UiButton type="submit" variant="secondary" :disabled="publish.isPending.value" :loading="save.isPending.value">Salvar rascunho</UiButton>
+      <UiButton :disabled="save.isPending.value" :loading="publish.isPending.value" @click="askPublish">Publicar versão</UiButton>
     </div>
     <UiConfirmDialog
       v-model:open="confirmPublish"
