@@ -312,10 +312,12 @@ func (h *Handlers) createDownloadURL(w http.ResponseWriter, r *http.Request) {
 }
 
 // docReach é o alcance de leitura e download de documento: empresa, vendedor (pela oportunidade) ou vínculo ao
-// projeto, este só com os tipos técnicos (ADR 0019 H33: contrato traz valores e fica fora do acesso técnico).
+// projeto, este só com os tipos técnicos (ADR 0019 H33: contrato traz valores e fica fora do acesso técnico) ou, para
+// a equipe de campo, só com foto do local (ADR 0046).
 type docReach struct {
 	owner, member *uuid.UUID
 	kinds         []string
+	field         *docReach // segunda chance de quem também é da equipe de campo (ADR 0046)
 }
 
 var technicalDocKinds = []string{"site_photo", "energy_bill"}
@@ -326,6 +328,13 @@ func docReachFor(a projAccess) docReach {
 	if a.technical() {
 		r.kinds = technicalDocKinds
 	}
+	if a.photoOnly {
+		r.kinds = sitePhotoKinds
+	}
+	if a.alsoField {
+		f := docReachFor(a.asField())
+		r.field = &f
+	}
 	return r
 }
 
@@ -333,16 +342,19 @@ func docReachFor(a projAccess) docReach {
 func uploadReachFor(a projAccess) docReach {
 	r := docReachFor(a)
 	if a.technical() {
-		r.kinds = technicalUploadKinds
+		r.kinds = sitePhotoKinds
 	}
 	return r
 }
 
-var technicalUploadKinds = []string{"site_photo"}
+var sitePhotoKinds = []string{"site_photo"}
 
 func reachDocumentIn(ctx context.Context, q *dbgen.Queries, r docReach, id uuid.UUID) (dbgen.DocGetRow, error) {
 	d, err := q.DocGet(ctx, dbgen.DocGetParams{ID: id, Owner: r.owner, Member: r.member, Kinds: r.kinds})
 	if errors.Is(err, pgx.ErrNoRows) {
+		if r.field != nil {
+			return reachDocumentIn(ctx, q, *r.field, id)
+		}
 		return d, errNotFound
 	}
 	return d, err

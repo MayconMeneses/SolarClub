@@ -11,6 +11,8 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -159,6 +161,20 @@ func page(w http.ResponseWriter, r *http.Request) (int, *uuid.UUID, bool) {
 	}
 	after, ok := queryUUID(w, r, "cursor")
 	return limit, after, ok
+}
+
+// searchParam lê o texto da busca das listas (ADR 0047); vazio ou só espaços equivale a não buscar.
+func searchParam(w http.ResponseWriter, r *http.Request) (*string, bool) {
+	v := strings.TrimSpace(r.URL.Query().Get("search"))
+	if v == "" {
+		return nil, true
+	}
+	if !utf8.ValidString(v) || strings.ContainsRune(v, 0) || utf8.RuneCountInString(v) > 100 {
+		httpserver.WriteProblem(w, r, http.StatusBadRequest, "invalid_parameter", "Parâmetro inválido",
+			httpserver.FieldError{Field: "search", Code: "invalid"})
+		return nil, false
+	}
+	return &v, true
 }
 
 func queryUUID(w http.ResponseWriter, r *http.Request, name string) (*uuid.UUID, bool) {

@@ -4,8 +4,10 @@ import { computed, reactive, ref } from 'vue'
 import { api, ApiError, call, type ProjectChecklist, type ProjectChecklistItem } from '@/shared/api/client'
 import { useSession } from '@/shared/session/session'
 import { useSessionStore } from '@/shared/session/store'
+import { useHashTarget } from '@/shared/hashTarget'
 import UiAlert from '@/shared/ui/UiAlert.vue'
 import UiButton from '@/shared/ui/UiButton.vue'
+import UiReveal from '@/shared/ui/UiReveal.vue'
 import UiConfirmDialog from '@/shared/ui/UiConfirmDialog.vue'
 import { formatDate, formatDateTime } from '@/modules/commercial/format'
 import { checklistError } from './labels'
@@ -22,6 +24,7 @@ const checklists = useQuery({
   queryKey: ['project-checklists', () => props.projectId],
   queryFn: () => call(() => api.GET('/api/v1/projects/{projectId}/checklists', { params: { path: path.value } })),
 })
+const { go } = useHashTarget(() => checklists.data.value)
 const options = useQuery({
   queryKey: ['project-checklist-options', () => props.projectId],
   enabled: canWrite,
@@ -34,7 +37,7 @@ const surveys = useQuery({
 // Mesma chave do painel de documentos: só fotos do local já verificadas valem como evidência.
 const docs = useQuery({
   queryKey: ['documents', () => props.projectId],
-  enabled: canWrite,
+  enabled: computed(() => canWrite.value && (can('document.file.read', 'self') || can('project.site_photo.write', 'project'))),
   retry: false,
   queryFn: () => call(() => api.GET('/api/v1/projects/{projectId}/documents', { params: { path: path.value } })),
 })
@@ -186,7 +189,7 @@ const inputCls = 'h-11 w-full rounded-md border border-border-strong bg-surface 
                   <option value="">Sem foto</option>
                   <option v-for="d in photos" :key="d.id" :value="d.id">{{ d.original_name }}</option>
                 </select>
-                <p v-if="photos.length === 0" class="text-sm text-ink-muted">Nenhuma foto do local verificada ainda. Envie a foto em Documentos.</p>
+                <p v-if="photos.length === 0" class="text-sm text-ink-muted">Nenhuma foto do local verificada ainda. Envie a foto em <RouterLink :to="{ hash: '#documentos' }" class="underline" @click="go('documentos')">Documentos</RouterLink>.</p>
               </div>
             </template>
             <p v-else class="text-sm text-ink">
@@ -202,40 +205,41 @@ const inputCls = 'h-11 w-full rounded-md border border-border-strong bg-surface 
       </li>
     </ul>
 
-    <form
-      v-if="canWrite && !optionsForbidden"
-      class="mt-4 grid gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
-      novalidate
-      data-testid="checklist-apply"
-      @submit.prevent="templateId && apply.mutate()"
-    >
-      <div class="grid gap-1.5">
-        <label for="ck-template" class="text-sm font-medium text-ink">Modelo de checklist</label>
-        <select id="ck-template" v-model="templateId" :class="inputCls">
-          <option value="">Escolha um modelo</option>
-          <option v-for="o in options.data.value?.items ?? []" :key="o.template_id" :value="o.template_id">{{ o.name }} (versão {{ o.version_number }})</option>
-        </select>
-      </div>
-      <div class="grid gap-1.5">
-        <label for="ck-survey" class="text-sm font-medium text-ink">Ligar à vistoria (opcional)</label>
-        <select id="ck-survey" v-model="surveyId" :class="inputCls">
-          <option value="">Sem vistoria</option>
-          <option v-for="s in scheduled" :key="s.id" :value="s.id">Vistoria de {{ formatDate(s.scheduled_for) }}</option>
-        </select>
-      </div>
-      <div class="grid gap-1.5">
-        <label for="ck-installation" class="text-sm font-medium text-ink">Ligar à instalação (opcional)</label>
-        <select id="ck-installation" v-model="installationId" :class="inputCls">
-          <option value="">Sem instalação</option>
-          <option v-if="activeInstallation" :value="activeInstallation.id">Instalação em andamento</option>
-        </select>
-      </div>
-      <UiButton type="submit" :disabled="!templateId" :loading="apply.isPending.value">Aplicar checklist</UiButton>
-      <p v-if="options.data.value && options.data.value.items.length === 0" class="text-sm text-ink-muted sm:col-span-4">
-        Nenhum modelo publicado. A administração da empresa publica modelos em Checklists.
-      </p>
-      <UiAlert v-if="apply.isError.value" tone="danger" class="sm:col-span-4">{{ checklistError(apply.error.value) }}</UiAlert>
-    </form>
+    <UiReveal v-if="canWrite && !optionsForbidden" class="mt-4" label="Novo checklist">
+      <form
+        class="grid gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
+        novalidate
+        data-testid="checklist-apply"
+        @submit.prevent="templateId && apply.mutate()"
+      >
+        <div class="grid gap-1.5">
+          <label for="ck-template" class="text-sm font-medium text-ink">Modelo de checklist</label>
+          <select id="ck-template" v-model="templateId" :class="inputCls">
+            <option value="">Escolha um modelo</option>
+            <option v-for="o in options.data.value?.items ?? []" :key="o.template_id" :value="o.template_id">{{ o.name }} (versão {{ o.version_number }})</option>
+          </select>
+        </div>
+        <div class="grid gap-1.5">
+          <label for="ck-survey" class="text-sm font-medium text-ink">Ligar à vistoria (opcional)</label>
+          <select id="ck-survey" v-model="surveyId" :class="inputCls">
+            <option value="">Sem vistoria</option>
+            <option v-for="s in scheduled" :key="s.id" :value="s.id">Vistoria de {{ formatDate(s.scheduled_for) }}</option>
+          </select>
+        </div>
+        <div class="grid gap-1.5">
+          <label for="ck-installation" class="text-sm font-medium text-ink">Ligar à instalação (opcional)</label>
+          <select id="ck-installation" v-model="installationId" :class="inputCls">
+            <option value="">Sem instalação</option>
+            <option v-if="activeInstallation" :value="activeInstallation.id">Instalação em andamento</option>
+          </select>
+        </div>
+        <UiButton type="submit" :disabled="!templateId" :loading="apply.isPending.value">Aplicar checklist</UiButton>
+        <p v-if="options.data.value && options.data.value.items.length === 0" class="text-sm text-ink-muted sm:col-span-4">
+          Nenhum modelo publicado. A administração da empresa publica modelos em Checklists.
+        </p>
+        <UiAlert v-if="apply.isError.value" tone="danger" class="sm:col-span-4">{{ checklistError(apply.error.value) }}</UiAlert>
+      </form>
+    </UiReveal>
 
     <UiConfirmDialog
       :open="completing !== null"

@@ -93,7 +93,11 @@ function submitOpp() {
           <ul v-else class="mt-2 divide-y divide-border rounded-lg border border-border bg-surface" data-testid="contacts-list">
             <li v-for="c in contacts.data.value?.items" :key="c.id" class="px-4 py-3">
               <p class="font-medium text-ink">{{ c.name }}</p>
-              <p class="text-sm break-all text-ink-muted">{{ [c.email, c.phone].filter(Boolean).join(' · ') || 'Sem e-mail ou telefone' }}</p>
+              <p class="flex flex-wrap gap-x-4 text-sm break-all text-ink-muted">
+                <a v-if="c.phone" :href="`tel:${c.phone.replace(/[^\d+]/g, '')}`" class="inline-flex min-h-11 items-center underline">{{ c.phone }}</a>
+                <a v-if="c.email" :href="`mailto:${c.email}`" class="inline-flex min-h-11 items-center underline">{{ c.email }}</a>
+                <template v-if="!c.phone && !c.email">Sem e-mail ou telefone</template>
+              </p>
             </li>
           </ul>
           <form v-if="canWork('customer.record.write')" class="mt-4 grid gap-3 rounded-lg border border-border bg-surface p-4" novalidate @submit.prevent="submitContact">

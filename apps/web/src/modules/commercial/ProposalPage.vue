@@ -9,12 +9,13 @@ import UiAlert from '@/shared/ui/UiAlert.vue'
 import UiButton from '@/shared/ui/UiButton.vue'
 import UiConfirmDialog from '@/shared/ui/UiConfirmDialog.vue'
 import DraftEditor from './DraftEditor.vue'
+import ProposalPrint from './ProposalPrint.vue'
 import VersionView from './VersionView.vue'
 import { commercialError } from './errors'
 import { formatCents, versionStatusLabel } from './format'
 
 const props = defineProps<{ id: string }>()
-const { canWork } = useSession()
+const { canWork, session } = useSession()
 const store = useSessionStore()
 const router = useRouter()
 const queryClient = useQueryClient()
@@ -48,6 +49,15 @@ const newVersion = useMutation({
     await refresh()
   },
 })
+// Rascunho não é proposta entregue: só versão enviada ou aceita vai para o papel (ADR 0048).
+const printable = computed(() => (version.data.value && version.data.value.status !== 'draft' ? version.data.value : null))
+function print() {
+  // O navegador sugere o título da página como nome do arquivo PDF.
+  const title = document.title
+  document.title = `Proposta ${proposal.data.value?.code} v${number.value}`
+  addEventListener('afterprint', () => (document.title = title), { once: true })
+  window.print()
+}
 const confirmAccept = ref(false)
 const accept = useMutation({
   mutationFn: () =>
@@ -65,7 +75,15 @@ const accept = useMutation({
 </script>
 
 <template>
-  <section>
+  <ProposalPrint
+    v-if="proposal.data.value && printable"
+    :company="session?.active_tenant?.name ?? ''"
+    :code="proposal.data.value.code"
+    :title="proposal.data.value.title"
+    :customer="proposal.data.value.customer_name"
+    :version="printable"
+  />
+  <section :class="printable && 'print:hidden'">
     <RouterLink v-if="proposal.data.value" :to="{ name: 'opportunity', params: { id: proposal.data.value.opportunity_id } }" class="text-sm text-ink-muted underline">
       ← {{ proposal.data.value.opportunity_title }}
     </RouterLink>
@@ -109,6 +127,7 @@ const accept = useMutation({
         />
         <template v-else>
           <VersionView :version="version.data.value" />
+          <div v-if="printable" class="mt-4"><UiButton variant="secondary" @click="print">Imprimir ou salvar em PDF</UiButton></div>
           <div v-if="version.data.value.status === 'sent' && !accepted && canWork('proposal.acceptance.record')" class="mt-4">
             <UiAlert v-if="accept.isError.value" tone="danger" class="mb-3">{{ commercialError(accept.error.value) }}</UiAlert>
             <UiButton @click="confirmAccept = true">Registrar aceite do cliente</UiButton>

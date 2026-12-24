@@ -28,6 +28,10 @@ func (h *Handlers) listProjects(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	search, ok := searchParam(w, r)
+	if !ok {
+		return
+	}
 	ev := audit.Event{Action: "project.record.list", ResourceType: "project"}
 	out := apitypes.ProjectPage{Items: []apitypes.Project{}}
 	err := database.InTenantTx(r.Context(), h.Pool, *p.TenantID, p.UserID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
@@ -36,7 +40,7 @@ func (h *Handlers) listProjects(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		owner, member := a.filters()
-		rows, err := q.PrjList(ctx, dbgen.PrjListParams{Owner: owner, Member: member, AfterID: after, PageSize: int32(limit + 1)})
+		rows, err := q.PrjList(ctx, dbgen.PrjListParams{Owner: owner, Member: member, Search: search, AfterID: after, PageSize: int32(limit + 1)})
 		if err != nil {
 			return err
 		}
@@ -248,6 +252,9 @@ func projectDTO(j dbgen.PrjGetRow, items []apitypes.ProjectItem, technical bool)
 		ProposalCode: j.ProposalCode, ProposalVersionNumber: int(j.ProposalVersionNumber), Items: items, CreatedAt: j.CreatedAt}
 	if !technical {
 		out.TotalCents = ptr(j.TotalCents)
+	}
+	if j.InstallationStatus != "" {
+		out.InstallationStatus = ptr(apitypes.InstallationStatus(j.InstallationStatus))
 	}
 	return out
 }

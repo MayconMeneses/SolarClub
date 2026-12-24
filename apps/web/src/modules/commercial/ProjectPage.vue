@@ -2,6 +2,7 @@
 import { useQuery } from '@tanstack/vue-query'
 import { computed } from 'vue'
 import { api, call } from '@/shared/api/client'
+import { useHashTarget } from '@/shared/hashTarget'
 import { useSession } from '@/shared/session/session'
 import UiAlert from '@/shared/ui/UiAlert.vue'
 import ChecklistsPanel from '@/modules/checklists/ChecklistsPanel.vue'
@@ -24,6 +25,23 @@ const project = useQuery({
   queryKey: ['project', () => props.id],
   queryFn: () => call(() => api.GET('/api/v1/projects/{projectId}', { params: { path: { projectId: props.id } } })),
 })
+// A equipe de campo só tem foto do local entre os documentos (ADR 0046).
+const canDocuments = computed(() => can('document.file.read', 'self') || can('project.site_photo.write', 'project'))
+const sections = computed(() =>
+  [
+    { id: 'itens', label: 'Itens vendidos', show: true },
+    { id: 'local', label: 'Local e vistoria', show: true },
+    { id: 'instalacao', label: 'Instalação', show: true },
+    { id: 'equipamentos', label: 'Equipamentos', show: true },
+    { id: 'chamados', label: 'Chamados', show: can('ticket.record.read', 'project') },
+    { id: 'checklists', label: 'Checklists', show: true },
+    { id: 'pendencias', label: 'Pendências', show: can('project.pending.read', 'self') },
+    { id: 'custos', label: 'Custos', show: can('project.cost.read', 'tenant') },
+    { id: 'equipe', label: 'Equipe', show: true },
+    { id: 'documentos', label: 'Documentos', show: canDocuments.value },
+  ].filter((s) => s.show),
+)
+const { go } = useHashTarget(() => project.data.value)
 </script>
 
 <template>
@@ -40,7 +58,18 @@ const project = useQuery({
         </RouterLink>
         <template v-else>{{ project.data.value.proposal_code }} versão {{ project.data.value.proposal_version_number }}</template>
       </p>
-      <h2 class="mt-6 text-lg font-semibold text-ink">Itens vendidos</h2>
+      <nav aria-label="Seções do projeto" class="mt-4 flex flex-wrap gap-2">
+        <RouterLink
+          v-for="s in sections"
+          :key="s.id"
+          :to="{ hash: `#${s.id}` }"
+          class="inline-flex min-h-11 items-center rounded-md border border-border bg-surface px-3 text-sm text-ink hover:bg-surface-muted"
+          @click="go(s.id)"
+        >
+          {{ s.label }}
+        </RouterLink>
+      </nav>
+      <h2 id="itens" class="mt-6 scroll-mt-4 text-lg font-semibold text-ink">Itens vendidos</h2>
       <p class="text-sm text-ink-muted">Cópia fiel da versão aceita: não muda se a proposta for consultada depois.</p>
       <div class="relative mt-3 overflow-x-auto rounded-lg border border-border bg-surface" tabindex="0" role="region" aria-label="Itens do projeto">
         <table class="w-full min-w-[36rem] text-left text-[15px]">
@@ -72,16 +101,16 @@ const project = useQuery({
         </table>
       </div>
       <p v-if="!hasValues" class="mt-2 text-sm text-ink-muted" data-testid="no-values">Valores visíveis só para o comercial e o financeiro.</p>
-      <SitePanel class="mt-8" :project-id="id" />
-      <InstallationPanel class="mt-8" :project-id="id" />
-      <AssetsPanel class="mt-8" :project-id="id" />
-      <TicketsPanel v-if="can('ticket.record.read', 'project')" class="mt-8" :project-id="id" />
-      <ChecklistsPanel class="mt-8" :project-id="id" />
-      <PendingsPanel v-if="can('project.pending.read', 'self')" class="mt-8" :project-id="id" />
-      <CostsPanel v-if="can('project.cost.read', 'tenant')" class="mt-8" :project-id="id" />
+      <SitePanel id="local" class="mt-8 scroll-mt-4" :project-id="id" />
+      <InstallationPanel id="instalacao" class="mt-8 scroll-mt-4" :project-id="id" />
+      <AssetsPanel id="equipamentos" class="mt-8 scroll-mt-4" :project-id="id" />
+      <TicketsPanel v-if="can('ticket.record.read', 'project')" id="chamados" class="mt-8 scroll-mt-4" :project-id="id" />
+      <ChecklistsPanel id="checklists" class="mt-8 scroll-mt-4" :project-id="id" />
+      <PendingsPanel v-if="can('project.pending.read', 'self')" id="pendencias" class="mt-8 scroll-mt-4" :project-id="id" />
+      <CostsPanel v-if="can('project.cost.read', 'tenant')" id="custos" class="mt-8 scroll-mt-4" :project-id="id" />
       <div class="mt-8 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <ProjectMembersPanel :project-id="id" />
-        <DocumentsPanel v-if="can('document.file.read', 'self')" :project-id="id" />
+        <ProjectMembersPanel id="equipe" class="scroll-mt-4" :project-id="id" />
+        <DocumentsPanel v-if="canDocuments" id="documentos" class="scroll-mt-4" :project-id="id" />
       </div>
     </template>
   </section>

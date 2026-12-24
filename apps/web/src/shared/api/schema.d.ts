@@ -2402,6 +2402,8 @@ export interface components {
             next_action: string | null;
             /** Format: date */
             next_action_due: string | null;
+            /** @description Em aberto e com a data da próxima ação antes de hoje, no fuso da empresa. */
+            next_action_overdue: boolean;
             lost_reason: string | null;
             /** Format: date-time */
             closed_at: string | null;
@@ -2594,6 +2596,8 @@ export interface components {
              * @description null para quem tem só escopo de projeto (ADR 0016 H25).
              */
             total_cents: number | null;
+            /** @description Estado da instalação mais recente; null enquanto o projeto não tem nenhuma. */
+            installation_status: components["schemas"]["InstallationStatus"] | null;
             items: components["schemas"]["ProjectItem"][];
             /** Format: date-time */
             created_at: string;
@@ -3730,6 +3734,8 @@ export interface components {
     parameters: {
         Limit: number;
         Cursor: string;
+        /** @description Trecho do nome, sem diferenciar maiúscula nem acento (ADR 0047). Só espaços equivale a não buscar. */
+        Search: string;
         CustomerId: string;
         OpportunityId: string;
         ProposalId: string;
@@ -4040,6 +4046,8 @@ export interface operations {
             query?: {
                 limit?: components["parameters"]["Limit"];
                 cursor?: components["parameters"]["Cursor"];
+                /** @description Trecho do nome, sem diferenciar maiúscula nem acento (ADR 0047). Só espaços equivale a não buscar. */
+                search?: components["parameters"]["Search"];
             };
             header?: never;
             path?: never;
@@ -4229,6 +4237,8 @@ export interface operations {
             query?: {
                 limit?: components["parameters"]["Limit"];
                 cursor?: components["parameters"]["Cursor"];
+                /** @description Trecho do nome, sem diferenciar maiúscula nem acento (ADR 0047). Só espaços equivale a não buscar. */
+                search?: components["parameters"]["Search"];
                 stage?: components["schemas"]["OpportunityStage"];
                 customer_id?: string;
             };
@@ -4683,6 +4693,8 @@ export interface operations {
             query?: {
                 limit?: components["parameters"]["Limit"];
                 cursor?: components["parameters"]["Cursor"];
+                /** @description Trecho do nome, sem diferenciar maiúscula nem acento (ADR 0047). Só espaços equivale a não buscar. */
+                search?: components["parameters"]["Search"];
             };
             header?: never;
             path?: never;

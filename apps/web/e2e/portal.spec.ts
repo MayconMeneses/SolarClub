@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page, type Locator } from '@playwright/test'
 import { readFileSync } from 'node:fs'
+import { reveal } from './reveal'
 
 // Portal do cliente (ADR 0031), pela tela: a proprietária gera o convite e publica um documento verificado; o
 // cliente cria o acesso pelo link, entra, vê só o que é dele e baixa; o link não serve de novo; tirar do portal
@@ -108,6 +109,7 @@ test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ pag
   const projectId = await acceptProposal(page, `Proposta ${tag}`)
   // Equipamento registrado pela equipe: o cliente aponta no chamado (ADR 0035).
   await page.goto(`/projetos/${projectId}`)
+  await reveal(page, 'Adicionar equipamento')
   const assetForm = page.getByTestId('asset-form')
   await assetForm.getByLabel('Tipo').selectOption({ label: 'Inversor' })
   await assetForm.getByLabel('Fabricante').fill('Fabricante Sintético')
@@ -148,6 +150,7 @@ test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ pag
   }
   const comLocal = Buffer.concat([inicio, exif('\x02', '\x88\x25\0\x04\0\0\0\x01\0\0\0\x26\0\0\0\0-23.5505'), imagem])
   const semLocal = Buffer.concat([inicio, exif('\x01', '\0\0\0\0'), imagem])
+  await reveal(ticket, `Responder: ${title}`)
   const photoInput = ticket.getByLabel('Foto do problema (JPG ou PNG, até 10 MB)')
   await photoInput.setInputFiles({ name: 'nota.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') })
   await ticket.getByRole('button', { name: `Enviar foto em ${title}` }).click()
@@ -159,18 +162,22 @@ test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ pag
   await verFoto(ticket)
 
   // A equipe vê que o cliente espera, responde pelo projeto e registra uma observação interna.
-  await page.getByRole('link', { name: 'Chamados' }).click()
+  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Chamados' }).click()
   const row = page.getByTestId('tickets-active').locator('li', { hasText: title })
   await expect(row.getByTestId('ticket-awaiting')).toBeVisible()
   await axe(page, 'chamados com cliente aguardando', testInfo.project.name)
   await row.getByRole('link').click()
-  await expect(page).toHaveURL(new RegExp(projectId))
+  // O clique abre o projeto já no chamado escolhido, com o foco nele.
+  await expect(page).toHaveURL(new RegExp(`${projectId}#chamado-`))
+  await expect(page.getByTestId('tickets').locator('> li', { hasText: title })).toBeFocused()
+  await expect(page.getByTestId('tickets').locator('> li', { hasText: title })).toBeInViewport()
   const staffTicket = page.getByTestId('tickets').locator('> li', { hasText: title })
   await expect(staffTicket).toContainText('Portal do cliente')
   await expect(staffTicket).toContainText(`PT-${tag}`)
   await verFoto(staffTicket)
   const [photo] = await Promise.all([page.waitForEvent('download'), staffTicket.getByRole('button', { name: `Baixar foto inversor-${tag}.jpg` }).click()])
   expect(readFileSync(await photo.path())).toEqual(semLocal)
+  await reveal(staffTicket, `Responder ao cliente: ${title}`)
   await staffTicket.getByLabel('Resposta ao cliente').fill('Vamos aí amanhã às 9h.')
   await staffTicket.getByRole('button', { name: 'Enviar ao cliente' }).click()
   await expect(staffTicket.getByTestId('ticket-conversation')).toContainText('Vamos aí amanhã às 9h.')
@@ -197,6 +204,7 @@ test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ pag
   await cust.reload()
   await expect(ticket).toContainText('Vamos aí amanhã às 9h.')
   await expect(ticket.getByTestId('portal-ticket-unread')).toHaveCount(0)
+  await reveal(ticket, `Responder: ${title}`)
   await ticket.getByLabel('Escrever mensagem').fill('Combinado.')
   await ticket.getByRole('button', { name: `Enviar mensagem em ${title}` }).click()
   await expect(ticket.getByRole('list', { name: `Conversa: ${title}` })).toContainText('Combinado.')
@@ -215,6 +223,7 @@ test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ pag
   // Visita técnica (ADR 0042): a equipe agenda; o cliente vê data e período, sem técnico nem o serviço; a equipe cancela.
   const day = new Date(Date.now() + 5 * 86_400_000)
   const pad = (n: number) => String(n).padStart(2, '0')
+  await reveal(staffTicket, `Nova ordem de serviço: ${title}`)
   const woForm = page.getByTestId(`work-order-form-${title}`)
   await woForm.getByLabel('Técnico da visita').selectOption({ label: 'Eu' })
   await woForm.getByLabel('Data da visita').fill(`${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`)
@@ -405,6 +414,7 @@ test('portal: a equipe envia foto no chamado', async ({ page, browser }, testInf
   const staffTicket = page.getByTestId('tickets').locator('> li', { hasText: title })
   const bloco = (m: number, body: string) => Buffer.concat([Buffer.from([0xff, m, 0, body.length + 2]), Buffer.from(body, 'latin1')])
   const exif = (n: string, rest: string) => bloco(0xe1, `Exif\0\0MM\0\x2a\0\0\0\x08\0${n}\x01\x12\0\x03\0\0\0\x01\0\x06\0\0${rest}`)
+  await reveal(staffTicket, `Responder ao cliente: ${title}`)
   await staffTicket.getByLabel('Foto para o cliente (JPG ou PNG, até 10 MB)').setInputFiles({
     name: `servico-${tag}.jpg`,
     mimeType: 'image/jpeg',
@@ -424,6 +434,7 @@ test('portal: a equipe envia foto no chamado', async ({ page, browser }, testInf
   const [file] = await Promise.all([cust.waitForEvent('download'), ticket.getByRole('button', { name: `Baixar foto servico-${tag}.jpg` }).click()])
   expect(readFileSync(await file.path()).includes(Buffer.from('-23.5505'))).toBe(false)
   // A vaga do cliente continua livre.
+  await reveal(ticket, `Responder: ${title}`)
   await expect(ticket.getByLabel('Foto do problema (JPG ou PNG, até 10 MB)')).toBeVisible()
   await axe(cust, 'portal com foto da empresa', testInfo.project.name)
   await noHorizontalScroll(cust, 'portal com foto da empresa')

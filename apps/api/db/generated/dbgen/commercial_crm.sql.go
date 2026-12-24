@@ -84,7 +84,9 @@ func (q *Queries) CrmGetCustomer(ctx context.Context, arg CrmGetCustomerParams) 
 const crmGetOpportunity = `-- name: CrmGetOpportunity :one
 SELECT o.id, o.customer_id, c.display_name AS customer_name, o.owner_membership_id, u.display_name AS owner_name,
        o.title, o.stage, o.estimated_value_cents, o.next_action, o.next_action_due, o.lost_reason, o.closed_at,
-       o.version, o.created_at, o.updated_at
+       o.version, o.created_at, o.updated_at,
+       COALESCE(o.stage NOT IN ('won', 'lost') AND o.next_action_due <
+                (SELECT (now() AT TIME ZONE tz.timezone)::date FROM tenants tz WHERE tz.id = o.tenant_id), false)::boolean AS next_action_overdue
 FROM opportunities o
 JOIN customers c ON c.tenant_id = o.tenant_id AND c.id = o.customer_id
 JOIN tenant_memberships m ON m.tenant_id = o.tenant_id AND m.id = o.owner_membership_id
@@ -114,6 +116,7 @@ type CrmGetOpportunityRow struct {
 	Version             int32
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
+	NextActionOverdue   bool
 }
 
 func (q *Queries) CrmGetOpportunity(ctx context.Context, arg CrmGetOpportunityParams) (CrmGetOpportunityRow, error) {
@@ -135,6 +138,7 @@ func (q *Queries) CrmGetOpportunity(ctx context.Context, arg CrmGetOpportunityPa
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.NextActionOverdue,
 	)
 	return i, err
 }
@@ -319,13 +323,18 @@ SELECT c.id, c.kind, c.display_name, c.owner_membership_id, c.version, c.created
 FROM customers c
 WHERE c.tenant_id = app_current_tenant()
   AND ($1::uuid IS NULL OR c.owner_membership_id = $1::uuid)
-  AND ($2::uuid IS NULL OR c.id > $2::uuid)
+  AND ($2::text IS NULL
+       OR position(search_fold($2::text) IN search_fold(c.display_name)) > 0
+       OR EXISTS (SELECT 1 FROM contacts ct WHERE ct.tenant_id = c.tenant_id AND ct.customer_id = c.id
+                  AND position(search_fold($2::text) IN search_fold(ct.name)) > 0))
+  AND ($3::uuid IS NULL OR c.id > $3::uuid)
 ORDER BY c.id
-LIMIT $3
+LIMIT $4
 `
 
 type CrmListCustomersParams struct {
 	Owner    *uuid.UUID
+	Search   *string
 	AfterID  *uuid.UUID
 	PageSize int32
 }
@@ -340,7 +349,12 @@ type CrmListCustomersRow struct {
 }
 
 func (q *Queries) CrmListCustomers(ctx context.Context, arg CrmListCustomersParams) ([]CrmListCustomersRow, error) {
-	rows, err := q.db.Query(ctx, crmListCustomers, arg.Owner, arg.AfterID, arg.PageSize)
+	rows, err := q.db.Query(ctx, crmListCustomers,
+		arg.Owner,
+		arg.Search,
+		arg.AfterID,
+		arg.PageSize,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -369,7 +383,9 @@ func (q *Queries) CrmListCustomers(ctx context.Context, arg CrmListCustomersPara
 const crmListOpportunities = `-- name: CrmListOpportunities :many
 SELECT o.id, o.customer_id, c.display_name AS customer_name, o.owner_membership_id, u.display_name AS owner_name,
        o.title, o.stage, o.estimated_value_cents, o.next_action, o.next_action_due, o.lost_reason, o.closed_at,
-       o.version, o.created_at, o.updated_at
+       o.version, o.created_at, o.updated_at,
+       COALESCE(o.stage NOT IN ('won', 'lost') AND o.next_action_due <
+                (SELECT (now() AT TIME ZONE tz.timezone)::date FROM tenants tz WHERE tz.id = o.tenant_id), false)::boolean AS next_action_overdue
 FROM opportunities o
 JOIN customers c ON c.tenant_id = o.tenant_id AND c.id = o.customer_id
 JOIN tenant_memberships m ON m.tenant_id = o.tenant_id AND m.id = o.owner_membership_id
@@ -378,15 +394,19 @@ WHERE o.tenant_id = app_current_tenant()
   AND ($1::uuid IS NULL OR o.owner_membership_id = $1::uuid)
   AND ($2::text IS NULL OR o.stage = $2::text)
   AND ($3::uuid IS NULL OR o.customer_id = $3::uuid)
-  AND ($4::uuid IS NULL OR o.id > $4::uuid)
+  AND ($4::text IS NULL
+       OR position(search_fold($4::text) IN search_fold(o.title)) > 0
+       OR position(search_fold($4::text) IN search_fold(c.display_name)) > 0)
+  AND ($5::uuid IS NULL OR o.id > $5::uuid)
 ORDER BY o.id
-LIMIT $5
+LIMIT $6
 `
 
 type CrmListOpportunitiesParams struct {
 	Owner      *uuid.UUID
 	Stage      *string
 	CustomerID *uuid.UUID
+	Search     *string
 	AfterID    *uuid.UUID
 	PageSize   int32
 }
@@ -407,6 +427,7 @@ type CrmListOpportunitiesRow struct {
 	Version             int32
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
+	NextActionOverdue   bool
 }
 
 func (q *Queries) CrmListOpportunities(ctx context.Context, arg CrmListOpportunitiesParams) ([]CrmListOpportunitiesRow, error) {
@@ -414,6 +435,7 @@ func (q *Queries) CrmListOpportunities(ctx context.Context, arg CrmListOpportuni
 		arg.Owner,
 		arg.Stage,
 		arg.CustomerID,
+		arg.Search,
 		arg.AfterID,
 		arg.PageSize,
 	)
@@ -440,6 +462,7 @@ func (q *Queries) CrmListOpportunities(ctx context.Context, arg CrmListOpportuni
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.NextActionOverdue,
 		); err != nil {
 			return nil, err
 		}

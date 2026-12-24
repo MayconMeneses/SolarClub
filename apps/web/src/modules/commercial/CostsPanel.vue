@@ -7,6 +7,7 @@ import { useSession } from '@/shared/session/session'
 import { useSessionStore } from '@/shared/session/store'
 import UiAlert from '@/shared/ui/UiAlert.vue'
 import UiButton from '@/shared/ui/UiButton.vue'
+import UiReveal from '@/shared/ui/UiReveal.vue'
 import UiConfirmDialog from '@/shared/ui/UiConfirmDialog.vue'
 import UiSelect from '@/shared/ui/UiSelect.vue'
 import UiTextField from '@/shared/ui/UiTextField.vue'
@@ -183,17 +184,19 @@ const cancelOpen = computed({
       <UiAlert v-if="advance.isError.value" tone="danger" class="mt-2">{{ commercialError(advance.error.value) }}</UiAlert>
     </template>
 
-    <form v-if="canWrite" class="mt-4 grid gap-3 rounded-lg border border-border bg-surface p-4" novalidate data-testid="cost-form" @submit.prevent="submit">
-      <UiTextField v-model="form.description" label="Novo custo" maxlength="200" autocomplete="off" :error="errors.description" />
-      <div class="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <UiSelect v-model="form.category" label="Categoria" :options="categories" />
-        <UiTextField v-model="form.amount" label="Valor (R$)" inputmode="decimal" autocomplete="off" :error="errors.amount" />
-        <UiSelect v-model="form.origin" label="Origem" :options="origins" />
-        <UiTextField v-model="form.ref" label="Número do documento de origem" maxlength="100" autocomplete="off" :error="errors.ref" />
-      </div>
-      <UiAlert v-if="create.isError.value" tone="danger">{{ commercialError(create.error.value) }}</UiAlert>
-      <UiButton type="submit" variant="secondary" class="w-fit" :loading="create.isPending.value">Registrar custo</UiButton>
-    </form>
+    <UiReveal v-if="canWrite" class="mt-4" label="Adicionar custo">
+      <form class="grid gap-3 rounded-lg border border-border bg-surface p-4" novalidate data-testid="cost-form" @submit.prevent="submit">
+        <UiTextField v-model="form.description" label="Novo custo" maxlength="200" autocomplete="off" :error="errors.description" />
+        <div class="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <UiSelect v-model="form.category" label="Categoria" :options="categories" />
+          <UiTextField v-model="form.amount" label="Valor (R$)" inputmode="decimal" autocomplete="off" :error="errors.amount" />
+          <UiSelect v-model="form.origin" label="Origem" :options="origins" />
+          <UiTextField v-model="form.ref" label="Número do documento de origem" maxlength="100" autocomplete="off" :error="errors.ref" />
+        </div>
+        <UiAlert v-if="create.isError.value" tone="danger">{{ commercialError(create.error.value) }}</UiAlert>
+        <UiButton type="submit" variant="secondary" class="w-fit" :loading="create.isPending.value">Registrar custo</UiButton>
+      </form>
+    </UiReveal>
 
     <UiConfirmDialog
       v-model:open="cancelOpen"

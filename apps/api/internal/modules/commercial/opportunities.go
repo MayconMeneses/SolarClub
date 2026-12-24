@@ -26,6 +26,10 @@ func (h *Handlers) listOpportunities(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	search, ok := searchParam(w, r)
+	if !ok {
+		return
+	}
 	customer, ok := queryUUID(w, r, "customer_id")
 	if !ok {
 		return
@@ -47,7 +51,7 @@ func (h *Handlers) listOpportunities(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		rows, err := q.CrmListOpportunities(ctx, dbgen.CrmListOpportunitiesParams{Owner: a.owner(), Stage: stage,
-			CustomerID: customer, AfterID: after, PageSize: int32(limit + 1)})
+			CustomerID: customer, Search: search, AfterID: after, PageSize: int32(limit + 1)})
 		if err != nil {
 			return err
 		}
@@ -286,6 +290,6 @@ func opportunityDTO(o dbgen.CrmGetOpportunityRow) apitypes.Opportunity {
 	return apitypes.Opportunity{Id: o.ID, CustomerId: o.CustomerID, CustomerName: o.CustomerName,
 		OwnerMembershipId: o.OwnerMembershipID, OwnerName: o.OwnerName, Title: o.Title,
 		Stage: apitypes.OpportunityStage(o.Stage), EstimatedValueCents: o.EstimatedValueCents, NextAction: o.NextAction,
-		NextActionDue: apiDate(o.NextActionDue), LostReason: o.LostReason, ClosedAt: o.ClosedAt,
+		NextActionDue: apiDate(o.NextActionDue), NextActionOverdue: o.NextActionOverdue, LostReason: o.LostReason, ClosedAt: o.ClosedAt,
 		Version: int(o.Version), CreatedAt: o.CreatedAt, UpdatedAt: o.UpdatedAt}
 }

@@ -204,7 +204,16 @@ const statusLabel: Record<Survey['status'], string> = { scheduled: 'Agendada', d
           <dt class="text-ink-muted">Local</dt>
           <dd class="break-words text-ink">{{ site.data.value.site.label }}</dd>
           <dt class="text-ink-muted">Endereço</dt>
-          <dd class="break-words text-ink">{{ orNone(site.data.value.site.address) }}</dd>
+          <dd class="break-words text-ink">
+            <a
+              v-if="site.data.value.site.address"
+              :href="`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(site.data.value.site.address)}`"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="py-3 underline"
+            >{{ site.data.value.site.address }}<span class="sr-only"> (abre o mapa em outra aba)</span></a>
+            <template v-else>{{ orNone(null) }}</template>
+          </dd>
           <dt class="text-ink-muted">Distribuidora</dt>
           <dd class="break-words text-ink">{{ orNone(site.data.value.site.utility_name) }}</dd>
           <dt class="text-ink-muted">Nº da UC</dt>

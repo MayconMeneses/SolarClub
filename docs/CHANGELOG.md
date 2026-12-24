@@ -1,5 +1,21 @@
 # Histórico de mudanças
 
+## 2026-12-24 — Dez melhorias de uso (ADR 0046 a 0049, migrations 00038 e 00039)
+- Técnico interno e coordenador de instalação enviam e veem a foto do local nos projetos deles, e concluem o checklist que
+  a exige. Outros documentos continuam fechados. Abrir projeto não grava mais negação falsa na auditoria.
+- Projeto: atalhos para as seções e formulários recolhidos em botões; nenhum campo foi removido. Clicar num chamado,
+  pendência ou visita abre o projeto já no ponto certo.
+- Listas: busca em Clientes, Oportunidades e Projetos; selo "Atrasada" em Oportunidades; etapa da instalação em Projetos.
+- Telefone, e-mail e endereço viram links (ligar, escrever, abrir o mapa). O mapa abre no Google Maps, com o endereço, só
+  quando a pessoa toca.
+- Portal: mensagem e foto ficam atrás do botão "Responder" de cada chamado.
+- Proposta enviada ou aceita tem versão para imprimir ou salvar em PDF. Contrato 0.31.0.
+- Vendedor que também é técnico: além das próprias vendas, alcança a foto do local no projeto de um colega a que esteja
+  vinculado. A linha da agenda abre o projeto na instalação ou no próprio chamado.
+- Evidência, sobre `aac7ba4`: Go com banco e `-race`, 84 testes de API em partes e mais 8 pacotes PASS (a rodada única estourou o
+  prazo com a máquina disputada e apontou um defeito no papel duplo, corrigido); Vitest 137, typecheck e lint PASS; E2E
+  completo PASS em Chromium (30), celular (27), Firefox (27) e WebKit (25).
+
 ## 2026-12-24 — Visitas de pós-venda na agenda de campo (ADR 0045, sem migration)
 - A Agenda e o Início mostram, na mesma lista, os dias de instalação e as visitas de pós-venda abertas, com situação e
   pessoas. Filtro por pessoa e aviso quando alguém está em dois projetos no mesmo horário. Contrato 0.30.0.

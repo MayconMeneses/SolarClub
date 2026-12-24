@@ -45,7 +45,8 @@
 }
 
 @layer base {
-  @media (prefers-color-scheme: dark) {
+  /* Só na tela: o papel sai sempre no tema claro. */
+  @media screen and (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       --color-bg: #12171d;
       --color-surface: #1a2129;

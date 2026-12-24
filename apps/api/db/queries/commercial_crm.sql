@@ -12,6 +12,10 @@ SELECT c.id, c.kind, c.display_name, c.owner_membership_id, c.version, c.created
 FROM customers c
 WHERE c.tenant_id = app_current_tenant()
   AND (sqlc.narg(owner)::uuid IS NULL OR c.owner_membership_id = sqlc.narg(owner)::uuid)
+  AND (sqlc.narg(search)::text IS NULL
+       OR position(search_fold(sqlc.narg(search)::text) IN search_fold(c.display_name)) > 0
+       OR EXISTS (SELECT 1 FROM contacts ct WHERE ct.tenant_id = c.tenant_id AND ct.customer_id = c.id
+                  AND position(search_fold(sqlc.narg(search)::text) IN search_fold(ct.name)) > 0))
   AND (sqlc.narg(after_id)::uuid IS NULL OR c.id > sqlc.narg(after_id)::uuid)
 ORDER BY c.id
 LIMIT @page_size;
@@ -45,7 +49,9 @@ RETURNING id;
 -- name: CrmListOpportunities :many
 SELECT o.id, o.customer_id, c.display_name AS customer_name, o.owner_membership_id, u.display_name AS owner_name,
        o.title, o.stage, o.estimated_value_cents, o.next_action, o.next_action_due, o.lost_reason, o.closed_at,
-       o.version, o.created_at, o.updated_at
+       o.version, o.created_at, o.updated_at,
+       COALESCE(o.stage NOT IN ('won', 'lost') AND o.next_action_due <
+                (SELECT (now() AT TIME ZONE tz.timezone)::date FROM tenants tz WHERE tz.id = o.tenant_id), false)::boolean AS next_action_overdue
 FROM opportunities o
 JOIN customers c ON c.tenant_id = o.tenant_id AND c.id = o.customer_id
 JOIN tenant_memberships m ON m.tenant_id = o.tenant_id AND m.id = o.owner_membership_id
@@ -54,6 +60,9 @@ WHERE o.tenant_id = app_current_tenant()
   AND (sqlc.narg(owner)::uuid IS NULL OR o.owner_membership_id = sqlc.narg(owner)::uuid)
   AND (sqlc.narg(stage)::text IS NULL OR o.stage = sqlc.narg(stage)::text)
   AND (sqlc.narg(customer_id)::uuid IS NULL OR o.customer_id = sqlc.narg(customer_id)::uuid)
+  AND (sqlc.narg(search)::text IS NULL
+       OR position(search_fold(sqlc.narg(search)::text) IN search_fold(o.title)) > 0
+       OR position(search_fold(sqlc.narg(search)::text) IN search_fold(c.display_name)) > 0)
   AND (sqlc.narg(after_id)::uuid IS NULL OR o.id > sqlc.narg(after_id)::uuid)
 ORDER BY o.id
 LIMIT @page_size;
@@ -61,7 +70,9 @@ LIMIT @page_size;
 -- name: CrmGetOpportunity :one
 SELECT o.id, o.customer_id, c.display_name AS customer_name, o.owner_membership_id, u.display_name AS owner_name,
        o.title, o.stage, o.estimated_value_cents, o.next_action, o.next_action_due, o.lost_reason, o.closed_at,
-       o.version, o.created_at, o.updated_at
+       o.version, o.created_at, o.updated_at,
+       COALESCE(o.stage NOT IN ('won', 'lost') AND o.next_action_due <
+                (SELECT (now() AT TIME ZONE tz.timezone)::date FROM tenants tz WHERE tz.id = o.tenant_id), false)::boolean AS next_action_overdue
 FROM opportunities o
 JOIN customers c ON c.tenant_id = o.tenant_id AND c.id = o.customer_id
 JOIN tenant_memberships m ON m.tenant_id = o.tenant_id AND m.id = o.owner_membership_id

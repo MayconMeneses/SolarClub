@@ -6,6 +6,7 @@ import { useSession } from '@/shared/session/session'
 import { useSessionStore } from '@/shared/session/store'
 import UiAlert from '@/shared/ui/UiAlert.vue'
 import UiButton from '@/shared/ui/UiButton.vue'
+import UiReveal from '@/shared/ui/UiReveal.vue'
 import UiSelect from '@/shared/ui/UiSelect.vue'
 import { commercialError } from './errors'
 
@@ -75,10 +76,12 @@ function submit() {
         </UiButton>
       </li>
     </ul>
-    <form v-if="canManage && candidates.length" class="mt-4 grid gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end" novalidate @submit.prevent="submit">
-      <UiSelect v-model="chosen" label="Vincular pessoa" :options="[{ value: '', label: 'Escolha…' }, ...candidates]" />
-      <UiButton type="submit" variant="secondary" :loading="add.isPending.value" :disabled="!chosen">Vincular</UiButton>
-    </form>
+    <UiReveal v-if="canManage && candidates.length" class="mt-4" label="Vincular alguém">
+      <form class="grid gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end" novalidate @submit.prevent="submit">
+        <UiSelect v-model="chosen" label="Vincular pessoa" :options="[{ value: '', label: 'Escolha…' }, ...candidates]" />
+        <UiButton type="submit" variant="secondary" :loading="add.isPending.value" :disabled="!chosen">Vincular</UiButton>
+      </form>
+    </UiReveal>
     <UiAlert v-if="add.isError.value || remove.isError.value" tone="danger" class="mt-2">{{ commercialError(add.error.value ?? remove.error.value) }}</UiAlert>
   </div>
 </template>

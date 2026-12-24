@@ -4,8 +4,10 @@ import { computed, reactive, ref } from 'vue'
 import { api, call, type Ticket, type TicketChannel, type TicketPriority, type TicketStatus } from '@/shared/api/client'
 import { useSession } from '@/shared/session/session'
 import { useSessionStore } from '@/shared/session/store'
+import { useHashTarget } from '@/shared/hashTarget'
 import UiAlert from '@/shared/ui/UiAlert.vue'
 import UiButton from '@/shared/ui/UiButton.vue'
+import UiReveal from '@/shared/ui/UiReveal.vue'
 import UiSelect from '@/shared/ui/UiSelect.vue'
 import UiTextArea from '@/shared/ui/UiTextArea.vue'
 import UiTextField from '@/shared/ui/UiTextField.vue'
@@ -58,6 +60,8 @@ const channelOptions = Object.entries(channelLabel)
   .filter(([value]) => value !== 'portal')
   .map(([value, label]) => ({ value: value as TicketChannel, label }))
 const priorityOptions = Object.entries(priorityLabel).map(([value, label]) => ({ value: value as TicketPriority, label }))
+
+useHashTarget(() => tickets.data.value)
 
 const failure = ref('')
 async function refresh() {
@@ -167,7 +171,7 @@ const assign = useMutation({
     <template v-else>
       <p v-if="tickets.data.value?.items.length === 0" class="mt-2 text-[15px] text-ink-muted">Nenhum chamado neste projeto.</p>
       <ul v-else class="mt-2 divide-y divide-border rounded-lg border border-border bg-surface" data-testid="tickets">
-        <li v-for="t in tickets.data.value?.items" :key="t.id" class="grid gap-2 px-4 py-3">
+        <li v-for="t in tickets.data.value?.items" :id="`chamado-${t.id}`" :key="t.id" class="grid scroll-mt-4 gap-2 px-4 py-3">
           <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <p class="min-w-0 text-[15px] font-medium text-ink">{{ t.title }}</p>
             <p class="text-sm text-ink-muted">
@@ -237,19 +241,21 @@ const assign = useMutation({
         </li>
       </ul>
 
-      <form v-if="canWrite" class="mt-4 grid gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-2" novalidate data-testid="ticket-form" @submit.prevent="submitOpen">
-        <h3 class="text-[15px] font-semibold text-ink sm:col-span-2">Abrir chamado</h3>
-        <UiTextField v-model="form.title" label="Título" maxlength="200" class="sm:col-span-2" />
-        <UiTextArea v-model="form.description" label="Descrição do problema" maxlength="2000" class="sm:col-span-2" />
-        <UiSelect v-model="form.channel" label="Recebido por" :options="channelOptions" />
-        <UiSelect v-model="form.priority" label="Prioridade" :options="priorityOptions" />
-        <UiSelect v-model="form.asset" label="Equipamento" :options="assetOptions" class="sm:col-span-2" />
-        <UiTextField v-model="form.next" label="Próxima ação" maxlength="300" />
-        <UiTextField v-model="form.due" label="Data da próxima ação" type="date" />
-        <div class="sm:col-span-2">
-          <UiButton type="submit" :loading="open.isPending.value">Abrir chamado</UiButton>
-        </div>
-      </form>
+      <UiReveal v-if="canWrite" class="mt-4" label="Novo chamado">
+        <form class="grid gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-2" novalidate data-testid="ticket-form" @submit.prevent="submitOpen">
+          <h3 class="text-[15px] font-semibold text-ink sm:col-span-2">Abrir chamado</h3>
+          <UiTextField v-model="form.title" label="Título" maxlength="200" class="sm:col-span-2" />
+          <UiTextArea v-model="form.description" label="Descrição do problema" maxlength="2000" class="sm:col-span-2" />
+          <UiSelect v-model="form.channel" label="Recebido por" :options="channelOptions" />
+          <UiSelect v-model="form.priority" label="Prioridade" :options="priorityOptions" />
+          <UiSelect v-model="form.asset" label="Equipamento" :options="assetOptions" class="sm:col-span-2" />
+          <UiTextField v-model="form.next" label="Próxima ação" maxlength="300" />
+          <UiTextField v-model="form.due" label="Data da próxima ação" type="date" />
+          <div class="sm:col-span-2">
+            <UiButton type="submit" :loading="open.isPending.value">Abrir chamado</UiButton>
+          </div>
+        </form>
+      </UiReveal>
       <UiAlert v-if="failure" tone="danger" class="mt-3">{{ failure }}</UiAlert>
     </template>
   </section>

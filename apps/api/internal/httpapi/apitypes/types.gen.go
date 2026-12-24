@@ -1737,12 +1737,15 @@ type Opportunity struct {
 	LostReason          *string             `json:"lost_reason"`
 	NextAction          *string             `json:"next_action"`
 	NextActionDue       *openapi_types.Date `json:"next_action_due"`
-	OwnerMembershipId   openapi_types.UUID  `json:"owner_membership_id"`
-	OwnerName           string              `json:"owner_name"`
-	Stage               OpportunityStage    `json:"stage"`
-	Title               string              `json:"title"`
-	UpdatedAt           time.Time           `json:"updated_at"`
-	Version             int                 `json:"version"`
+
+	// NextActionOverdue Em aberto e com a data da próxima ação antes de hoje, no fuso da empresa.
+	NextActionOverdue bool               `json:"next_action_overdue"`
+	OwnerMembershipId openapi_types.UUID `json:"owner_membership_id"`
+	OwnerName         string             `json:"owner_name"`
+	Stage             OpportunityStage   `json:"stage"`
+	Title             string             `json:"title"`
+	UpdatedAt         time.Time          `json:"updated_at"`
+	Version           int                `json:"version"`
 }
 
 // OpportunityCreate defines model for OpportunityCreate.
@@ -2004,18 +2007,21 @@ type Problem struct {
 
 // Project defines model for Project.
 type Project struct {
-	Code                  string             `json:"code"`
-	CreatedAt             time.Time          `json:"created_at"`
-	CustomerId            openapi_types.UUID `json:"customer_id"`
-	CustomerName          string             `json:"customer_name"`
-	Id                    openapi_types.UUID `json:"id"`
-	Items                 []ProjectItem      `json:"items"`
-	Name                  string             `json:"name"`
-	OpportunityId         openapi_types.UUID `json:"opportunity_id"`
-	ProposalCode          string             `json:"proposal_code"`
-	ProposalId            openapi_types.UUID `json:"proposal_id"`
-	ProposalVersionNumber int                `json:"proposal_version_number"`
-	Status                ProjectStatus      `json:"status"`
+	Code         string             `json:"code"`
+	CreatedAt    time.Time          `json:"created_at"`
+	CustomerId   openapi_types.UUID `json:"customer_id"`
+	CustomerName string             `json:"customer_name"`
+	Id           openapi_types.UUID `json:"id"`
+
+	// InstallationStatus Estado da instalação mais recente; null enquanto o projeto não tem nenhuma.
+	InstallationStatus    *InstallationStatus `json:"installation_status"`
+	Items                 []ProjectItem       `json:"items"`
+	Name                  string              `json:"name"`
+	OpportunityId         openapi_types.UUID  `json:"opportunity_id"`
+	ProposalCode          string              `json:"proposal_code"`
+	ProposalId            openapi_types.UUID  `json:"proposal_id"`
+	ProposalVersionNumber int                 `json:"proposal_version_number"`
+	Status                ProjectStatus       `json:"status"`
 
 	// TotalCents null para quem tem só escopo de projeto (ADR 0016 H25).
 	TotalCents *int64 `json:"total_cents"`
@@ -2844,6 +2850,9 @@ type ProjectIdPath = openapi_types.UUID
 // ProposalId defines model for ProposalId.
 type ProposalId = openapi_types.UUID
 
+// Search defines model for Search.
+type Search = string
+
 // TemplateId defines model for TemplateId.
 type TemplateId = openapi_types.UUID
 
@@ -2896,6 +2905,9 @@ type PublishChecklistVersionParams struct {
 type ListCustomersParams struct {
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Search Trecho do nome, sem diferenciar maiúscula nem acento (ADR 0047). Só espaços equivale a não buscar.
+	Search *Search `form:"search,omitempty" json:"search,omitempty"`
 }
 
 // CreateCustomerParams defines parameters for CreateCustomer.
@@ -2965,8 +2977,11 @@ type RevokeMemberParams struct {
 
 // ListOpportunitiesParams defines parameters for ListOpportunities.
 type ListOpportunitiesParams struct {
-	Limit      *Limit              `form:"limit,omitempty" json:"limit,omitempty"`
-	Cursor     *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Search Trecho do nome, sem diferenciar maiúscula nem acento (ADR 0047). Só espaços equivale a não buscar.
+	Search     *Search             `form:"search,omitempty" json:"search,omitempty"`
 	Stage      *OpportunityStage   `form:"stage,omitempty" json:"stage,omitempty"`
 	CustomerId *openapi_types.UUID `form:"customer_id,omitempty" json:"customer_id,omitempty"`
 }
@@ -3071,6 +3086,9 @@ type MarkPortalTicketReadParams struct {
 type ListProjectsParams struct {
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Search Trecho do nome, sem diferenciar maiúscula nem acento (ADR 0047). Só espaços equivale a não buscar.
+	Search *Search `form:"search,omitempty" json:"search,omitempty"`
 }
 
 // RegisterProjectAssetParams defines parameters for RegisterProjectAsset.

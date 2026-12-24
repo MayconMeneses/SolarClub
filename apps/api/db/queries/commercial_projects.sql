@@ -27,7 +27,9 @@ SELECT id FROM projects WHERE tenant_id = app_current_tenant() AND proposal_vers
 
 -- name: PrjGet :one
 SELECT j.id, j.code, j.name, j.status, j.customer_id, c.display_name AS customer_name, j.opportunity_id,
-       j.proposal_id, p.code AS proposal_code, v.number AS proposal_version_number, j.total_cents, j.created_at
+       j.proposal_id, p.code AS proposal_code, v.number AS proposal_version_number, j.total_cents, j.created_at,
+       COALESCE((SELECT i.status FROM installations i WHERE i.tenant_id = j.tenant_id AND i.project_id = j.id
+                 ORDER BY i.id DESC LIMIT 1), '')::text AS installation_status
 FROM projects j
 JOIN opportunities o ON o.tenant_id = j.tenant_id AND o.id = j.opportunity_id
 JOIN customers c ON c.tenant_id = j.tenant_id AND c.id = j.customer_id
@@ -40,7 +42,9 @@ WHERE j.tenant_id = app_current_tenant() AND j.id = @id
 
 -- name: PrjList :many
 SELECT j.id, j.code, j.name, j.status, j.customer_id, c.display_name AS customer_name, j.opportunity_id,
-       j.proposal_id, p.code AS proposal_code, v.number AS proposal_version_number, j.total_cents, j.created_at
+       j.proposal_id, p.code AS proposal_code, v.number AS proposal_version_number, j.total_cents, j.created_at,
+       COALESCE((SELECT i.status FROM installations i WHERE i.tenant_id = j.tenant_id AND i.project_id = j.id
+                 ORDER BY i.id DESC LIMIT 1), '')::text AS installation_status
 FROM projects j
 JOIN opportunities o ON o.tenant_id = j.tenant_id AND o.id = j.opportunity_id
 JOIN customers c ON c.tenant_id = j.tenant_id AND c.id = j.customer_id
@@ -50,6 +54,10 @@ WHERE j.tenant_id = app_current_tenant()
   AND (sqlc.narg(owner)::uuid IS NULL OR o.owner_membership_id = sqlc.narg(owner)::uuid)
   AND (sqlc.narg(member)::uuid IS NULL OR EXISTS (SELECT 1 FROM project_members pm
        WHERE pm.tenant_id = j.tenant_id AND pm.project_id = j.id AND pm.membership_id = sqlc.narg(member)::uuid))
+  AND (sqlc.narg(search)::text IS NULL
+       OR position(search_fold(sqlc.narg(search)::text) IN search_fold(j.code)) > 0
+       OR position(search_fold(sqlc.narg(search)::text) IN search_fold(j.name)) > 0
+       OR position(search_fold(sqlc.narg(search)::text) IN search_fold(c.display_name)) > 0)
   AND (sqlc.narg(after_id)::uuid IS NULL OR j.id > sqlc.narg(after_id)::uuid)
 ORDER BY j.id
 LIMIT @page_size;

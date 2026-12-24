@@ -394,6 +394,10 @@ Release 4, revisão de segurança e regressão (ADR 0030, sem migration): feita 
 - Visitas de pós-venda na agenda de campo e no Início, com equipe, filtro por pessoa e aviso de mesmo horário: feito (ADR
   0045, contrato 0.30.0, sem migration). Fica para depois: vistoria na agenda e aviso ao preencher o agendamento.
 
+### Dez melhorias de uso — 2026-12-23 (ADR 0046 a 0049, migrations 00038 e 00039, contrato 0.31.0)
+- Foto do local pela equipe de campo, atalhos e formulários recolhidos no projeto, busca nas listas, etapa e atraso nas
+  listas, contatos tocáveis, "Responder" no portal e proposta para imprimir. Evidência no CHANGELOG.
+
 ### Foto no chamado — 2026-12-10 (ADR 0033, migration 00033)
 - Feito: o cliente anexa fotos ao chamado; a equipe baixa pela conversa. Evidência no CHANGELOG.
 - Metadados (EXIF) da foto do chamado: resolvido no ADR 0034.

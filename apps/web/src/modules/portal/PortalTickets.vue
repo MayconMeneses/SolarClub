@@ -216,15 +216,16 @@ function submitReply(t: Ticket) {
             <p class="whitespace-pre-line break-words text-[15px] text-ink">{{ m.body }}</p>
           </li>
         </ul>
-        <PortalPhotos :ticket="t" @changed="refresh" />
-        <form v-if="t.status !== 'resolved'" class="grid gap-2" novalidate @submit.prevent="submitReply(t)">
-          <UiTextArea :model-value="replies[t.id] ?? ''" label="Escrever mensagem" maxlength="2000" @update:model-value="(v) => (replies[t.id] = v ?? '')" />
-          <UiAlert v-if="replyFailure[t.id]" tone="danger">{{ replyFailure[t.id] }}</UiAlert>
-          <div>
-            <UiButton type="submit" size="sm" variant="secondary" :aria-label="`Enviar mensagem em ${t.title}`" :loading="reply.isPending.value && reply.variables.value?.id === t.id">Enviar mensagem</UiButton>
-          </div>
-        </form>
-        <template v-else>
+        <PortalPhotos :ticket="t" @changed="refresh">
+          <form class="grid gap-2" novalidate @submit.prevent="submitReply(t)">
+            <UiTextArea :model-value="replies[t.id] ?? ''" label="Escrever mensagem" maxlength="2000" @update:model-value="(v) => (replies[t.id] = v ?? '')" />
+            <UiAlert v-if="replyFailure[t.id]" tone="danger">{{ replyFailure[t.id] }}</UiAlert>
+            <div>
+              <UiButton type="submit" size="sm" variant="secondary" :aria-label="`Enviar mensagem em ${t.title}`" :loading="reply.isPending.value && reply.variables.value?.id === t.id">Enviar mensagem</UiButton>
+            </div>
+          </form>
+        </PortalPhotos>
+        <template v-if="t.status === 'resolved'">
           <p class="text-sm text-ink-muted">Chamado resolvido. Se o problema voltar, abra um novo.</p>
           <p v-if="t.rating" class="break-words text-sm text-ink" data-testid="portal-ticket-rating">
             Sua avaliação: {{ t.rating.score }} de 5<template v-if="t.rating.comment"> · “{{ t.rating.comment }}”</template>

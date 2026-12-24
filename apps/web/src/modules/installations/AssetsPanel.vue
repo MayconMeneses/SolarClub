@@ -6,6 +6,7 @@ import { useSession } from '@/shared/session/session'
 import { useSessionStore } from '@/shared/session/store'
 import UiAlert from '@/shared/ui/UiAlert.vue'
 import UiButton from '@/shared/ui/UiButton.vue'
+import UiReveal from '@/shared/ui/UiReveal.vue'
 import UiConfirmDialog from '@/shared/ui/UiConfirmDialog.vue'
 import UiTextField from '@/shared/ui/UiTextField.vue'
 import { commercialError } from '@/modules/commercial/errors'
@@ -166,18 +167,20 @@ const inputCls = 'h-11 w-full rounded-md border border-border-strong bg-surface 
         <UiTextField v-model="voidReason" label="Motivo para anular" maxlength="500" hint="Use para registro feito por engano. O registro continua guardado." />
       </div>
 
-      <form v-if="canWrite" class="mt-4 grid gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-[10rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end" novalidate data-testid="asset-form" @submit.prevent="submit">
-        <div class="grid gap-1.5">
-          <label for="asset-kind" class="text-sm font-medium text-ink">Tipo</label>
-          <select id="asset-kind" v-model="form.kind" :class="inputCls">
-            <option v-for="(label, key) in kindLabel" :key="key" :value="key">{{ label }}</option>
-          </select>
-        </div>
-        <UiTextField v-model="form.manufacturer" label="Fabricante" maxlength="120" />
-        <UiTextField v-model="form.model" label="Modelo" maxlength="120" />
-        <UiTextField v-model="form.serial" label="Nº de série" maxlength="80" autocomplete="off" />
-        <UiButton type="submit" :loading="register.isPending.value">Registrar</UiButton>
-      </form>
+      <UiReveal v-if="canWrite" class="mt-4" label="Adicionar equipamento">
+        <form class="grid gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-[10rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end" novalidate data-testid="asset-form" @submit.prevent="submit">
+          <div class="grid gap-1.5">
+            <label for="asset-kind" class="text-sm font-medium text-ink">Tipo</label>
+            <select id="asset-kind" v-model="form.kind" :class="inputCls">
+              <option v-for="(label, key) in kindLabel" :key="key" :value="key">{{ label }}</option>
+            </select>
+          </div>
+          <UiTextField v-model="form.manufacturer" label="Fabricante" maxlength="120" />
+          <UiTextField v-model="form.model" label="Modelo" maxlength="120" />
+          <UiTextField v-model="form.serial" label="Nº de série" maxlength="80" autocomplete="off" />
+          <UiButton type="submit" :loading="register.isPending.value">Registrar</UiButton>
+        </form>
+      </UiReveal>
       <UiAlert v-if="failure" tone="danger" class="mt-3">{{ failure }}</UiAlert>
 
       <details v-if="history.length" class="mt-4" data-testid="assets-history">

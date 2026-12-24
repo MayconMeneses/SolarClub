@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
+import { reveal } from './reveal'
 
 // Caminho comercial provisório (ADR 0011): cliente → lead → proposta → envio → aceite → projeto, pela tela, com o
 // vendedor Vitor (empresa Alfa, escopo "self"). Gate do Release 1 parcial: versão, itens e valores; documentos
@@ -394,12 +395,14 @@ test('engenharia vinculada vê o projeto sem valores, acompanha pendência e nã
   await owner.getByRole('button', { name: seed.tenantAName }).click()
   await expect(owner.getByRole('heading', { level: 1, name: seed.tenantAName })).toBeVisible()
   await owner.goto(projectUrl)
+  await reveal(owner, 'Vincular alguém')
   await owner.getByLabel('Vincular pessoa').selectOption({ label: 'Eva Engenharia' })
   await owner.getByRole('button', { name: 'Vincular', exact: true }).click()
   await expect(owner.getByTestId('project-members')).toContainText('Eva Engenharia')
   await axe(owner, 'projeto com equipe', testInfo.project.name)
 
   // Custos (ADR 0018): origem documental exige número; estimado → comprometido → pago; totais por estado.
+  await reveal(owner, 'Adicionar custo')
   const costForm = owner.getByTestId('cost-form')
   await costForm.getByLabel('Novo custo').fill('Inversor 8 kW (compra)')
   await costForm.getByLabel('Valor (R$)').fill('5.200,00')
@@ -447,6 +450,7 @@ test('engenharia vinculada vê o projeto sem valores, acompanha pendência e nã
   await expect(eng.getByRole('heading', { name: 'Custos' })).toHaveCount(0)
 
   // Pendência com a distribuidora (ADR 0017): próxima ação obrigatória, protocolo ao aguardar, atrasada aparece em Projetos.
+  await reveal(eng, 'Adicionar pendência')
   const pendingForm = eng.getByTestId('pending-form')
   await pendingForm.getByLabel('Nova pendência').fill(`Parecer de acesso ${tag}`)
   await pendingForm.getByRole('button', { name: 'Criar pendência' }).click()
@@ -465,6 +469,7 @@ test('engenharia vinculada vê o projeto sem valores, acompanha pendência e nã
   await pendings.getByRole('button', { name: 'Salvar' }).click()
   await expect(pendings).toContainText(`protocolo PROT-${tag}`)
   await expect(pendings).toContainText('Aguardando terceiro')
+  await reveal(eng, 'Informar aprovação')
   const factForm = eng.getByTestId('fact-form')
   await factForm.getByLabel('Data da aprovação').fill(isoInDays(-1))
   await factForm.getByLabel('Número do protocolo').fill(`PROT-${tag}`)
@@ -485,6 +490,7 @@ test('engenharia vinculada vê o projeto sem valores, acompanha pendência e nã
   await sched.getByRole('button', { name: 'Agendar' }).click()
   await expect(eng.getByTestId('surveys-list')).toContainText('Agendada')
   // Checklist ligado à vistoria (ADR 0022): sem ele concluído, a vistoria não fica realizada.
+  await reveal(eng, 'Novo checklist')
   const apply = eng.getByTestId('checklist-apply')
   await apply.getByLabel('Modelo de checklist').selectOption({ label: `Vistoria ${tag} (versão 1)` })
   await apply.getByLabel('Ligar à vistoria (opcional)').selectOption({ index: 1 })
@@ -492,6 +498,7 @@ test('engenharia vinculada vê o projeto sem valores, acompanha pendência e nã
   await expect(eng.getByTestId('checklist-open')).toContainText(`Vistoria ${tag} · versão 1 · Aberto`)
   // Foto da vistoria (ADR 0020): a engenharia envia pelo projeto, só imagem; passa pela verificação do worker.
   await expect(eng.getByLabel('Tipo de documento')).toHaveCount(0)
+  await reveal(eng, 'Adicionar foto do local')
   await eng.getByLabel('Foto da vistoria (JPG ou PNG, até 20 MB)').setInputFiles({
     name: 'telhado.png',
     mimeType: 'image/png',
@@ -616,6 +623,7 @@ test('instalação: equipe, agenda, conclusão barrada sem checklist e exceção
   await owner.getByRole('button', { name: seed.tenantAName }).click()
   await expect(owner.getByRole('heading', { level: 1, name: seed.tenantAName })).toBeVisible()
   await owner.goto(projectUrl)
+  await reveal(owner, 'Vincular alguém')
   await owner.getByLabel('Vincular pessoa').selectOption({ label: 'Eva Engenharia' })
   await owner.getByRole('button', { name: 'Vincular', exact: true }).click()
   await expect(owner.getByTestId('project-members')).toContainText('Eva Engenharia')
@@ -626,6 +634,7 @@ test('instalação: equipe, agenda, conclusão barrada sem checklist e exceção
   await expect(inst.getByTestId('installation-status')).toHaveText('Planejada')
   await inst.getByRole('button', { name: 'Confirmar equipe' }).click()
   await expect(inst.getByText('Inclua pelo menos uma pessoa na equipe antes de confirmar.')).toBeVisible()
+  await reveal(owner, 'Adicionar pessoa à equipe')
   await inst.getByLabel('Incluir na equipe (pessoas vinculadas ao projeto)').selectOption({ label: 'Eva Engenharia' })
   await inst.getByRole('button', { name: 'Incluir', exact: true }).click()
   await expect(inst.getByTestId('installation-team')).toContainText('Eva Engenharia')
@@ -635,6 +644,7 @@ test('instalação: equipe, agenda, conclusão barrada sem checklist e exceção
   await expect(inst.getByText(/Material conferido em .* por Ana/)).toBeVisible()
   await inst.getByRole('button', { name: 'Iniciar em campo' }).click()
   await expect(inst.getByTestId('installation-status')).toHaveText('Em campo')
+  await reveal(owner, 'Adicionar dia de campo')
   await inst.getByLabel('Dia de campo').fill(isoInDays(2))
   await inst.getByLabel('Período').selectOption({ label: 'Manhã' })
   await inst.getByLabel('Observação (opcional)').fill(`Levar escada ${tag}`)
@@ -656,6 +666,7 @@ test('instalação: equipe, agenda, conclusão barrada sem checklist e exceção
   await engCtx.close()
 
   // Equipamentos (ADR 0024): serial registrado; troca guarda o anterior no histórico, com motivo.
+  await reveal(owner, 'Adicionar equipamento')
   const assetForm = owner.getByTestId('asset-form')
   await assetForm.getByLabel('Tipo').selectOption({ label: 'Inversor' })
   await assetForm.getByLabel('Fabricante').fill('Fabricante Sintético')
@@ -711,6 +722,7 @@ test('chamado de pós-venda: abertura com equipamento, triagem, responsável, re
   await expect(owner.getByRole('heading', { level: 1, name: seed.tenantAName })).toBeVisible()
   await owner.goto(projectUrl)
 
+  await reveal(owner, 'Adicionar equipamento')
   const assetForm = owner.getByTestId('asset-form')
   await assetForm.getByLabel('Tipo').selectOption({ label: 'Inversor' })
   await assetForm.getByLabel('Fabricante').fill('Fabricante Sintético')
@@ -721,6 +733,7 @@ test('chamado de pós-venda: abertura com equipamento, triagem, responsável, re
 
   // Abertura: campos obrigatórios; equipamento instalado do projeto.
   const title = `Inversor desligando ${tag}`
+  await reveal(owner, 'Novo chamado')
   const form = owner.getByTestId('ticket-form')
   await form.getByRole('button', { name: 'Abrir chamado' }).click()
   await expect(owner.getByText('Informe título, descrição, próxima ação e a data dela.')).toBeVisible()
@@ -740,7 +753,7 @@ test('chamado de pós-venda: abertura com equipamento, triagem, responsável, re
   await widths(owner, 'chamados do projeto', testInfo.project.name)
 
   // Aparece na lista geral enquanto ativo.
-  await owner.getByRole('link', { name: 'Chamados' }).click()
+  await owner.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Chamados' }).click()
   await expect(owner.getByRole('heading', { level: 1, name: 'Chamados de pós-venda' })).toBeVisible()
   await expect(owner.getByTestId('tickets-active')).toContainText(title)
   await axe(owner, 'chamados ativos', testInfo.project.name)
@@ -768,6 +781,7 @@ test('chamado de pós-venda: abertura com equipamento, triagem, responsável, re
 
   // Ordem de serviço (ADR 0027): agendar, não resolver com ela aberta, executar e concluir com o resultado.
   const wos = owner.getByTestId(`work-orders-${title}`)
+  await reveal(owner, `Nova ordem de serviço: ${title}`)
   const woForm = owner.getByTestId(`work-order-form-${title}`)
   await woForm.getByRole('button', { name: 'Agendar ordem de serviço' }).click()
   await expect(owner.getByText('Informe técnico, data e o serviço a fazer.')).toBeVisible()
@@ -789,7 +803,8 @@ test('chamado de pós-venda: abertura com equipamento, triagem, responsável, re
   await axe(owner, 'agenda com visita de pós-venda', testInfo.project.name)
   await widths(owner, 'agenda com visita de pós-venda', testInfo.project.name)
   await visit.click()
-  await expect(owner).toHaveURL(projectUrl)
+  // Abre o projeto já no chamado da visita.
+  await expect(owner).toHaveURL((u) => u.pathname === new URL(projectUrl).pathname && u.hash.startsWith('#chamado-'))
   await save('Resolvido', () => edit.getByLabel('Resolução').fill('Antes da visita'))
   await expect(owner.getByText('Conclua ou cancele as ordens de serviço antes de resolver o chamado.')).toBeVisible()
   await edit.getByRole('button', { name: 'Desistir' }).click()
@@ -826,7 +841,7 @@ test('chamado de pós-venda: abertura com equipamento, triagem, responsável, re
   await expect(list).toContainText('Triado por telefone')
 
   // Fechado sai da lista geral.
-  await owner.getByRole('link', { name: 'Chamados' }).click()
+  await owner.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Chamados' }).click()
   await expect(owner.getByRole('heading', { level: 1, name: 'Chamados de pós-venda' })).toBeVisible()
   await expect(owner.getByText(title)).toHaveCount(0)
   await ownerCtx.close()

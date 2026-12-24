@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Plataforma SaaS para integradoras solares — API
-  version: 0.30.0
+  version: 0.31.0
   summary: Identidade, sessão, tenant, membros e comercial provisório (Fase 4, ADR 0011).
   description: |
     Contrato-fonte da API (contract-first). Rotas registradas no servidor e respostas reais são verificadas
@@ -279,6 +279,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Search"
       responses:
         "200":
           description: Página de clientes.
@@ -421,6 +422,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Search"
         - name: stage
           in: query
           schema: { $ref: "#/components/schemas/OpportunityStage" }
@@ -772,6 +774,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Search"
       responses:
         "200":
           description: Página de projetos (sem itens).
@@ -3250,6 +3253,11 @@ components:
       name: cursor
       in: query
       schema: { type: string, format: uuid }
+    Search:
+      name: search
+      in: query
+      description: Trecho do nome, sem diferenciar maiúscula nem acento (ADR 0047). Só espaços equivale a não buscar.
+      schema: { type: string, maxLength: 100 }
     CustomerId:
       name: customerId
       in: path
@@ -3480,7 +3488,8 @@ components:
     Opportunity:
       type: object
       required: [id, customer_id, customer_name, owner_membership_id, owner_name, title, stage,
-        estimated_value_cents, next_action, next_action_due, lost_reason, closed_at, version, created_at, updated_at]
+        estimated_value_cents, next_action, next_action_due, next_action_overdue, lost_reason, closed_at, version,
+        created_at, updated_at]
       additionalProperties: false
       properties:
         id: { type: string, format: uuid }
@@ -3493,6 +3502,7 @@ components:
         estimated_value_cents: { type: [integer, "null"], format: int64 }
         next_action: { type: [string, "null"] }
         next_action_due: { type: [string, "null"], format: date }
+        next_action_overdue: { type: boolean, description: "Em aberto e com a data da próxima ação antes de hoje, no fuso da empresa." }
         lost_reason: { type: [string, "null"] }
         closed_at: { type: [string, "null"], format: date-time }
         version: { type: integer }
@@ -3672,7 +3682,7 @@ components:
     Project:
       type: object
       required: [id, code, name, status, customer_id, customer_name, opportunity_id, proposal_id, proposal_code,
-        proposal_version_number, total_cents, items, created_at]
+        proposal_version_number, total_cents, installation_status, items, created_at]
       additionalProperties: false
       properties:
         id: { type: string, format: uuid }
@@ -3686,6 +3696,11 @@ components:
         proposal_code: { type: string }
         proposal_version_number: { type: integer }
         total_cents: { type: [integer, "null"], format: int64, description: "null para quem tem só escopo de projeto (ADR 0016 H25)." }
+        installation_status:
+          description: Estado da instalação mais recente; null enquanto o projeto não tem nenhuma.
+          oneOf:
+            - $ref: "#/components/schemas/InstallationStatus"
+            - type: "null"
         items: { type: array, items: { $ref: "#/components/schemas/ProjectItem" } }
         created_at: { type: string, format: date-time }
     ProjectPage:

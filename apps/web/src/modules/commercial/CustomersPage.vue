@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useInfiniteQuery, useMutation } from '@tanstack/vue-query'
+import { keepPreviousData, useInfiniteQuery, useMutation } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, ApiError, call, type Customer } from '@/shared/api/client'
@@ -7,6 +7,7 @@ import { useSession } from '@/shared/session/session'
 import { useSessionStore } from '@/shared/session/store'
 import UiAlert from '@/shared/ui/UiAlert.vue'
 import UiButton from '@/shared/ui/UiButton.vue'
+import UiSearch from '@/shared/ui/UiSearch.vue'
 import UiSelect from '@/shared/ui/UiSelect.vue'
 import UiTextField from '@/shared/ui/UiTextField.vue'
 import { commercialError } from './errors'
@@ -17,13 +18,15 @@ const router = useRouter()
 const allowed = computed(() => canWork('customer.record.read'))
 const canWrite = computed(() => canWork('customer.record.write'))
 
+const search = ref('')
 const customers = useInfiniteQuery({
-  queryKey: ['customers'],
+  queryKey: ['customers', 'list', search],
   enabled: allowed,
   initialPageParam: undefined as string | undefined,
   queryFn: ({ pageParam }) =>
-    call(() => api.GET('/api/v1/customers', { params: { query: { limit: 50, ...(pageParam ? { cursor: pageParam } : {}) } } })),
+    call(() => api.GET('/api/v1/customers', { params: { query: { limit: 50, ...(pageParam ? { cursor: pageParam } : {}), ...(search.value ? { search: search.value } : {}) } } })),
   getNextPageParam: (last) => last.next_cursor ?? undefined,
+  placeholderData: keepPreviousData, // a lista não some enquanto a busca responde
 })
 const rows = computed(() => customers.data.value?.pages.flatMap((p) => p.items) ?? [])
 const forbidden = computed(() => !allowed.value || (customers.error.value instanceof ApiError && customers.error.value.status === 403))
@@ -61,11 +64,13 @@ function submit() {
         <UiAlert v-if="create.isError.value" tone="danger" class="sm:col-span-3">{{ commercialError(create.error.value) }}</UiAlert>
       </form>
 
-      <p v-if="customers.isPending.value" class="mt-6 text-ink-muted" role="status">Carregando clientes…</p>
+      <UiSearch v-model="search" label="Buscar por cliente ou contato" class="mt-6 max-w-md" />
+      <p v-if="customers.isPending.value || (customers.isPlaceholderData.value && !rows.length)" class="mt-6 text-ink-muted" role="status">Carregando clientes…</p>
       <UiAlert v-else-if="customers.isError.value" tone="danger" class="mt-6">
         Não foi possível carregar os clientes.
         <button type="button" class="ml-1 font-medium underline" @click="customers.refetch()">Tentar de novo</button>
       </UiAlert>
+      <p v-else-if="rows.length === 0 && search" class="mt-6 text-ink-muted" role="status">Nenhum cliente encontrado para “{{ search }}”.</p>
       <p v-else-if="rows.length === 0" class="mt-6 text-ink-muted">Nenhum cliente ainda. Cadastre o primeiro acima.</p>
       <ul v-else class="mt-6 divide-y divide-border rounded-lg border border-border bg-surface" data-testid="customers-list">
         <li v-for="c in rows" :key="c.id">

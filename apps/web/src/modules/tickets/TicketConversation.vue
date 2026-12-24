@@ -6,6 +6,7 @@ import { api, ApiError, call, type Ticket } from '@/shared/api/client'
 import { useSessionStore } from '@/shared/session/store'
 import UiAlert from '@/shared/ui/UiAlert.vue'
 import UiButton from '@/shared/ui/UiButton.vue'
+import UiReveal from '@/shared/ui/UiReveal.vue'
 import UiTextArea from '@/shared/ui/UiTextArea.vue'
 import { isClosed, ticketError } from './labels'
 import TicketPhotoList from './TicketPhotoList.vue'
@@ -74,20 +75,24 @@ function submit() {
       </li>
     </ul>
     <TicketPhotoList :title="ticket.title" :photos="ticket.photos" :link="photoLink" viewer="staff" />
-    <TicketPhotoUpload
-      v-if="canWrite && !isClosed(ticket.status) && staffPhotos < 5"
-      :title="ticket.title"
-      label="Foto para o cliente"
-      :intent="photoIntent"
-      :complete="photoComplete"
-      :error-text="staffPhotoError"
-      @changed="emit('changed')"
-    />
-    <form v-if="canWrite && !isClosed(ticket.status)" class="grid gap-2" novalidate @submit.prevent="submit">
-      <UiTextArea v-model="text" label="Resposta ao cliente" maxlength="2000" />
-      <p class="text-xs text-ink-muted">O cliente lê esta resposta no portal. Observações e resolução continuam só da equipe: conte o desfecho aqui antes de resolver.</p>
-      <div><UiButton type="submit" size="sm" :loading="send.isPending.value">Enviar ao cliente</UiButton></div>
-    </form>
+    <UiReveal v-if="canWrite && !isClosed(ticket.status)" label="Responder ao cliente" :context="ticket.title">
+      <div class="grid gap-4">
+        <form class="grid gap-2" novalidate @submit.prevent="submit">
+          <UiTextArea v-model="text" label="Resposta ao cliente" maxlength="2000" />
+          <p class="text-xs text-ink-muted">O cliente lê esta resposta no portal. Observações e resolução continuam só da equipe: conte o desfecho aqui antes de resolver.</p>
+          <div><UiButton type="submit" size="sm" :loading="send.isPending.value">Enviar ao cliente</UiButton></div>
+        </form>
+        <TicketPhotoUpload
+          v-if="staffPhotos < 5"
+          :title="ticket.title"
+          label="Foto para o cliente"
+          :intent="photoIntent"
+          :complete="photoComplete"
+          :error-text="staffPhotoError"
+          @changed="emit('changed')"
+        />
+      </div>
+    </UiReveal>
     <UiAlert v-if="failure" tone="danger">{{ failure }}</UiAlert>
   </section>
 </template>

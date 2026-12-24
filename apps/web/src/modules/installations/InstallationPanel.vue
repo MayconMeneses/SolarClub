@@ -6,6 +6,7 @@ import { useSession } from '@/shared/session/session'
 import { useSessionStore } from '@/shared/session/store'
 import UiAlert from '@/shared/ui/UiAlert.vue'
 import UiButton from '@/shared/ui/UiButton.vue'
+import UiReveal from '@/shared/ui/UiReveal.vue'
 import UiConfirmDialog from '@/shared/ui/UiConfirmDialog.vue'
 import UiTextArea from '@/shared/ui/UiTextArea.vue'
 import UiTextField from '@/shared/ui/UiTextField.vue'
@@ -188,16 +189,18 @@ const busy = computed(() => move.isPending.value || team.isPending.value || visi
               </UiButton>
             </li>
           </ul>
-          <div v-if="canWrite" class="mt-2 flex flex-wrap items-end gap-2">
-            <div class="grid min-w-[14rem] gap-1.5">
-              <label for="team-member" class="text-sm font-medium text-ink">Incluir na equipe (pessoas vinculadas ao projeto)</label>
-              <select id="team-member" v-model="chosen" :class="inputCls">
-                <option value="">Escolha</option>
-                <option v-for="m in candidates" :key="m.membership_id" :value="m.membership_id">{{ m.display_name }}</option>
-              </select>
+          <UiReveal v-if="canWrite" class="mt-2" label="Adicionar pessoa à equipe">
+            <div class="flex flex-wrap items-end gap-2">
+              <div class="grid min-w-[14rem] gap-1.5">
+                <label for="team-member" class="text-sm font-medium text-ink">Incluir na equipe (pessoas vinculadas ao projeto)</label>
+                <select id="team-member" v-model="chosen" :class="inputCls">
+                  <option value="">Escolha</option>
+                  <option v-for="m in candidates" :key="m.membership_id" :value="m.membership_id">{{ m.display_name }}</option>
+                </select>
+              </div>
+              <UiButton size="sm" variant="secondary" :disabled="!chosen || busy" @click="team.mutate({ i: active, member: chosen, add: true })">Incluir</UiButton>
             </div>
-            <UiButton size="sm" variant="secondary" :disabled="!chosen || busy" @click="team.mutate({ i: active, member: chosen, add: true })">Incluir</UiButton>
-          </div>
+          </UiReveal>
         </div>
 
         <div>
@@ -211,17 +214,19 @@ const busy = computed(() => move.isPending.value || team.isPending.value || visi
               </UiButton>
             </li>
           </ul>
-          <form v-if="canWrite" class="mt-2 grid gap-2 sm:grid-cols-[10rem_10rem_minmax(0,1fr)_auto] sm:items-end" novalidate @submit.prevent="visitDate && visit.mutate(active)">
-            <UiTextField v-model="visitDate" label="Dia de campo" type="date" />
-            <div class="grid gap-1.5">
-              <label for="visit-period" class="text-sm font-medium text-ink">Período</label>
-              <select id="visit-period" v-model="visitPeriod" :class="inputCls">
-                <option v-for="(label, key) in periodLabel" :key="key" :value="key">{{ label }}</option>
-              </select>
-            </div>
-            <UiTextField v-model="visitNotes" label="Observação (opcional)" maxlength="500" />
-            <UiButton type="submit" size="sm" variant="secondary" :disabled="!visitDate" :loading="visit.isPending.value">Agendar dia</UiButton>
-          </form>
+          <UiReveal v-if="canWrite" class="mt-2" label="Adicionar dia de campo">
+            <form class="grid gap-2 sm:grid-cols-[10rem_10rem_minmax(0,1fr)_auto] sm:items-end" novalidate @submit.prevent="visitDate && visit.mutate(active)">
+              <UiTextField v-model="visitDate" label="Dia de campo" type="date" />
+              <div class="grid gap-1.5">
+                <label for="visit-period" class="text-sm font-medium text-ink">Período</label>
+                <select id="visit-period" v-model="visitPeriod" :class="inputCls">
+                  <option v-for="(label, key) in periodLabel" :key="key" :value="key">{{ label }}</option>
+                </select>
+              </div>
+              <UiTextField v-model="visitNotes" label="Observação (opcional)" maxlength="500" />
+              <UiButton type="submit" size="sm" variant="secondary" :disabled="!visitDate" :loading="visit.isPending.value">Agendar dia</UiButton>
+            </form>
+          </UiReveal>
         </div>
 
         <div v-if="canWrite" class="grid gap-3">
@@ -237,10 +242,12 @@ const busy = computed(() => move.isPending.value || team.isPending.value || visi
             <div class="min-w-[16rem] flex-1"><UiTextField v-model="blockReason" label="Motivo do bloqueio" maxlength="500" /></div>
             <UiButton type="submit" variant="secondary" size="sm">Bloquear</UiButton>
           </form>
-          <form class="flex flex-wrap items-end gap-2" novalidate @submit.prevent="askCancel">
-            <div class="min-w-[16rem] flex-1"><UiTextField v-model="cancelReason" label="Motivo do cancelamento" maxlength="500" /></div>
-            <UiButton type="submit" variant="secondary" size="sm">Cancelar instalação</UiButton>
-          </form>
+          <UiReveal label="Cancelar esta instalação">
+            <form class="flex flex-wrap items-end gap-2" novalidate @submit.prevent="askCancel">
+              <div class="min-w-[16rem] flex-1"><UiTextField v-model="cancelReason" label="Motivo do cancelamento" maxlength="500" /></div>
+              <UiButton type="submit" variant="secondary" size="sm">Cancelar instalação</UiButton>
+            </form>
+          </UiReveal>
         </div>
         <form v-if="canException && (active.status === 'in_field' || active.status === 'blocked')" class="grid gap-2 rounded-md border border-border p-3" novalidate data-testid="installation-exception" @submit.prevent="askException">
           <p class="text-sm text-ink-muted">Exceção autorizada: conclui sem checklist concluído. Fica registrada com o seu nome e o motivo.</p>

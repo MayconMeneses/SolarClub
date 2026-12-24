@@ -11,6 +11,8 @@ export interface AgendaRow {
   projectId: string
   projectCode: string
   projectName: string
+  /** Ponto do projeto que a linha abre: a instalação ou o próprio chamado. */
+  hash: string
   status: string
   /** Observação do dia de campo ou título do chamado. */
   detail: string | null
@@ -27,11 +29,11 @@ export function agendaRows(agenda: Agenda | undefined): AgendaRow[] {
   const rows: AgendaRow[] = [
     ...agenda.items.map((e) => ({
       key: `i-${e.visit_id}`, kind: 'Instalação', date: e.visit_date, period: e.period, projectId: e.project_id, projectCode: e.project_code,
-      projectName: e.project_name, status: statusLabel[e.installation_status], detail: e.notes, people: e.team, clashes: [],
+      projectName: e.project_name, hash: '#instalacao', status: statusLabel[e.installation_status], detail: e.notes, people: e.team, clashes: [],
     })),
     ...agenda.work_orders.map((w) => ({
       key: `w-${w.id}`, kind: 'Visita de pós-venda', date: w.scheduled_date, period: w.period, projectId: w.project_id, projectCode: w.project_code,
-      projectName: w.project_name, status: workOrderStatusLabel[w.status], detail: w.ticket_title, people: [w.technician], clashes: [],
+      projectName: w.project_name, hash: `#chamado-${w.ticket_id}`, status: workOrderStatusLabel[w.status], detail: w.ticket_title, people: [w.technician], clashes: [],
     })),
   ]
   rows.sort((a, b) => a.date.localeCompare(b.date) || periodOrder[a.period] - periodOrder[b.period] || a.projectCode.localeCompare(b.projectCode))

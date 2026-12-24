@@ -32,6 +32,7 @@ describe('agenda com visitas de pós-venda (ADR 0045)', () => {
     const [i, w] = rows([inst('a', '2030-02-03', 'morning', 'P1')], [visit('b', '2030-02-04', 'morning', 'P2')])
     expect([i?.kind, i?.status, i?.detail]).toEqual(['Instalação', 'Planejada', null])
     expect([w?.kind, w?.status, w?.detail]).toEqual(['Visita de pós-venda', 'Agendada', 'Chamado b'])
+    expect([i?.hash, w?.hash]).toEqual(['#instalacao', '#chamado-t-b'])
   })
 
   it('avisa a mesma pessoa em dois projetos no mesmo horário, nas duas linhas', () =>

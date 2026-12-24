@@ -49,7 +49,7 @@ const days = computed(() => {
           <h2 class="text-lg font-semibold text-ink">{{ formatDate(day) }}</h2>
           <ul class="mt-2 divide-y divide-border rounded-lg border border-border bg-surface">
             <li v-for="r in entries" :key="r.key">
-              <RouterLink :to="{ name: 'project', params: { id: r.projectId } }" class="grid gap-0.5 px-4 py-3 hover:bg-surface-muted">
+              <RouterLink :to="{ name: 'project', params: { id: r.projectId }, hash: r.hash }" class="grid gap-0.5 px-4 py-3 hover:bg-surface-muted">
                 <span class="break-words font-medium text-ink">{{ periodLabel[r.period] }} · {{ r.projectCode }} · {{ r.projectName }}</span>
                 <span class="break-words text-sm text-ink-muted">{{ r.kind }} · {{ r.status }}<template v-if="r.detail"> · {{ r.detail }}</template></span>
                 <span class="break-words text-sm text-ink-muted">{{ r.people.length ? r.people.map((p) => p.name).join(', ') : 'Sem equipe definida' }}</span>

@@ -25,6 +25,10 @@ func (h *Handlers) listCustomers(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	search, ok := searchParam(w, r)
+	if !ok {
+		return
+	}
 	ev := audit.Event{Action: "customer.record.list", ResourceType: "customer"}
 	out := apitypes.CustomerPage{Items: []apitypes.Customer{}}
 	err := database.InTenantTx(r.Context(), h.Pool, *p.TenantID, p.UserID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
@@ -32,7 +36,7 @@ func (h *Handlers) listCustomers(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		rows, err := q.CrmListCustomers(ctx, dbgen.CrmListCustomersParams{Owner: a.owner(), AfterID: after, PageSize: int32(limit + 1)})
+		rows, err := q.CrmListCustomers(ctx, dbgen.CrmListCustomersParams{Owner: a.owner(), Search: search, AfterID: after, PageSize: int32(limit + 1)})
 		if err != nil {
 			return err
 		}

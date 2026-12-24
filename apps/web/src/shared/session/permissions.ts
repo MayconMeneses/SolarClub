@@ -27,6 +27,7 @@ const labels: Record<string, string> = {
   'project.pending.write': 'Acompanhar pendências e protocolos do projeto',
   'project.fact.record': 'Registrar aprovação da distribuidora',
   'project.cost.write': 'Registrar e acompanhar custos do projeto',
+  'project.site_photo.write': 'Enviar e ver fotos do local do projeto',
   'project.site.write': 'Cadastrar local e unidade consumidora do projeto',
   'project.survey.write': 'Agendar e registrar vistoria',
   'checklist.template.manage': 'Escrever e publicar modelos de checklist',

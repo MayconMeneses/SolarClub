@@ -68,7 +68,7 @@ const data = computed(() => summary.data.value)
         <h3 class="mb-2 text-sm font-medium text-ink">Mais recentes</h3>
         <ul class="divide-y divide-border rounded-lg border border-border bg-surface" data-testid="ticket-ratings-items">
           <li v-for="i in data.items" :key="i.ticket_id">
-            <RouterLink :to="{ name: 'project', params: { id: i.project_id } }" class="grid gap-1 px-4 py-3 hover:bg-surface-muted">
+            <RouterLink :to="{ name: 'project', params: { id: i.project_id }, hash: `#chamado-${i.ticket_id}` }" class="grid gap-1 px-4 py-3 hover:bg-surface-muted">
               <span class="flex flex-wrap items-baseline justify-between gap-x-4">
                 <span class="min-w-0 break-words font-medium text-ink">{{ i.title }}</span>
                 <span class="text-sm text-ink">Nota {{ i.score }} de 5</span>

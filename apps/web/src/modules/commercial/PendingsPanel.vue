@@ -7,6 +7,7 @@ import { useSession } from '@/shared/session/session'
 import { useSessionStore } from '@/shared/session/store'
 import UiAlert from '@/shared/ui/UiAlert.vue'
 import UiButton from '@/shared/ui/UiButton.vue'
+import UiReveal from '@/shared/ui/UiReveal.vue'
 import UiSelect from '@/shared/ui/UiSelect.vue'
 import UiTextField from '@/shared/ui/UiTextField.vue'
 import { commercialError } from './errors'
@@ -208,18 +209,20 @@ function submitFact() {
       </li>
     </ul>
 
-    <form v-if="canWrite" class="mt-4 grid gap-3 rounded-lg border border-border bg-surface p-4" novalidate data-testid="pending-form" @submit.prevent="submit">
-      <UiTextField v-model="form.title" label="Nova pendência" maxlength="200" autocomplete="off" :error="errors.title" />
-      <div class="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <UiSelect v-model="form.source" label="Fonte" :options="sources" />
-        <UiSelect v-model="form.status" label="Estado" :options="newStatuses" />
-        <UiTextField v-model="form.next" label="Próxima ação" maxlength="300" autocomplete="off" :error="errors.next" />
-        <UiTextField v-model="form.due" label="Data da próxima ação" type="date" :error="errors.due" />
-      </div>
-      <UiTextField v-model="form.protocol" label="Número do protocolo (se houver)" maxlength="100" autocomplete="off" :error="errors.protocol" />
-      <UiAlert v-if="create.isError.value" tone="danger">{{ commercialError(create.error.value) }}</UiAlert>
-      <UiButton type="submit" variant="secondary" class="w-fit" :loading="create.isPending.value">Criar pendência</UiButton>
-    </form>
+    <UiReveal v-if="canWrite" class="mt-4" label="Adicionar pendência">
+      <form class="grid gap-3 rounded-lg border border-border bg-surface p-4" novalidate data-testid="pending-form" @submit.prevent="submit">
+        <UiTextField v-model="form.title" label="Nova pendência" maxlength="200" autocomplete="off" :error="errors.title" />
+        <div class="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <UiSelect v-model="form.source" label="Fonte" :options="sources" />
+          <UiSelect v-model="form.status" label="Estado" :options="newStatuses" />
+          <UiTextField v-model="form.next" label="Próxima ação" maxlength="300" autocomplete="off" :error="errors.next" />
+          <UiTextField v-model="form.due" label="Data da próxima ação" type="date" :error="errors.due" />
+        </div>
+        <UiTextField v-model="form.protocol" label="Número do protocolo (se houver)" maxlength="100" autocomplete="off" :error="errors.protocol" />
+        <UiAlert v-if="create.isError.value" tone="danger">{{ commercialError(create.error.value) }}</UiAlert>
+        <UiButton type="submit" variant="secondary" class="w-fit" :loading="create.isPending.value">Criar pendência</UiButton>
+      </form>
+    </UiReveal>
 
     <h3 class="mt-6 text-base font-semibold text-ink">Aprovação da distribuidora</h3>
     <p class="text-sm text-ink-muted">Aprovado, conectado, comissionado e entregue são fatos diferentes; cada um com a sua evidência.</p>
@@ -228,15 +231,17 @@ function submitFact() {
       <span class="block text-sm text-ink-muted">Registrado por {{ approval.recorded_by_name }}</span>
     </p>
     <p v-else-if="!canRecord" class="mt-2 text-ink-muted">Ainda não registrada.</p>
-    <form v-else class="mt-2 grid gap-3 rounded-lg border border-border bg-surface p-4" novalidate data-testid="fact-form" @submit.prevent="submitFact">
-      <div class="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <UiTextField v-model="fact.date" label="Data da aprovação" type="date" />
-        <UiTextField v-model="fact.protocol" label="Número do protocolo" maxlength="100" autocomplete="off" />
-      </div>
-      <UiTextField v-model="fact.source" label="Fonte da evidência (ex.: portal, e-mail da distribuidora)" maxlength="200" autocomplete="off" />
-      <UiAlert v-if="factError" tone="danger">{{ factError }}</UiAlert>
-      <UiAlert v-else-if="record.isError.value" tone="danger">{{ commercialError(record.error.value) }}</UiAlert>
-      <UiButton type="submit" variant="secondary" class="w-fit" :loading="record.isPending.value">Registrar aprovação</UiButton>
-    </form>
+    <UiReveal v-else class="mt-2" label="Informar aprovação">
+      <form class="grid gap-3 rounded-lg border border-border bg-surface p-4" novalidate data-testid="fact-form" @submit.prevent="submitFact">
+        <div class="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <UiTextField v-model="fact.date" label="Data da aprovação" type="date" />
+          <UiTextField v-model="fact.protocol" label="Número do protocolo" maxlength="100" autocomplete="off" />
+        </div>
+        <UiTextField v-model="fact.source" label="Fonte da evidência (ex.: portal, e-mail da distribuidora)" maxlength="200" autocomplete="off" />
+        <UiAlert v-if="factError" tone="danger">{{ factError }}</UiAlert>
+        <UiAlert v-else-if="record.isError.value" tone="danger">{{ commercialError(record.error.value) }}</UiAlert>
+        <UiButton type="submit" variant="secondary" class="w-fit" :loading="record.isPending.value">Registrar aprovação</UiButton>
+      </form>
+    </UiReveal>
   </div>
 </template>

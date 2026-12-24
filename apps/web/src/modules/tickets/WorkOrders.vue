@@ -4,6 +4,7 @@ import { computed, reactive, ref } from 'vue'
 import { api, call, type Ticket, type VisitPeriod, type WorkOrder, type WorkOrderStatus } from '@/shared/api/client'
 import { useSessionStore } from '@/shared/session/store'
 import UiButton from '@/shared/ui/UiButton.vue'
+import UiReveal from '@/shared/ui/UiReveal.vue'
 import UiSelect from '@/shared/ui/UiSelect.vue'
 import UiTextArea from '@/shared/ui/UiTextArea.vue'
 import UiTextField from '@/shared/ui/UiTextField.vue'
@@ -125,14 +126,16 @@ const update = useMutation({
         </form>
       </li>
     </ul>
-    <form v-if="canAssign && active" class="grid gap-3 sm:grid-cols-2" novalidate :data-testid="`work-order-form-${ticket.title}`" @submit.prevent="submitCreate">
-      <UiSelect v-model="form.technician" label="Técnico da visita" :options="[{ value: '', label: 'Escolha' }, ...technicians]" />
-      <UiTextField v-model="form.date" label="Data da visita" type="date" />
-      <UiSelect v-model="form.period" label="Período" :options="periodOptions" />
-      <UiTextArea v-model="form.description" label="Serviço a fazer" maxlength="1000" class="sm:col-span-2" />
-      <div class="sm:col-span-2">
-        <UiButton type="submit" size="sm" variant="secondary" :loading="create.isPending.value">Agendar ordem de serviço</UiButton>
-      </div>
-    </form>
+    <UiReveal v-if="canAssign && active" label="Nova ordem de serviço" :context="ticket.title">
+      <form class="grid gap-3 sm:grid-cols-2" novalidate :data-testid="`work-order-form-${ticket.title}`" @submit.prevent="submitCreate">
+        <UiSelect v-model="form.technician" label="Técnico da visita" :options="[{ value: '', label: 'Escolha' }, ...technicians]" />
+        <UiTextField v-model="form.date" label="Data da visita" type="date" />
+        <UiSelect v-model="form.period" label="Período" :options="periodOptions" />
+        <UiTextArea v-model="form.description" label="Serviço a fazer" maxlength="1000" class="sm:col-span-2" />
+        <div class="sm:col-span-2">
+          <UiButton type="submit" size="sm" variant="secondary" :loading="create.isPending.value">Agendar ordem de serviço</UiButton>
+        </div>
+      </form>
+    </UiReveal>
   </div>
 </template>

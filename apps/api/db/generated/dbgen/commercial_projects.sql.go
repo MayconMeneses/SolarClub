@@ -103,7 +103,9 @@ func (q *Queries) PrjCreate(ctx context.Context, arg PrjCreateParams) error {
 
 const prjGet = `-- name: PrjGet :one
 SELECT j.id, j.code, j.name, j.status, j.customer_id, c.display_name AS customer_name, j.opportunity_id,
-       j.proposal_id, p.code AS proposal_code, v.number AS proposal_version_number, j.total_cents, j.created_at
+       j.proposal_id, p.code AS proposal_code, v.number AS proposal_version_number, j.total_cents, j.created_at,
+       COALESCE((SELECT i.status FROM installations i WHERE i.tenant_id = j.tenant_id AND i.project_id = j.id
+                 ORDER BY i.id DESC LIMIT 1), '')::text AS installation_status
 FROM projects j
 JOIN opportunities o ON o.tenant_id = j.tenant_id AND o.id = j.opportunity_id
 JOIN customers c ON c.tenant_id = j.tenant_id AND c.id = j.customer_id
@@ -134,6 +136,7 @@ type PrjGetRow struct {
 	ProposalVersionNumber int32
 	TotalCents            int64
 	CreatedAt             time.Time
+	InstallationStatus    string
 }
 
 func (q *Queries) PrjGet(ctx context.Context, arg PrjGetParams) (PrjGetRow, error) {
@@ -152,6 +155,7 @@ func (q *Queries) PrjGet(ctx context.Context, arg PrjGetParams) (PrjGetRow, erro
 		&i.ProposalVersionNumber,
 		&i.TotalCents,
 		&i.CreatedAt,
+		&i.InstallationStatus,
 	)
 	return i, err
 }
@@ -169,7 +173,9 @@ func (q *Queries) PrjIDByVersion(ctx context.Context, versionID uuid.UUID) (uuid
 
 const prjList = `-- name: PrjList :many
 SELECT j.id, j.code, j.name, j.status, j.customer_id, c.display_name AS customer_name, j.opportunity_id,
-       j.proposal_id, p.code AS proposal_code, v.number AS proposal_version_number, j.total_cents, j.created_at
+       j.proposal_id, p.code AS proposal_code, v.number AS proposal_version_number, j.total_cents, j.created_at,
+       COALESCE((SELECT i.status FROM installations i WHERE i.tenant_id = j.tenant_id AND i.project_id = j.id
+                 ORDER BY i.id DESC LIMIT 1), '')::text AS installation_status
 FROM projects j
 JOIN opportunities o ON o.tenant_id = j.tenant_id AND o.id = j.opportunity_id
 JOIN customers c ON c.tenant_id = j.tenant_id AND c.id = j.customer_id
@@ -179,14 +185,19 @@ WHERE j.tenant_id = app_current_tenant()
   AND ($1::uuid IS NULL OR o.owner_membership_id = $1::uuid)
   AND ($2::uuid IS NULL OR EXISTS (SELECT 1 FROM project_members pm
        WHERE pm.tenant_id = j.tenant_id AND pm.project_id = j.id AND pm.membership_id = $2::uuid))
-  AND ($3::uuid IS NULL OR j.id > $3::uuid)
+  AND ($3::text IS NULL
+       OR position(search_fold($3::text) IN search_fold(j.code)) > 0
+       OR position(search_fold($3::text) IN search_fold(j.name)) > 0
+       OR position(search_fold($3::text) IN search_fold(c.display_name)) > 0)
+  AND ($4::uuid IS NULL OR j.id > $4::uuid)
 ORDER BY j.id
-LIMIT $4
+LIMIT $5
 `
 
 type PrjListParams struct {
 	Owner    *uuid.UUID
 	Member   *uuid.UUID
+	Search   *string
 	AfterID  *uuid.UUID
 	PageSize int32
 }
@@ -204,12 +215,14 @@ type PrjListRow struct {
 	ProposalVersionNumber int32
 	TotalCents            int64
 	CreatedAt             time.Time
+	InstallationStatus    string
 }
 
 func (q *Queries) PrjList(ctx context.Context, arg PrjListParams) ([]PrjListRow, error) {
 	rows, err := q.db.Query(ctx, prjList,
 		arg.Owner,
 		arg.Member,
+		arg.Search,
 		arg.AfterID,
 		arg.PageSize,
 	)
@@ -233,6 +246,7 @@ func (q *Queries) PrjList(ctx context.Context, arg PrjListParams) ([]PrjListRow,
 			&i.ProposalVersionNumber,
 			&i.TotalCents,
 			&i.CreatedAt,
+			&i.InstallationStatus,
 		); err != nil {
 			return nil, err
 		}

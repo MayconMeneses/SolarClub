@@ -8,6 +8,7 @@ export interface HomeRow {
   title: string
   detail: string
   badge?: string
+  hash?: string
 }
 
 // Lista curta do Início: mostra os primeiros itens e leva à tela completa quando há mais.
@@ -29,7 +30,7 @@ const shown = computed(() => props.rows.slice(0, LIMIT))
     <p v-else-if="rows.length === 0" class="mt-3 text-[15px] text-ink-muted">{{ empty }}</p>
     <ul v-else class="mt-3 flex flex-col divide-y divide-border">
       <li v-for="r in shown" :key="r.key" class="py-2">
-        <RouterLink :to="{ name: 'project', params: { id: r.projectId } }" class="block rounded-sm hover:bg-surface-muted">
+        <RouterLink :to="{ name: 'project', params: { id: r.projectId }, hash: r.hash }" class="block rounded-sm hover:bg-surface-muted">
           <span v-if="r.badge" class="block text-sm font-medium text-ink">{{ r.badge }}</span>
           <span class="block break-words text-[15px] text-ink">{{ r.title }}</span>
           <span class="block break-words text-sm text-ink-muted">{{ r.detail }}</span>

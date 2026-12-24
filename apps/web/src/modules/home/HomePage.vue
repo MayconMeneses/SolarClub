@@ -33,6 +33,7 @@ const ticketRows = computed<HomeRow[]>(() =>
     .map((t) => ({
       key: t.id,
       projectId: t.project_id,
+      hash: `#chamado-${t.id}`,
       title: t.title,
       detail: `${t.project_code} · ${statusLabel[t.status]} · ${priorityLabel[t.priority]}`,
       badge: t.awaiting_reply ? 'Cliente aguarda resposta' : t.overdue ? 'Próxima ação atrasada' : undefined,
@@ -42,6 +43,7 @@ const pendingRows = computed<HomeRow[]>(() =>
   (pendings.data.value?.items ?? []).map((x) => ({
     key: x.id,
     projectId: x.project_id,
+    hash: '#pendencias',
     title: x.title,
     detail: `${x.project_code} · ${x.responsible_name} · desde ${formatDate(x.next_action_due)}`,
   })),
@@ -50,6 +52,7 @@ const fieldRows = computed<HomeRow[]>(() =>
   agendaRows(agenda.data.value).map((r) => ({
     key: r.key,
     projectId: r.projectId,
+    hash: r.hash,
     title: r.projectName,
     detail: [r.projectCode, r.kind, r.detail].filter(Boolean).join(' · '),
     badge: `${formatDate(r.date)} · ${periodLabel[r.period]}`,

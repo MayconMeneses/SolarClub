@@ -40,6 +40,11 @@ export function formatDate(iso: string | null | undefined): string {
   return `${d}/${m}/${y}`
 }
 
+/** Dia de um instante, no fuso de quem lê (o dia em UTC pode ser o seguinte). */
+export function formatDay(iso: string): string {
+  return new Date(iso).toLocaleDateString('pt-BR')
+}
+
 export function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 }

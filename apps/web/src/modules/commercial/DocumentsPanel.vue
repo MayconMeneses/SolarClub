@@ -8,6 +8,7 @@ import { useSession } from '@/shared/session/session'
 import { useSessionStore } from '@/shared/session/store'
 import UiAlert from '@/shared/ui/UiAlert.vue'
 import UiButton from '@/shared/ui/UiButton.vue'
+import UiReveal from '@/shared/ui/UiReveal.vue'
 import UiSelect from '@/shared/ui/UiSelect.vue'
 import { putFile, sha256Hex } from '@/shared/upload'
 import { commercialError } from './errors'
@@ -54,8 +55,10 @@ watch(
 const unavailable = computed(() => docs.error.value instanceof ApiError && docs.error.value.status === 503)
 // Envio: na oportunidade, só o comercial; no projeto, também a engenharia vinculada, que manda só foto do local
 // em imagem (ADR 0020; a API confere de novo).
-const canUpload = computed(() => (props.opportunityId ? canWork('document.file.upload') : !!props.projectId && can('document.file.upload', 'project')))
-const photoOnly = computed(() => !!props.projectId && !canWork('document.file.upload'))
+// A equipe de campo (técnico interno, coordenador de instalação) lê, envia e baixa só foto do local (ADR 0046).
+const fieldPhotos = computed(() => !!props.projectId && can('project.site_photo.write', 'project'))
+const canUpload = computed(() => (props.opportunityId ? canWork('document.file.upload') : fieldPhotos.value || (!!props.projectId && can('document.file.upload', 'project'))))
+const photoOnly = computed(() => !!props.projectId && !can('document.file.upload', 'tenant'))
 // No projeto, a engenharia vinculada também baixa (só os tipos técnicos chegam a ela; ADR 0019 H33).
 // Publicar no portal do cliente (ADR 0031): só documento verificado; retirar corta o download na hora.
 const canPublish = computed(() => can('document.customer.publish', 'tenant'))
@@ -69,7 +72,9 @@ const publish = useMutation({
     await queryClient.invalidateQueries({ queryKey: ['timeline'] })
   },
 })
-const canDownload = computed(() => canWork('document.file.download') || (!!props.projectId && can('document.file.download', 'project')))
+const canDownload = computed(() => canWork('document.file.download') || fieldPhotos.value || (!!props.projectId && can('document.file.download', 'project')))
+
+const photosOnlyView = computed(() => fieldPhotos.value && !can('document.file.read', 'self'))
 
 const kindOptions = (Object.keys(kindLabel) as Kind[]).map((value) => ({ value, label: kindLabel[value] }))
 const kind = ref<Kind>(photoOnly.value ? 'site_photo' : 'energy_bill')
@@ -151,7 +156,7 @@ const uploadError = computed(() => {
 <template>
   <div>
     <h2 class="text-lg font-semibold text-ink">Documentos</h2>
-    <p v-if="projectId" class="text-sm text-ink-muted">Os mesmos da oportunidade que originou o projeto.</p>
+    <p v-if="projectId" class="text-sm text-ink-muted">{{ photosOnlyView ? 'Fotos do local deste projeto. Os outros documentos ficam com o comercial.' : 'Os mesmos da oportunidade que originou o projeto.' }}</p>
     <UiAlert v-if="unavailable" tone="info" class="mt-2">Documentos ainda não estão disponíveis neste ambiente.</UiAlert>
     <template v-else>
       <p v-if="docs.isPending.value" class="mt-2 text-ink-muted" role="status">Carregando documentos…</p>
@@ -193,26 +198,28 @@ const uploadError = computed(() => {
       </ul>
       <UiAlert v-if="publish.isError.value" tone="danger" class="mt-2">{{ commercialError(publish.error.value, 'Não foi possível mudar a publicação agora.') }}</UiAlert>
       <UiAlert v-if="download.isError.value" tone="danger" class="mt-2">{{ commercialError(download.error.value, 'Não foi possível baixar agora.') }}</UiAlert>
-      <form v-if="canUpload" class="mt-4 grid gap-3 rounded-lg border border-border bg-surface p-4" novalidate @submit.prevent="submit">
-        <div class="grid gap-3" :class="photoOnly ? '' : 'sm:grid-cols-[12rem_minmax(0,1fr)]'">
-          <UiSelect v-if="!photoOnly" v-model="kind" label="Tipo de documento" :options="kindOptions" />
-          <div class="flex flex-col gap-1.5">
-            <label for="document-file" class="text-sm font-medium text-ink">{{ photoOnly ? 'Foto da vistoria (JPG ou PNG, até 20 MB)' : 'Arquivo (PDF, JPG ou PNG, até 20 MB)' }}</label>
-            <input
-              id="document-file"
-              ref="input"
-              type="file"
-              :accept="photoOnly ? 'image/jpeg,image/png' : 'application/pdf,image/jpeg,image/png'"
-              class="w-full min-w-0 text-[15px] text-ink file:mr-3 file:rounded-md file:border file:border-border-strong file:bg-surface file:px-3 file:py-2"
-              @change="file = ($event.target as HTMLInputElement).files?.[0] ?? null"
-            />
+      <UiReveal v-if="canUpload" class="mt-4" :label="photoOnly ? 'Adicionar foto do local' : 'Adicionar documento'" :always-open="!projectId">
+        <form class="grid gap-3 rounded-lg border border-border bg-surface p-4" novalidate @submit.prevent="submit">
+          <div class="grid gap-3" :class="photoOnly ? '' : 'sm:grid-cols-[12rem_minmax(0,1fr)]'">
+            <UiSelect v-if="!photoOnly" v-model="kind" label="Tipo de documento" :options="kindOptions" />
+            <div class="flex flex-col gap-1.5">
+              <label for="document-file" class="text-sm font-medium text-ink">{{ photoOnly ? 'Foto da vistoria (JPG ou PNG, até 20 MB)' : 'Arquivo (PDF, JPG ou PNG, até 20 MB)' }}</label>
+              <input
+                id="document-file"
+                ref="input"
+                type="file"
+                :accept="photoOnly ? 'image/jpeg,image/png' : 'application/pdf,image/jpeg,image/png'"
+                class="w-full min-w-0 text-[15px] text-ink file:mr-3 file:rounded-md file:border file:border-border-strong file:bg-surface file:px-3 file:py-2"
+                @change="file = ($event.target as HTMLInputElement).files?.[0] ?? null"
+              />
+            </div>
           </div>
-        </div>
-        <p class="text-xs text-ink-muted">Em foto (JPG ou PNG), a localização gravada é removida antes do envio.</p>
-        <UiAlert v-if="problem" tone="danger">{{ problem }}</UiAlert>
-        <UiAlert v-else-if="upload.isError.value" tone="danger">{{ uploadError }}</UiAlert>
-        <UiButton type="submit" variant="secondary" class="w-fit" :loading="upload.isPending.value">{{ photoOnly ? 'Enviar foto' : 'Enviar documento' }}</UiButton>
-      </form>
+          <p class="text-xs text-ink-muted">Em foto (JPG ou PNG), a localização gravada é removida antes do envio.</p>
+          <UiAlert v-if="problem" tone="danger">{{ problem }}</UiAlert>
+          <UiAlert v-else-if="upload.isError.value" tone="danger">{{ uploadError }}</UiAlert>
+          <UiButton type="submit" variant="secondary" class="w-fit" :loading="upload.isPending.value">{{ photoOnly ? 'Enviar foto' : 'Enviar documento' }}</UiButton>
+        </form>
+      </UiReveal>
     </template>
   </div>
 </template>

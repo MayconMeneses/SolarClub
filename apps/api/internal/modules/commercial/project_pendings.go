@@ -263,7 +263,12 @@ func (h *Handlers) inProject(r *http.Request, p *authn.Principal, code string, i
 		if err != nil {
 			return err
 		}
-		if err := reachProject(ctx, q, a, id); err != nil {
+		err = reachProject(ctx, q, a, id)
+		if errors.Is(err, errNotFound) && a.alsoField {
+			a = a.asField()
+			err = reachProject(ctx, q, a, id)
+		}
+		if err != nil {
 			return err
 		}
 		return fn(ctx, q, a)

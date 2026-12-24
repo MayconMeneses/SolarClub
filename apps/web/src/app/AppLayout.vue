@@ -48,7 +48,7 @@ useRealtime(computed(() => !!session.value?.active_tenant))
 
 <template>
   <div class="min-h-dvh">
-    <header class="border-b border-border bg-surface">
+    <header class="border-b border-border bg-surface print:hidden">
       <div class="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
         <RouterLink :to="{ name: 'home' }" class="shrink-0 rounded-sm"><AppMark /></RouterLink>
         <span class="hidden h-6 w-px bg-border sm:block" aria-hidden="true" />

@@ -2,11 +2,12 @@ import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 
 // Checklist dos 20 itens, item 19 (links quebrados): varre os links das telas autenticadas a partir do menu, segue
-// cada link interno (até um limite) e exige que nenhum caia na página 404. Também exige zero links externos: a
-// aplicação autenticada não leva a outros sites. Rodar num navegador basta: o destino do link não muda com ele.
+// cada link interno (até um limite) e exige que nenhum caia na página 404. Também exige zero links externos, fora os
+// três destinos do ADR 0049 (ligar, escrever e abrir o endereço no mapa). Rodar num navegador basta: o destino do link não muda com ele.
 const seed = JSON.parse(readFileSync(new URL('./.seed.json', import.meta.url), 'utf8')) as { ownerA: string; tenantAName: string }
 const password = process.env.E2E_PASSWORD ?? ''
 const LIMIT = 60
+const contact = /^(tel:[+\d]+|mailto:[^?]+@[^?]+|https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=[^&]+)$/
 
 test('nenhum link interno quebrado e nenhum link externo nas telas autenticadas', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'destino dos links não depende do navegador')
@@ -44,7 +45,7 @@ test('nenhum link interno quebrado e nenhum link externo nas telas autenticadas'
     for (const href of hrefs) {
       const u = new URL(href)
       if (u.origin !== origin) {
-        external.add(href)
+        if (!contact.test(href)) external.add(href)
         continue
       }
       const next = u.pathname + u.search
