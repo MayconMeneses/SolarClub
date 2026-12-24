@@ -49,7 +49,7 @@ func (h *Handlers) createTicketWorkOrder(w http.ResponseWriter, r *http.Request)
 			CreatedByMembershipID: a.membership}); err != nil {
 			return err
 		}
-		if err := q.TicketEvent(ctx, dbgen.TicketEventParams{ID: mustV7(), TicketID: ticketID, Kind: "work_order_created",
+		if err := logTicketEvent(ctx, q, dbgen.TicketEventParams{ID: mustV7(), TicketID: ticketID, Kind: "work_order_created",
 			AssigneeMembershipID: &tech, WorkOrderID: &id, ActorMembershipID: a.membership}); err != nil {
 			return err
 		}
@@ -141,7 +141,7 @@ func (h *Handlers) updateTicketWorkOrder(w http.ResponseWriter, r *http.Request)
 		if to != cur.Status {
 			e.Kind, e.AssigneeMembershipID, e.FromStatus, e.ToStatus, e.Note = "work_order_status_changed", nil, &cur.Status, &to, outcome
 		}
-		if err := q.TicketEvent(ctx, e); err != nil {
+		if err := logTicketEvent(ctx, q, e); err != nil {
 			return err
 		}
 		if out, err = oneTicket(ctx, q, projectID, ticketID); err != nil {

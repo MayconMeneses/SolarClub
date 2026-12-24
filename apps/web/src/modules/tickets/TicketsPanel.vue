@@ -103,7 +103,8 @@ function submitOpen() {
   open.mutate()
 }
 
-// Atualização: um formulário por vez, com o estado completo do chamado.
+// Atualização: um formulário por vez, com o estado completo do chamado. A lista se atualiza sozinha (ADR 0050), então
+// a gravação leva a versão que a pessoa abriu: se outro mudou o chamado nesse meio tempo, o servidor recusa.
 const editing = ref<Ticket | null>(null)
 type EditForm = { status: TicketStatus; priority: TicketPriority; next: string; due: string; resolution: string; note: string; assignee: string }
 const edit = reactive<EditForm>({ status: 'open', priority: 'normal', next: '', due: '', resolution: '', note: '', assignee: '' })
@@ -118,6 +119,12 @@ function startEdit(t: Ticket) {
     note: '',
     assignee: t.assignee_membership_id ?? '',
   })
+}
+const changedMeanwhile = (t: Ticket) =>
+  editing.value?.id === t.id && editing.value.version !== t.version && !update.isPending.value && !assign.isPending.value
+function failed(err: unknown) {
+  failure.value = ticketError(err)
+  void queryClient.invalidateQueries({ queryKey: ['project-tickets'] })
 }
 const statusOptions = computed(() =>
   editing.value ? [editing.value.status, ...nextStatuses[editing.value.status]].map((s) => ({ value: s, label: statusLabel[s] })) : [],
@@ -145,7 +152,7 @@ const update = useMutation({
     await refresh()
     if (editing.value?.id === t.id) editing.value = null
   },
-  onError: (err) => (failure.value = ticketError(err)),
+  onError: failed,
 })
 const assign = useMutation({
   mutationFn: (t: Ticket) =>
@@ -159,7 +166,7 @@ const assign = useMutation({
     await refresh()
     if (t) startEdit(t)
   },
-  onError: (err) => (failure.value = ticketError(err)),
+  onError: failed,
 })
 </script>
 
@@ -199,11 +206,14 @@ const assign = useMutation({
             <UiButton size="sm" variant="secondary" :aria-label="`Atualizar chamado ${t.title}`" @click="startEdit(t)">Atualizar</UiButton>
           </div>
           <div v-if="editing?.id === t.id" class="grid gap-3 rounded-md border border-border p-3" :data-testid="`ticket-edit-${t.title}`">
-            <form v-if="canAssign" class="flex flex-wrap items-end gap-2" novalidate @submit.prevent="edit.assignee && assign.mutate(t)">
+            <p v-if="changedMeanwhile(t)" class="text-sm text-danger" role="status" data-testid="ticket-stale">
+              Este chamado mudou enquanto você editava. Para não apagar a mudança, desista e abra de novo.
+            </p>
+            <form v-if="canAssign" class="flex flex-wrap items-end gap-2" novalidate @submit.prevent="editing && edit.assignee && assign.mutate(editing)">
               <UiSelect v-model="edit.assignee" label="Responsável" :options="[{ value: '', label: 'Escolha' }, ...assigneeOptions]" class="min-w-56" />
               <UiButton type="submit" size="sm" variant="secondary" :disabled="update.isPending.value" :loading="assign.isPending.value">Definir responsável</UiButton>
             </form>
-            <form v-if="canWrite" class="grid gap-3 sm:grid-cols-2" novalidate @submit.prevent="update.mutate(t)">
+            <form v-if="canWrite" class="grid gap-3 sm:grid-cols-2" novalidate @submit.prevent="editing && update.mutate(editing)">
               <UiSelect v-model="edit.status" label="Estado" :options="statusOptions" />
               <UiSelect v-model="edit.priority" label="Prioridade" :options="priorityOptions" />
               <template v-if="!isClosed(edit.status)">

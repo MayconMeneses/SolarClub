@@ -20,6 +20,8 @@ export const invalidations: Record<string, QueryKey[]> = {
     ['commercial-exceptions'],
     ['projects'],
   ],
+  // ADR 0050: a visita do chamado também aparece na agenda.
+  'ticket.changed': [['project-tickets'], ['tickets-active'], ['ticket-ratings'], ['agenda']],
 }
 
 export function useRealtime(enabled: Ref<boolean>): void {

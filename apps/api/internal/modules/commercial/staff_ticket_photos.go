@@ -114,6 +114,9 @@ func (h *Handlers) completeTicketPhoto(w http.ResponseWriter, r *http.Request) {
 		if mismatch, err = h.quarantinePhoto(ctx, q, tx, p, id, want, ev); err != nil {
 			return err
 		}
+		if err := notifyTicket(ctx, q, ticket); err != nil {
+			return err
+		}
 		out, err = oneTicket(ctx, q, projectID, ticket)
 		return err
 	})

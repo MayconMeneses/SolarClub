@@ -25,3 +25,7 @@ FROM outbox_events
 WHERE tenant_id = app_current_tenant() AND seq > @after_seq::bigint
 ORDER BY seq
 LIMIT @max_rows;
+
+-- name: MemberProjectIDs :many
+-- Projetos a que a pessoa está vinculada agora: alcance dos avisos de quem tem escopo de projeto (ADR 0050).
+SELECT project_id FROM project_members WHERE tenant_id = app_current_tenant() AND membership_id = @membership_id;

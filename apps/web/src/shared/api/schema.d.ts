@@ -159,7 +159,9 @@ export interface paths {
          * @description Cada evento traz só `seq`, `type`, `aggregate_id` e `occurred_at`: é um aviso para recarregar dados pela API,
          *     nunca a fonte da verdade. Só são enviados tipos que a pessoa pode ver (ex.: `tenant.member.revoked` exige
          *     `tenant.member.read`). `opportunity.changed` (ADR 0015) exige `opportunity.record.read`: com escopo de empresa
-         *     chegam todos; com escopo próprio (Vendedor), só os das oportunidades de que a pessoa é responsável. O stream termina quando a sessão é revogada ou expira, quando a empresa deixa de estar
+         *     chegam todos; com escopo próprio (Vendedor), só os das oportunidades de que a pessoa é responsável.
+         *     `ticket.changed` (ADR 0050) exige `ticket.record.read`: com escopo de projeto, só os chamados dos projetos a que
+         *     a pessoa está vinculada. O stream termina quando a sessão é revogada ou expira, quando a empresa deixa de estar
          *     ativa na sessão ou quando o servidor encerra. Nos três primeiros casos, o último bloco é
          *     `event: session.changed` (`data: {}`, sem `id`): o cliente fecha o EventSource e recarrega a sessão, sem
          *     depender de perceber o fim da conexão. No encerramento do servidor não há esse aviso (o navegador reconecta).

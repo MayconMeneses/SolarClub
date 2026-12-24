@@ -9,6 +9,7 @@ import { json, mockFetch, sessionFixture } from '@/test/fetchMock'
 let wrapper: VueWrapper | undefined
 let slow = false
 let release: (() => void)[] = []
+let reload: (key: string) => Promise<void> = async () => {}
 const read = async (body: () => unknown) => {
   if (slow) await new Promise<void>((r) => release.push(r))
   return json(200, body())
@@ -29,6 +30,7 @@ async function mountPage(load: () => Promise<{ default: object }>, props: Record
   const { createQueryClient } = await import('@/app/queryClient')
   const { createAppRouter } = await import('@/app/router')
   const qc = createQueryClient()
+  reload = (key) => qc.invalidateQueries({ queryKey: [key] })
   const { default: Page } = await load()
   wrapper = mount(Page, { props, attachTo: document.body, global: { plugins: [createPinia(), createAppRouter(qc), [VueQueryPlugin, { queryClient: qc }]] } })
   await vi.waitFor(() => expect(wrapper?.text()).not.toMatch(/Carregando/))
@@ -221,6 +223,37 @@ describe('salvar e continuar sem esperar a releitura', () => {
       await letGo()
       await vi.waitFor(() => expect(button(open).disabled).toBe(false))
     }
+  })
+
+  it('chamado e ordem: mudança de outra pessoa que chega sozinha não é apagada por quem estava editando', async () => {
+    const wo = { id: 'w1', status: 'scheduled', version: 1, description: 'Trocar disjuntor', technician_membership_id: 'm1', technician_name: 'Ana', scheduled_date: '2030-01-10', period: 'morning', outcome: null }
+    const t = { id: 't1', title: 'Inversor parado', description: 'Sem gerar', status: 'open', priority: 'normal', opened_via: 'phone', asset: null, assignee_membership_id: null, assignee_name: null, next_action: 'Ligar', next_action_due: '2030-01-10', overdue: false, resolution: null, customer_rating: null, version: 1, events: [], messages: [], photos: [], work_orders: [wo] }
+    const base = '/api/v1/projects/p1'
+    const sent: number[] = []
+    const save = (row: { version: number }) => async (req: Request) => {
+      const body = (await req.json()) as { version: number }
+      sent.push(body.version)
+      return body.version === row.version ? json(200, structuredClone(t)) : conflict()
+    }
+    await mountPage(() => import('@/modules/tickets/TicketsPanel.vue'), { projectId: 'p1' }, ['ticket.record.read', 'ticket.record.write', 'ticket.record.assign'], {
+      [`GET ${base}/tickets`]: () => read(() => ({ items: [structuredClone(t)] })),
+      [`GET ${base}/assets`]: () => json(200, { items: [] }),
+      [`GET ${base}/members`]: () => json(200, { items: [{ membership_id: 'm1', display_name: 'Ana' }] }),
+      [`PATCH ${base}/tickets/t1`]: save(t),
+      [`PATCH ${base}/tickets/t1/work-orders/w1`]: save(wo),
+    })
+    await press('Atualizar')
+    await press('Atualizar ordem')
+    expect(document.body.textContent).not.toContain('mudou enquanto você editava')
+    Object.assign(t, { version: 2, next_action: 'Levar peça' })
+    wo.version = 2
+    await reload('project-tickets')
+    await flushPromises()
+    expect(document.body.textContent).toContain('Este chamado mudou enquanto você editava')
+    expect(document.body.textContent).toContain('Esta ordem mudou enquanto você editava')
+    await press('Salvar')
+    await press('Salvar ordem')
+    await vi.waitFor(() => expect(sent).toEqual([1, 1]))
   })
 
   it('equipamento: depois da troca, o antigo não reaparece com "Substituir" ativo', async () => {

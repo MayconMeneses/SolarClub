@@ -1,5 +1,14 @@
 # Histórico de mudanças
 
+## 2026-12-24 — Chamados se atualizam sozinhos para a equipe (ADR 0050)
+- Chamado aberto pelo cliente, mensagem, foto, avaliação e mudança feita por colega aparecem na tela da equipe sem
+  recarregar. Cada pessoa só recebe aviso do que pode ver; o técnico, só dos projetos a que está vinculado.
+- Quem está editando um chamado ou uma ordem de serviço é avisado se outra pessoa mudar o registro, e a gravação não apaga
+  a mudança dela.
+- Contrato 0.32.0. Sem migration. No portal, a tela do cliente não se atualiza sozinha.
+- Evidência: 2 testes novos no servidor (alcance e ações do portal) e 2 nas telas, PASS; testes de avisos, chamados e portal
+  do servidor PASS. E2E do portal e do chamado PASS no Chromium; NOT_RUN em celular, Firefox e WebKit neste envio.
+
 ## 2026-12-24 — O formulário só fecha com os dados novos na tela
 - Equipamento, chamado, ordem de serviço, pendência, local e vistoria: depois de salvar, o formulário fechava antes da
   releitura, e o registro antigo voltava por instantes com os botões ativos. Agora fecha quando os dados novos chegam.

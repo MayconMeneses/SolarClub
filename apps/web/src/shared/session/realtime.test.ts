@@ -74,6 +74,13 @@ describe('tempo real', () => {
     expect(keys).not.toContain('["session"]')
   })
 
+  it('ticket.changed recarrega chamados e agenda, não o comercial', () => {
+    const { spy } = setup(true)
+    FakeEventSource.instances[0]!.emit('ticket.changed')
+    const keys = spy.mock.calls.map((c) => JSON.stringify((c[0] as { queryKey: unknown }).queryKey))
+    expect(keys.sort()).toEqual(['["agenda"]', '["project-tickets"]', '["ticket-ratings"]', '["tickets-active"]'])
+  })
+
   it('stream fechado de vez recarrega a sessão; erro transitório não', () => {
     const { spy } = setup(true)
     const es = FakeEventSource.instances[0]!

@@ -106,7 +106,7 @@ func (h *Handlers) openPortalTicket(w http.ResponseWriter, r *http.Request) {
 			CreatedByMembershipID: member}); err != nil {
 			return err
 		}
-		if err := q.TicketEvent(ctx, dbgen.TicketEventParams{ID: mustV7(), TicketID: id, Kind: "opened", ActorMembershipID: member}); err != nil {
+		if err := logTicketEvent(ctx, q, dbgen.TicketEventParams{ID: mustV7(), TicketID: id, Kind: "opened", ActorMembershipID: member}); err != nil {
 			return err
 		}
 		if out, err = onePortalTicket(ctx, q, acct, id); err != nil {
@@ -249,6 +249,9 @@ func (h *Handlers) ratePortalTicket(w http.ResponseWriter, r *http.Request) {
 		if n == 0 {
 			return conflictError{"already_rated", "Este atendimento já foi avaliado"}
 		}
+		if err := notifyTicket(ctx, q, id); err != nil {
+			return err
+		}
 		if out, err = onePortalTicket(ctx, q, acct, id); err != nil {
 			return err
 		}
@@ -312,8 +315,11 @@ func sendMessage(ctx context.Context, q *dbgen.Queries, ticket, author uuid.UUID
 	if err != nil {
 		return err
 	}
-	return q.TicketMessageCreate(ctx, dbgen.TicketMessageCreateParams{ID: mustV7(), TicketID: ticket,
-		AuthorMembershipID: author, FromCustomer: fromCustomer, Body: body})
+	if err := q.TicketMessageCreate(ctx, dbgen.TicketMessageCreateParams{ID: mustV7(), TicketID: ticket,
+		AuthorMembershipID: author, FromCustomer: fromCustomer, Body: body}); err != nil {
+		return err
+	}
+	return notifyTicket(ctx, q, ticket)
 }
 
 // portalWriter: conta de portal com permissão de chamado; devolve também o membership, autor do que for gravado.

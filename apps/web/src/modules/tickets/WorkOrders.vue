@@ -70,7 +70,9 @@ const technicianOptions = computed(() => {
   if (!o || props.technicians.some((t) => t.value === o.technician_membership_id)) return props.technicians
   return [{ value: o.technician_membership_id, label: o.technician_name }, ...props.technicians]
 })
+const changedMeanwhile = (o: WorkOrder) => editing.value?.id === o.id && editing.value.version !== o.version && !update.isPending.value
 const update = useMutation({
+  // Recebe a ordem como estava ao abrir o formulário: a lista se atualiza sozinha (ADR 0050).
   mutationFn: (o: WorkOrder) =>
     call(() =>
       api.PATCH('/api/v1/projects/{projectId}/tickets/{ticketId}/work-orders/{workOrderId}', {
@@ -110,7 +112,10 @@ const update = useMutation({
         <div v-if="canWrite && active && !isFinalWorkOrder(o.status) && editing?.id !== o.id">
           <UiButton size="sm" variant="secondary" :aria-label="`Atualizar ordem de serviço ${o.description}`" @click="startEdit(o)">Atualizar ordem</UiButton>
         </div>
-        <form v-if="editing?.id === o.id" class="grid gap-3 sm:grid-cols-2" novalidate @submit.prevent="update.mutate(o)">
+        <form v-if="editing?.id === o.id" class="grid gap-3 sm:grid-cols-2" novalidate @submit.prevent="editing && update.mutate(editing)">
+          <p v-if="changedMeanwhile(o)" class="text-sm text-danger sm:col-span-2" role="status">
+            Esta ordem mudou enquanto você editava. Para não apagar a mudança, desista e abra de novo.
+          </p>
           <UiSelect v-model="edit.status" label="Estado da ordem" :options="statusOptions" />
           <UiSelect v-if="canAssign" v-model="edit.technician" label="Técnico" :options="technicianOptions" />
           <UiTextField v-model="edit.date" label="Data da visita" type="date" />

@@ -159,3 +159,11 @@ WHERE rt.tenant_id = app_current_tenant() AND rt.created_at >= now() - make_inte
        WHERE pm.tenant_id = j.tenant_id AND pm.project_id = j.id AND pm.membership_id = sqlc.narg(member)::uuid))
 ORDER BY rt.created_at DESC, t.id
 LIMIT 100;
+
+-- name: TicketNotifyTarget :one
+-- Projeto do chamado e responsável da venda: decidem quem recebe o aviso de tempo real (ADR 0050).
+SELECT t.project_id, o.owner_membership_id
+FROM service_tickets t
+JOIN projects j ON j.tenant_id = t.tenant_id AND j.id = t.project_id
+JOIN opportunities o ON o.tenant_id = j.tenant_id AND o.id = j.opportunity_id
+WHERE t.tenant_id = app_current_tenant() AND t.id = @id;

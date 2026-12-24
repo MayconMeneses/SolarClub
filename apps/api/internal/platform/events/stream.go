@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -23,28 +24,35 @@ import (
 
 // visibility diz qual permissão é exigida para receber cada tipo de evento. Tipo fora do mapa nunca é enviado:
 // negar por padrão. owned=true: quem tem só escopo "self" recebe apenas eventos cujo payload interno traz o
-// próprio membership em owner_membership_id (ADR 0015); escopo de empresa recebe todos.
+// próprio membership em owner_membership_id (ADR 0015); escopo de empresa recebe todos. project=true: quem tem escopo
+// de projeto recebe só o que é dos projetos a que está vinculado agora (project_id no payload interno, ADR 0050).
 type rule struct {
-	perm  string
-	owned bool
+	perm    string
+	owned   bool
+	project bool
 }
 
 var visibility = map[string]rule{
 	"tenant.member.revoked": {perm: "tenant.member.read"},
 	"opportunity.changed":   {perm: "opportunity.record.read", owned: true},
+	"ticket.changed":        {perm: "ticket.record.read", owned: true, project: true},
 }
 
-// ownerOf lê o responsável gravado no payload interno do outbox (nunca enviado ao navegador).
-func ownerOf(payload []byte) uuid.UUID {
-	var p struct {
-		Owner uuid.UUID `json:"owner_membership_id"`
-	}
-	_ = json.Unmarshal(payload, &p)
-	return p.Owner
+// target é o que o payload interno do outbox diz sobre o alcance do evento (nunca enviado ao navegador).
+type target struct {
+	Owner   uuid.UUID `json:"owner_membership_id"`
+	Project uuid.UUID `json:"project_id"`
+}
+
+func targetOf(payload []byte) target {
+	var t target
+	_ = json.Unmarshal(payload, &t)
+	return t
 }
 
 // visible aplica a regra do tipo às permissões efetivas de quem está conectado.
-func visible(g authorization.Grants, eventType string, payload []byte) bool {
+// projects são os projetos vinculados à pessoa.
+func visible(g authorization.Grants, projects []uuid.UUID, eventType string, payload []byte) bool {
 	r, known := visibility[eventType]
 	if !known {
 		return false
@@ -53,8 +61,10 @@ func visible(g authorization.Grants, eventType string, payload []byte) bool {
 	case s >= authorization.ScopeTenant:
 		return true
 	case s == authorization.ScopeSelf && r.owned:
-		owner := ownerOf(payload)
+		owner := targetOf(payload).Owner
 		return owner != uuid.Nil && owner == g.MembershipID
+	case s == authorization.ScopeProject && r.project:
+		return slices.Contains(projects, targetOf(payload).Project)
 	}
 	return false
 }
@@ -179,12 +189,17 @@ func (s *Stream) deliver(ctx context.Context, rc *http.ResponseController, w htt
 	for {
 		var rows []dbgen.ListOutboxAfterRow
 		var grants authorization.Grants
+		var projects []uuid.UUID
 		err := database.InTenantTx(ctx, s.Pool, tenantID, userID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
 			var err error
 			if grants, err = authorization.Load(ctx, q); err != nil {
 				return err
 			}
 			rows, err = q.ListOutboxAfter(ctx, dbgen.ListOutboxAfterParams{AfterSeq: cursor, MaxRows: 100})
+			if err != nil || len(rows) == 0 {
+				return err
+			}
+			projects, err = q.MemberProjectIDs(ctx, grants.MembershipID)
 			return err
 		})
 		if errors.Is(err, authorization.ErrNoActiveMembership) {
@@ -198,7 +213,7 @@ func (s *Stream) deliver(ctx context.Context, rc *http.ResponseController, w htt
 				continue
 			}
 			cursor = *row.Seq
-			if !visible(grants, row.EventType, row.Payload) {
+			if !visible(grants, projects, row.EventType, row.Payload) {
 				continue
 			}
 			data, _ := json.Marshal(eventData{Seq: cursor, Type: row.EventType, AggregateID: row.AggregateID, OccurredAt: row.CreatedAt.UTC()})

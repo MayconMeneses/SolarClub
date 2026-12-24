@@ -109,7 +109,7 @@ func (h *Handlers) openProjectTicket(w http.ResponseWriter, r *http.Request) {
 			NextActionDue: pgDate(&req.NextActionDue), CreatedByMembershipID: a.membership}); err != nil {
 			return err
 		}
-		if err := q.TicketEvent(ctx, dbgen.TicketEventParams{ID: mustV7(), TicketID: id, Kind: "opened", ActorMembershipID: a.membership}); err != nil {
+		if err := logTicketEvent(ctx, q, dbgen.TicketEventParams{ID: mustV7(), TicketID: id, Kind: "opened", ActorMembershipID: a.membership}); err != nil {
 			return err
 		}
 		if out, err = oneTicket(ctx, q, projectID, id); err != nil {
@@ -173,7 +173,7 @@ func (h *Handlers) updateProjectTicket(w http.ResponseWriter, r *http.Request) {
 			to := string(req.Status)
 			e.Kind, e.FromStatus, e.ToStatus = "status_changed", &cur.Status, &to
 		}
-		if err := q.TicketEvent(ctx, e); err != nil {
+		if err := logTicketEvent(ctx, q, e); err != nil {
 			return err
 		}
 		if out, err = oneTicket(ctx, q, projectID, id); err != nil {
@@ -223,7 +223,7 @@ func (h *Handlers) assignProjectTicket(w http.ResponseWriter, r *http.Request) {
 		if n != 1 {
 			return ticketVersionConflict
 		}
-		if err := q.TicketEvent(ctx, dbgen.TicketEventParams{ID: mustV7(), TicketID: id, Kind: "assigned",
+		if err := logTicketEvent(ctx, q, dbgen.TicketEventParams{ID: mustV7(), TicketID: id, Kind: "assigned",
 			AssigneeMembershipID: &member, ActorMembershipID: a.membership}); err != nil {
 			return err
 		}

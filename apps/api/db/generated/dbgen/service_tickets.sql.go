@@ -437,6 +437,27 @@ func (q *Queries) TicketMemberAssignedActive(ctx context.Context, arg TicketMemb
 	return assigned, err
 }
 
+const ticketNotifyTarget = `-- name: TicketNotifyTarget :one
+SELECT t.project_id, o.owner_membership_id
+FROM service_tickets t
+JOIN projects j ON j.tenant_id = t.tenant_id AND j.id = t.project_id
+JOIN opportunities o ON o.tenant_id = j.tenant_id AND o.id = j.opportunity_id
+WHERE t.tenant_id = app_current_tenant() AND t.id = $1
+`
+
+type TicketNotifyTargetRow struct {
+	ProjectID         uuid.UUID
+	OwnerMembershipID uuid.UUID
+}
+
+// Projeto do chamado e responsável da venda: decidem quem recebe o aviso de tempo real (ADR 0050).
+func (q *Queries) TicketNotifyTarget(ctx context.Context, id uuid.UUID) (TicketNotifyTargetRow, error) {
+	row := q.db.QueryRow(ctx, ticketNotifyTarget, id)
+	var i TicketNotifyTargetRow
+	err := row.Scan(&i.ProjectID, &i.OwnerMembershipID)
+	return i, err
+}
+
 const ticketRatingByAssignee = `-- name: TicketRatingByAssignee :many
 SELECT t.assignee_membership_id AS assignee_id, u.display_name AS assignee_name, count(*)::int AS n,
        sum(rt.score)::int AS total

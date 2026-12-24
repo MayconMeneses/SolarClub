@@ -192,3 +192,28 @@ func (q *Queries) ListOutboxAfter(ctx context.Context, arg ListOutboxAfterParams
 	}
 	return items, nil
 }
+
+const memberProjectIDs = `-- name: MemberProjectIDs :many
+SELECT project_id FROM project_members WHERE tenant_id = app_current_tenant() AND membership_id = $1
+`
+
+// Projetos a que a pessoa está vinculada agora: alcance dos avisos de quem tem escopo de projeto (ADR 0050).
+func (q *Queries) MemberProjectIDs(ctx context.Context, membershipID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, memberProjectIDs, membershipID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var project_id uuid.UUID
+		if err := rows.Scan(&project_id); err != nil {
+			return nil, err
+		}
+		items = append(items, project_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

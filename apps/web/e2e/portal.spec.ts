@@ -135,6 +135,8 @@ test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ pag
   const ticket = cust.getByTestId('portal-ticket-list').locator('> li')
   await expect(ticket).toHaveCount(1)
   await expect(ticket.getByTestId('portal-ticket-status')).toHaveText('Recebido')
+  // A equipe está parada no projeto: o chamado aparece sozinho, sem recarregar (ADR 0050).
+  await expect(page.getByTestId('tickets')).toContainText(title, { timeout: 20_000 })
   await expect(ticket.getByTestId('portal-ticket-asset')).toHaveText(`Equipamento: Inversor Fabricante Sintético · PT-${tag}`)
 
   // O cliente anexa uma foto; depois de verificada, fica disponível (ADR 0033).
@@ -212,6 +214,8 @@ test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ pag
   await verFoto(ticket)
   await axe(cust, 'portal com chamado', testInfo.project.name)
   await noHorizontalScroll(cust, 'portal com chamado')
+  // A resposta chega sozinha à tela da equipe, sem recarregar (ADR 0050).
+  await expect(staffTicket.getByTestId('ticket-conversation')).toContainText('Combinado.', { timeout: 20_000 })
   await page.reload()
   await expect(staffTicket.getByTestId('ticket-conversation')).toContainText('Combinado.')
   // A equipe resolve; o cliente avalia o atendimento uma vez, e a equipe vê (ADR 0040).

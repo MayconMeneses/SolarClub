@@ -124,6 +124,9 @@ func (h *Handlers) completePortalPhoto(w http.ResponseWriter, r *http.Request) {
 		if mismatch, err = h.quarantinePhoto(ctx, q, tx, p, id, want, ev); err != nil {
 			return err
 		}
+		if err := notifyTicket(ctx, q, ticket); err != nil {
+			return err
+		}
 		out, err = onePortalTicket(ctx, q, acct, ticket)
 		return err
 	})
