@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/vue-query'
 import { computed } from 'vue'
 import ExceptionsPanel from '@/modules/commercial/ExceptionsPanel.vue'
 import { formatDate } from '@/modules/commercial/format'
+import { agendaRows } from '@/modules/installations/agenda'
 import { periodLabel } from '@/modules/installations/labels'
 import { priorityLabel, statusLabel } from '@/modules/tickets/labels'
 import { api, call } from '@/shared/api/client'
@@ -45,13 +46,13 @@ const pendingRows = computed<HomeRow[]>(() =>
     detail: `${x.project_code} · ${x.responsible_name} · desde ${formatDate(x.next_action_due)}`,
   })),
 )
-const agendaRows = computed<HomeRow[]>(() =>
-  (agenda.data.value?.items ?? []).map((e) => ({
-    key: e.visit_id,
-    projectId: e.project_id,
-    title: e.project_name,
-    detail: `${e.project_code}${e.notes ? ` · ${e.notes}` : ''}`,
-    badge: `${formatDate(e.visit_date)} · ${periodLabel[e.period]}`,
+const fieldRows = computed<HomeRow[]>(() =>
+  agendaRows(agenda.data.value).map((r) => ({
+    key: r.key,
+    projectId: r.projectId,
+    title: r.projectName,
+    detail: [r.projectCode, r.kind, r.detail].filter(Boolean).join(' · '),
+    badge: `${formatDate(r.date)} · ${periodLabel[r.period]}`,
   })),
 )
 </script>
@@ -73,7 +74,7 @@ const agendaRows = computed<HomeRow[]>(() =>
         :pending="pendings.isPending.value" :failed="pendings.isError.value" data-testid="home-pendings" @retry="pendings.refetch()"
       />
       <HomeList
-        v-if="canAgenda" title="Próximos dias de campo" empty="Nenhum dia de campo nos próximos 30 dias." :rows="agendaRows" more-to="agenda"
+        v-if="canAgenda" title="Próximos dias de campo" empty="Nenhum dia de campo nos próximos 30 dias." :rows="fieldRows" more-to="agenda"
         :pending="agenda.isPending.value" :failed="agenda.isError.value" data-testid="home-agenda" @retry="agenda.refetch()"
       />
     </div>

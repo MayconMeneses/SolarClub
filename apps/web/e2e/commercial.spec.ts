@@ -778,6 +778,18 @@ test('chamado de pós-venda: abertura com equipamento, triagem, responsável, re
   await woForm.getByRole('button', { name: 'Agendar ordem de serviço' }).click()
   await expect(wos.getByTestId('work-order-status')).toHaveText('Agendada')
   await expect(wos).toContainText('Tarde · técnico: Ana')
+
+  // A visita aberta entra na agenda (ADR 0045).
+  await owner.getByRole('link', { name: 'Agenda' }).click()
+  await expect(owner.getByRole('heading', { level: 1, name: 'Agenda de campo' })).toBeVisible()
+  const visit = owner.getByTestId('agenda').getByRole('link').filter({ hasText: title })
+  await expect(visit).toContainText('Visita de pós-venda · Agendada')
+  await expect(visit).toContainText('Tarde')
+  await expect(visit).toContainText('Ana')
+  await axe(owner, 'agenda com visita de pós-venda', testInfo.project.name)
+  await widths(owner, 'agenda com visita de pós-venda', testInfo.project.name)
+  await visit.click()
+  await expect(owner).toHaveURL(projectUrl)
   await save('Resolvido', () => edit.getByLabel('Resolução').fill('Antes da visita'))
   await expect(owner.getByText('Conclua ou cancele as ordens de serviço antes de resolver o chamado.')).toBeVisible()
   await edit.getByRole('button', { name: 'Desistir' }).click()

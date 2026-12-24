@@ -111,6 +111,42 @@ func (q *Queries) InstAgenda(ctx context.Context, arg InstAgendaParams) ([]InstA
 	return items, nil
 }
 
+const instAgendaTeam = `-- name: InstAgendaTeam :many
+SELECT a.installation_id, a.membership_id, u.display_name
+FROM installation_assignments a
+JOIN tenant_memberships m ON m.tenant_id = a.tenant_id AND m.id = a.membership_id
+JOIN users u ON u.id = m.user_id
+WHERE a.tenant_id = app_current_tenant() AND a.installation_id = ANY ($1::uuid[])
+ORDER BY u.display_name, a.membership_id
+`
+
+type InstAgendaTeamRow struct {
+	InstallationID uuid.UUID
+	MembershipID   uuid.UUID
+	DisplayName    string
+}
+
+// Equipe das instalações que aparecem na agenda (ADR 0045), numa consulta só.
+func (q *Queries) InstAgendaTeam(ctx context.Context, installationIds []uuid.UUID) ([]InstAgendaTeamRow, error) {
+	rows, err := q.db.Query(ctx, instAgendaTeam, installationIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []InstAgendaTeamRow{}
+	for rows.Next() {
+		var i InstAgendaTeamRow
+		if err := rows.Scan(&i.InstallationID, &i.MembershipID, &i.DisplayName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const instAssign = `-- name: InstAssign :execrows
 INSERT INTO installation_assignments (tenant_id, installation_id, membership_id, created_by_membership_id)
 VALUES (app_current_tenant(), $1, $2, $3)

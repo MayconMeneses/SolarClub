@@ -1282,9 +1282,10 @@ type ActivityList struct {
 
 // Agenda defines model for Agenda.
 type Agenda struct {
-	From  openapi_types.Date `json:"from"`
-	Items []AgendaEntry      `json:"items"`
-	To    openapi_types.Date `json:"to"`
+	From       openapi_types.Date `json:"from"`
+	Items      []AgendaEntry      `json:"items"`
+	To         openapi_types.Date `json:"to"`
+	WorkOrders []AgendaWorkOrder  `json:"work_orders"`
 }
 
 // AgendaEntry defines model for AgendaEntry.
@@ -1296,8 +1297,30 @@ type AgendaEntry struct {
 	ProjectCode        string             `json:"project_code"`
 	ProjectId          openapi_types.UUID `json:"project_id"`
 	ProjectName        string             `json:"project_name"`
+	Team               []AgendaPerson     `json:"team"`
 	VisitDate          openapi_types.Date `json:"visit_date"`
 	VisitId            openapi_types.UUID `json:"visit_id"`
+}
+
+// AgendaPerson defines model for AgendaPerson.
+type AgendaPerson struct {
+	MembershipId openapi_types.UUID `json:"membership_id"`
+	Name         string             `json:"name"`
+}
+
+// AgendaWorkOrder defines model for AgendaWorkOrder.
+type AgendaWorkOrder struct {
+	Description   string             `json:"description"`
+	Id            openapi_types.UUID `json:"id"`
+	Period        VisitPeriod        `json:"period"`
+	ProjectCode   string             `json:"project_code"`
+	ProjectId     openapi_types.UUID `json:"project_id"`
+	ProjectName   string             `json:"project_name"`
+	ScheduledDate openapi_types.Date `json:"scheduled_date"`
+	Status        WorkOrderStatus    `json:"status"`
+	Technician    AgendaPerson       `json:"technician"`
+	TicketId      openapi_types.UUID `json:"ticket_id"`
+	TicketTitle   string             `json:"ticket_title"`
 }
 
 // Asset defines model for Asset.

@@ -372,7 +372,8 @@ func (h *Handlers) removeInstallationVisit(w http.ResponseWriter, r *http.Reques
 	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusOK, out) })
 }
 
-// getAgenda: dias de campo das instalações em andamento, no alcance de quem pede.
+// getAgenda: dias de campo das instalações em andamento e visitas de pós-venda abertas (ADR 0045), no alcance de quem
+// pede. Cada lista segue a própria permissão: sem ticket.record.read, só as instalações.
 func (h *Handlers) getAgenda(w http.ResponseWriter, r *http.Request) {
 	p, ok := requireTenant(w, r)
 	if !ok {
@@ -399,7 +400,7 @@ func (h *Handlers) getAgenda(w http.ResponseWriter, r *http.Request) {
 		from = &t
 	}
 	ev := audit.Event{Action: "project.agenda.read", ResourceType: "installation"}
-	out := apitypes.Agenda{Items: []apitypes.AgendaEntry{}}
+	out := apitypes.Agenda{Items: []apitypes.AgendaEntry{}, WorkOrders: []apitypes.AgendaWorkOrder{}}
 	err := database.InTenantTx(r.Context(), h.Pool, *p.TenantID, p.UserID, func(ctx context.Context, q *dbgen.Queries, _ pgx.Tx) error {
 		a, err := authorizeProject(ctx, q, "project.record.read")
 		if err != nil {
@@ -420,15 +421,64 @@ func (h *Handlers) getAgenda(w http.ResponseWriter, r *http.Request) {
 		owner, member := a.filters()
 		rows, err := q.InstAgenda(ctx, dbgen.InstAgendaParams{FromDate: pgtype.Date{Time: start, Valid: true},
 			ToDate: pgtype.Date{Time: end, Valid: true}, Owner: owner, Member: member})
+		if err != nil {
+			return err
+		}
+		team, err := agendaTeams(ctx, q, rows)
+		if err != nil {
+			return err
+		}
 		for _, v := range rows {
+			people := team[v.InstallationID]
+			if people == nil {
+				people = []apitypes.AgendaPerson{}
+			}
 			out.Items = append(out.Items, apitypes.AgendaEntry{VisitId: v.ID, VisitDate: openapi_types.Date{Time: v.VisitDate.Time},
 				Period: apitypes.VisitPeriod(v.Period), Notes: v.Notes, InstallationId: v.InstallationID,
 				InstallationStatus: apitypes.InstallationStatus(v.InstallationStatus), ProjectId: v.ProjectID,
-				ProjectCode: v.ProjectCode, ProjectName: v.ProjectName})
+				ProjectCode: v.ProjectCode, ProjectName: v.ProjectName, Team: people})
 		}
+		out.WorkOrders, err = agendaWorkOrders(ctx, q, start, end)
 		return err
 	})
 	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusOK, out) })
+}
+
+// agendaTeams: equipe de cada instalação da agenda.
+func agendaTeams(ctx context.Context, q *dbgen.Queries, rows []dbgen.InstAgendaRow) (map[uuid.UUID][]apitypes.AgendaPerson, error) {
+	ids := make([]uuid.UUID, 0, len(rows))
+	for _, v := range rows {
+		ids = append(ids, v.InstallationID)
+	}
+	people, err := q.InstAgendaTeam(ctx, ids)
+	out := map[uuid.UUID][]apitypes.AgendaPerson{}
+	for _, x := range people {
+		out[x.InstallationID] = append(out[x.InstallationID], apitypes.AgendaPerson{MembershipId: x.MembershipID, Name: x.DisplayName})
+	}
+	return out, err
+}
+
+// agendaWorkOrders: visitas de pós-venda abertas, com o alcance de ticket.record.read (que pode ser menor que o de
+// project.record.read). Quem não vê chamados recebe a lista vazia.
+func agendaWorkOrders(ctx context.Context, q *dbgen.Queries, start, end time.Time) ([]apitypes.AgendaWorkOrder, error) {
+	out := []apitypes.AgendaWorkOrder{}
+	a, err := authorizeProject(ctx, q, "ticket.record.read")
+	if errors.Is(err, errDenied) {
+		return out, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	owner, member := a.filters()
+	rows, err := q.WorkOrderAgenda(ctx, dbgen.WorkOrderAgendaParams{FromDate: pgtype.Date{Time: start, Valid: true},
+		ToDate: pgtype.Date{Time: end, Valid: true}, Owner: owner, Member: member})
+	for _, w := range rows {
+		out = append(out, apitypes.AgendaWorkOrder{Id: w.ID, ScheduledDate: openapi_types.Date{Time: w.ScheduledDate.Time},
+			Period: apitypes.VisitPeriod(w.Period), Status: apitypes.WorkOrderStatus(w.Status), Description: w.Description,
+			Technician: apitypes.AgendaPerson{MembershipId: w.TechnicianMembershipID, Name: w.TechnicianName},
+			TicketId:   w.TicketID, TicketTitle: w.TicketTitle, ProjectId: w.ProjectID, ProjectCode: w.ProjectCode, ProjectName: w.ProjectName})
+	}
+	return out, err
 }
 
 // setInstallationStatus grava o novo estado; versão mudou no meio → 409.

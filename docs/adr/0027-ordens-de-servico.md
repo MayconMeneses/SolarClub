@@ -49,7 +49,7 @@ Não há estados, campos nem permissões próprios. O desenho abaixo é provisó
   - prestador externo (depende do e-mail);
   - peças e custo da ordem;
   - assinatura do cliente, fotos e anexos (dependem de armazenamento e antivírus);
-  - agenda geral de visitas de pós-venda;
+  - agenda geral de visitas de pós-venda: feita no ADR 0045;
   - tempo real.
 
 ## Evidência

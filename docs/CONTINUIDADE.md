@@ -391,6 +391,8 @@ Release 4, revisão de segurança e regressão (ADR 0030, sem migration): feita 
 - Visita técnica no chamado do portal: feita (ADR 0042).
 - Novidades do chamado no portal (foto, visita marcada, remarcada ou cancelada, resolvido): feito (ADR 0044, migration
   00037, contrato 0.29.0).
+- Visitas de pós-venda na agenda de campo e no Início, com equipe, filtro por pessoa e aviso de mesmo horário: feito (ADR
+  0045, contrato 0.30.0, sem migration). Fica para depois: vistoria na agenda e aviso ao preencher o agendamento.
 
 ### Foto no chamado — 2026-12-10 (ADR 0033, migration 00033)
 - Feito: o cliente anexa fotos ao chamado; a equipe baixa pela conversa. Evidência no CHANGELOG.

@@ -1512,9 +1512,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Dias de campo das instalações em andamento, no alcance da pessoa
+         * Dias de campo das instalações e visitas de pós-venda abertas, no alcance da pessoa
          * @description Exige `project.record.read`: empresa vê tudo; vendedor, os projetos das próprias vendas; escopo de projeto,
          *     os vinculados. Período padrão: de hoje a 30 dias.
+         *
+         *     `work_orders` traz as ordens de serviço agendadas ou em execução (ADR 0045) no alcance de `ticket.record.read`.
+         *     Sem essa permissão a lista vem vazia, e as instalações continuam.
          */
         get: operations["getAgenda"];
         put?: never;
@@ -3298,6 +3301,29 @@ export interface components {
             project_id: string;
             project_code: string;
             project_name: string;
+            team: components["schemas"]["AgendaPerson"][];
+        };
+        AgendaPerson: {
+            /** Format: uuid */
+            membership_id: string;
+            name: string;
+        };
+        AgendaWorkOrder: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            scheduled_date: string;
+            period: components["schemas"]["VisitPeriod"];
+            status: components["schemas"]["WorkOrderStatus"];
+            description: string;
+            technician: components["schemas"]["AgendaPerson"];
+            /** Format: uuid */
+            ticket_id: string;
+            ticket_title: string;
+            /** Format: uuid */
+            project_id: string;
+            project_code: string;
+            project_name: string;
         };
         Agenda: {
             /** Format: date */
@@ -3305,6 +3331,7 @@ export interface components {
             /** Format: date */
             to: string;
             items: components["schemas"]["AgendaEntry"][];
+            work_orders: components["schemas"]["AgendaWorkOrder"][];
         };
         /** @enum {string} */
         AssetKind: "module" | "inverter" | "microinverter" | "battery" | "meter" | "other";

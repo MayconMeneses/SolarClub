@@ -46,6 +46,7 @@ As fatias seguintes dependem de decisões do dono:
   - empresa vê tudo;
   - vendedor vê os projetos das próprias vendas;
   - escopo de projeto vê os projetos vinculados.
+  - Desde o ADR 0045, a agenda traz também as visitas de pós-venda e a equipe de cada instalação.
 - **Checklist ligado à instalação:** `installation_id` opcional em `project_checklists`. Só instalação do mesmo
   projeto e em andamento. O gatilho do checklist foi reescrito a partir do corpo da 00025.
 - **H40 — Portão da conclusão (invariante 6), na API e no gatilho:**

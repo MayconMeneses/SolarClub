@@ -64,6 +64,7 @@ async function refresh() {
   failure.value = ''
   await queryClient.invalidateQueries({ queryKey: ['project-tickets'] })
   await queryClient.invalidateQueries({ queryKey: ['tickets-active'] })
+  await queryClient.invalidateQueries({ queryKey: ['agenda'] })
 }
 
 type OpenForm = { title: string; description: string; channel: TicketChannel; priority: TicketPriority; asset: string; next: string; due: string }

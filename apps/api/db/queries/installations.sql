@@ -106,3 +106,12 @@ WHERE v.tenant_id = app_current_tenant()
        AND pm.project_id = j.id AND pm.membership_id = sqlc.narg(member)::uuid))
 ORDER BY v.visit_date, v.period, j.code
 LIMIT 200;
+
+-- name: InstAgendaTeam :many
+-- Equipe das instalações que aparecem na agenda (ADR 0045), numa consulta só.
+SELECT a.installation_id, a.membership_id, u.display_name
+FROM installation_assignments a
+JOIN tenant_memberships m ON m.tenant_id = a.tenant_id AND m.id = a.membership_id
+JOIN users u ON u.id = m.user_id
+WHERE a.tenant_id = app_current_tenant() AND a.installation_id = ANY (@installation_ids::uuid[])
+ORDER BY u.display_name, a.membership_id;

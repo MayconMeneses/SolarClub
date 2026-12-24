@@ -1,5 +1,14 @@
 # Histórico de mudanças
 
+## 2026-12-24 — Visitas de pós-venda na agenda de campo (ADR 0045, sem migration)
+- A Agenda e o Início mostram, na mesma lista, os dias de instalação e as visitas de pós-venda abertas, com situação e
+  pessoas. Filtro por pessoa e aviso quando alguém está em dois projetos no mesmo horário. Contrato 0.30.0.
+- Quem não vê chamados (vendedor, financeiro, engenharia, gerente comercial) continua vendo só as instalações.
+- Dentro do dia, a ordem passa a ser dia inteiro, manhã, tarde (antes, a tarde vinha primeiro).
+- Evidência: Go com banco, 9 pacotes ok; teste novo com 9 sabotagens, 9 detectadas; Vitest 135 (13 novos), typecheck e
+  lint PASS; E2E de instalação e de chamado PASS em Chromium, celular, Firefox e WebKit (8/8), com axe e larguras. O aviso
+  de mesmo horário, o filtro e o Início foram testados com a tela montada, não nos navegadores.
+
 ## 2026-12-22 — A demonstração não encerra programas de outros projetos
 - `demo.ps1` encerrava qualquer programa nas portas 4180 e 8080. Agora só encerra os próprios processos, usa a porta
   18080 para a API e, se a porta for de outro programa, para com um aviso.

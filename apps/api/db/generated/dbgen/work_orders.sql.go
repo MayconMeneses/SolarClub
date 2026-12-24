@@ -13,6 +13,87 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const workOrderAgenda = `-- name: WorkOrderAgenda :many
+SELECT w.id, w.scheduled_date, w.period, w.status, w.description, w.technician_membership_id,
+       u.display_name AS technician_name, t.id AS ticket_id, t.title AS ticket_title,
+       j.id AS project_id, j.code AS project_code, j.name AS project_name
+FROM work_orders w
+JOIN service_tickets t ON t.tenant_id = w.tenant_id AND t.id = w.ticket_id
+JOIN projects j ON j.tenant_id = t.tenant_id AND j.id = t.project_id
+JOIN opportunities o ON o.tenant_id = j.tenant_id AND o.id = j.opportunity_id
+JOIN tenant_memberships m ON m.tenant_id = w.tenant_id AND m.id = w.technician_membership_id
+JOIN users u ON u.id = m.user_id
+WHERE w.tenant_id = app_current_tenant()
+  AND w.scheduled_date BETWEEN $1 AND $2
+  AND w.status IN ('scheduled', 'in_progress')
+  AND ($3::uuid IS NULL OR o.owner_membership_id = $3::uuid)
+  AND ($4::uuid IS NULL OR EXISTS (SELECT 1 FROM project_members pm WHERE pm.tenant_id = j.tenant_id
+       AND pm.project_id = j.id AND pm.membership_id = $4::uuid))
+ORDER BY w.scheduled_date, j.code, w.id
+LIMIT 200
+`
+
+type WorkOrderAgendaParams struct {
+	FromDate pgtype.Date
+	ToDate   pgtype.Date
+	Owner    *uuid.UUID
+	Member   *uuid.UUID
+}
+
+type WorkOrderAgendaRow struct {
+	ID                     uuid.UUID
+	ScheduledDate          pgtype.Date
+	Period                 string
+	Status                 string
+	Description            string
+	TechnicianMembershipID uuid.UUID
+	TechnicianName         string
+	TicketID               uuid.UUID
+	TicketTitle            string
+	ProjectID              uuid.UUID
+	ProjectCode            string
+	ProjectName            string
+}
+
+// Visitas de pós-venda abertas do período (ADR 0045), no alcance de ticket.record.read (mesmos filtros de TicketActive).
+func (q *Queries) WorkOrderAgenda(ctx context.Context, arg WorkOrderAgendaParams) ([]WorkOrderAgendaRow, error) {
+	rows, err := q.db.Query(ctx, workOrderAgenda,
+		arg.FromDate,
+		arg.ToDate,
+		arg.Owner,
+		arg.Member,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkOrderAgendaRow{}
+	for rows.Next() {
+		var i WorkOrderAgendaRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ScheduledDate,
+			&i.Period,
+			&i.Status,
+			&i.Description,
+			&i.TechnicianMembershipID,
+			&i.TechnicianName,
+			&i.TicketID,
+			&i.TicketTitle,
+			&i.ProjectID,
+			&i.ProjectCode,
+			&i.ProjectName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const workOrderCreate = `-- name: WorkOrderCreate :exec
 INSERT INTO work_orders (id, tenant_id, ticket_id, technician_membership_id, scheduled_date, period, description,
                          created_by_membership_id)
