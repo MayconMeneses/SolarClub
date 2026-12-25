@@ -1,5 +1,27 @@
 # Histórico de mudanças
 
+## 2026-12-25 — Baixar arquivo não corta mais os avisos em tempo real (ADR 0050)
+- No Firefox e no WebKit, baixar documento, foto ou exportação encerrava a conexão de avisos sem erro, e a tela parava de se
+  atualizar. O defeito valia também para o comercial (ADR 0015). Agora o arquivo é buscado e entregue pela memória da aba.
+- Falha no download aparece na tela; exportação que falha no meio vira erro, não ZIP inválido. Se o navegador fechar a
+  conexão calado, a tela percebe em 5 segundos, reconecta e busca o que perdeu.
+- Evidência: 5 testes novos; Vitest 158, typecheck e lint PASS. E2E dos cinco fluxos que baixam arquivo PASS em Chromium,
+  celular, Firefox e WebKit; varredura de links PASS no Chromium.
+
+## 2026-12-25 — Peças usadas na visita (ADR 0052)
+- Na ordem de serviço em execução, a equipe registra peça, quantidade e unidade. Tirar uma peça não apaga: fica no
+  histórico. Sem preço nem estoque; o cliente não vê. A exportação ganhou `ordem_pecas.csv`.
+- Contrato 0.34.0. Migration 00040.
+- Evidência: testes do servidor PASS e 5 falhas provocadas de propósito, todas detectadas. E2E do chamado com peças PASS em
+  Chromium, celular, Firefox e WebKit.
+
+## 2026-12-24 — Vistoria aparece na agenda de campo (ADR 0051)
+- A vistoria agendada aparece na agenda junto com instalações e visitas, com link direto. O técnico vê só as dos projetos
+  a que está vinculado.
+- Contrato 0.33.0. Sem migration.
+- Evidência: testes do servidor PASS e 2 falhas provocadas de propósito, detectadas. E2E da engenharia com a vistoria na
+  agenda PASS em Chromium, celular, Firefox e WebKit.
+
 ## 2026-12-24 — Chamados se atualizam sozinhos para a equipe (ADR 0050)
 - Chamado aberto pelo cliente, mensagem, foto, avaliação e mudança feita por colega aparecem na tela da equipe sem
   recarregar. Cada pessoa só recebe aviso do que pode ver; o técnico, só dos projetos a que está vinculado.
@@ -7,7 +29,8 @@
   a mudança dela.
 - Contrato 0.32.0. Sem migration. No portal, a tela do cliente não se atualiza sozinha.
 - Evidência: 2 testes novos no servidor (alcance e ações do portal) e 2 nas telas, PASS; testes de avisos, chamados e portal
-  do servidor PASS. E2E do portal e do chamado PASS no Chromium; NOT_RUN em celular, Firefox e WebKit neste envio.
+  do servidor PASS. E2E do portal, do chamado e do tempo real PASS em
+  Chromium, celular, Firefox e WebKit (os dois últimos depois da correção do download, acima).
 
 ## 2026-12-24 — O formulário só fecha com os dados novos na tela
 - Equipamento, chamado, ordem de serviço, pendência, local e vistoria: depois de salvar, o formulário fechava antes da
