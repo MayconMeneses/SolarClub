@@ -25,7 +25,7 @@ porque a regra de alcance não tratava o escopo de projeto (ADR 0016).
   fechou, reconecta e busca de novo o que está aberto. Conexão recusada pelo servidor não é tentada de novo.
 
 ## Limites
-- Só para a equipe. No portal, a tela do cliente não se atualiza sozinha.
+- Só para a equipe. O portal do cliente ganhou canal próprio no ADR 0053.
 - A busca disparada por um aviso é uma requisição comum e renova a sessão, como já acontece no comercial (ADR 0015).
 - Aviso de foto sai quando o envio termina; daí a tela confere sozinha até a verificação acabar, como antes.
 

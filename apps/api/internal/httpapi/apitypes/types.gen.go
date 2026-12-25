@@ -3079,6 +3079,11 @@ type CreatePortalDownloadUrlParams struct {
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
 
+// StreamPortalEventsParams defines parameters for StreamPortalEvents.
+type StreamPortalEventsParams struct {
+	LastEventID *string `json:"Last-Event-ID,omitempty"`
+}
+
 // OpenPortalTicketParams defines parameters for OpenPortalTicket.
 type OpenPortalTicketParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.

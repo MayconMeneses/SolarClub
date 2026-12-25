@@ -3,7 +3,7 @@ import { onScopeDispose, watch, type Ref } from 'vue'
 import { sessionKey } from './session'
 
 /**
- * Avisos em tempo real (SSE, GET /api/v1/events). O evento é só um sinal: invalida as consultas afetadas e os
+ * Avisos em tempo real da equipe (SSE, GET /api/v1/events). O evento é só um sinal: invalida as consultas afetadas e os
  * dados voltam pela API, com autorização. Tipos fora do mapa são ignorados.
  */
 export const invalidations: Record<string, QueryKey[]> = {
@@ -27,7 +27,15 @@ export const invalidations: Record<string, QueryKey[]> = {
 /** De quanto em quanto tempo a tela confere, sem ir à rede, se o navegador encerrou a conexão calado. */
 export const CHECK_MS = 5000
 
-export function useRealtime(enabled: Ref<boolean>): void {
+/** Canal do cliente (ADR 0053): um aviso só, e tudo o que as telas do portal mostram é buscado de novo. */
+export const portalChannel: Channel = { url: '/api/v1/portal/events', invalidations: { 'portal.changed': [['portal']] } }
+
+interface Channel {
+  url: string
+  invalidations: Record<string, QueryKey[]>
+}
+
+export function useRealtime(enabled: Ref<boolean>, channel: Channel = { url: '/api/v1/events', invalidations }): void {
   const queryClient = useQueryClient()
   let source: EventSource | null = null
   let timer: ReturnType<typeof setInterval> | undefined
@@ -41,8 +49,8 @@ export function useRealtime(enabled: Ref<boolean>): void {
   function open(missed = false): void {
     close()
     // Mesma origem: o cookie de sessão vai junto; o EventSource reconecta sozinho com Last-Event-ID.
-    source = new EventSource('/api/v1/events')
-    for (const [type, keys] of Object.entries(invalidations)) {
+    source = new EventSource(channel.url)
+    for (const [type, keys] of Object.entries(channel.invalidations)) {
       source.addEventListener(type, () => {
         for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey })
       })
@@ -50,7 +58,7 @@ export function useRealtime(enabled: Ref<boolean>): void {
     // Conexão nova não traz os avisos perdidos: depois de conectar, busca de novo o que está na tela.
     if (missed) {
       source.addEventListener('open', () => {
-        for (const queryKey of Object.values(invalidations).flat()) void queryClient.invalidateQueries({ queryKey })
+        for (const queryKey of Object.values(channel.invalidations).flat()) void queryClient.invalidateQueries({ queryKey })
       }, { once: true })
     }
     // Uma navegação que não troca de página pode fazer o Firefox fechar o EventSource sem emitir erro nem reconectar.

@@ -29,8 +29,13 @@ type sseConn struct {
 
 func (c *client) openStream(lastEventID string) *sseConn {
 	c.s.t.Helper()
+	return c.openStreamAt("/api/v1/events", lastEventID)
+}
+
+func (c *client) openStreamAt(path, lastEventID string) *sseConn {
+	c.s.t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, c.s.origin+"/api/v1/events", nil)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, c.s.origin+path, nil)
 	if lastEventID != "" {
 		req.Header.Set("Last-Event-ID", lastEventID)
 	}

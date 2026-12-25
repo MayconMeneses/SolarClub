@@ -163,6 +163,9 @@ test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ pag
   await expect(ticket.getByText('Envie a foto em JPG ou PNG.')).toHaveCount(0)
   await verFoto(ticket)
 
+  // O cliente deixa uma mensagem pela metade: a tela vai se atualizar sozinha e não pode apagá-la (ADR 0053).
+  await ticket.getByLabel('Escrever mensagem').fill('Rascunho do cliente')
+
   // A equipe vê que o cliente espera, responde pelo projeto e registra uma observação interna.
   await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Chamados' }).click()
   const row = page.getByTestId('tickets-active').locator('li', { hasText: title })
@@ -191,6 +194,8 @@ test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ pag
   await noHorizontalScroll(page, 'projeto com conversa')
 
   // O cliente lê a resposta, sem a observação interna, e responde.
+  await expect(ticket).toContainText('Vamos aí amanhã às 9h.', { timeout: 20_000 })
+  await expect(ticket.getByLabel('Escrever mensagem')).toHaveValue('Rascunho do cliente')
   await cust.reload()
   await expect(ticket).toContainText('Vamos aí amanhã às 9h.')
   await expect(cust.locator('body')).not.toContainText('cliente insistente')
@@ -236,9 +241,10 @@ test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ pag
   await woForm.getByRole('button', { name: 'Agendar ordem de serviço' }).click()
   const wos = page.getByTestId(`work-orders-${title}`)
   await expect(wos.getByTestId('work-order-status')).toHaveText('Agendada')
-  await cust.reload()
+  // Daqui em diante a equipe trabalha e a tela do cliente muda sem recarregar (ADR 0053).
   await expect(ticket.getByTestId('portal-ticket-visits')).toHaveText(
     `Visita técnica marcada: ${pad(day.getDate())}/${pad(day.getMonth() + 1)}/${day.getFullYear()} · Tarde`,
+    { timeout: 20_000 },
   )
   const visitDay = `${pad(day.getDate())}/${pad(day.getMonth() + 1)}/${day.getFullYear()} · Tarde`
   await expect(ticket.getByTestId('portal-ticket-unread')).toHaveText(`Visita marcada: ${visitDay}`)
@@ -250,16 +256,14 @@ test('portal: chamado aberto pelo cliente e conversa com a equipe', async ({ pag
   await wos.getByLabel('Motivo do cancelamento').fill('Cliente resolveu no disjuntor')
   await wos.getByRole('button', { name: 'Salvar ordem' }).click()
   await expect(wos.getByTestId('work-order-status')).toHaveText('Cancelada')
-  await cust.reload()
-  await expect(ticket.getByTestId('portal-ticket-visits')).toHaveCount(0)
+  await expect(ticket.getByTestId('portal-ticket-visits')).toHaveCount(0, { timeout: 20_000 })
   await expect(ticket.getByTestId('portal-ticket-unread')).toHaveText(`Visita cancelada: ${visitDay}`)
   await expect(ticket).not.toContainText('Cliente resolveu no disjuntor')
   await edit.getByLabel('Estado').selectOption({ label: 'Resolvido' })
   await edit.getByLabel('Resolução').fill('Disjuntor trocado')
   await edit.getByRole('button', { name: 'Salvar' }).click()
   await expect(edit).toHaveCount(0)
-  await cust.reload()
-  await expect(ticket.getByTestId('portal-ticket-unread').getByRole('listitem')).toHaveText([`Visita cancelada: ${visitDay}`, 'Chamado resolvido'])
+  await expect(ticket.getByTestId('portal-ticket-unread').getByRole('listitem')).toHaveText([`Visita cancelada: ${visitDay}`, 'Chamado resolvido'], { timeout: 20_000 })
   await noHorizontalScroll(cust, 'portal com duas novidades')
   await axe(cust, 'portal com duas novidades', testInfo.project.name)
   await ticket.getByRole('button', { name: `Marcar como visto em ${title}` }).click()
@@ -370,11 +374,10 @@ test('portal: convite, resgate, documento publicado, isolamento e retirada', asy
   await expect(other.getByTestId('redeem-error')).toContainText('não vale mais')
   await otherCtx.close()
 
-  // A proprietária tira do portal: some para o cliente na hora.
+  // A proprietária tira do portal: some para o cliente na hora, sem recarregar (ADR 0053).
   await list.getByRole('button', { name: `Tirar do portal: contrato-${tag}.pdf` }).click()
   await expect(list.getByTestId('document-published')).toHaveCount(0)
-  await cust.reload()
-  await expect(cust.getByText('A empresa ainda não compartilhou documentos com você.')).toBeVisible()
+  await expect(cust.getByText('A empresa ainda não compartilhou documentos com você.')).toBeVisible({ timeout: 20_000 })
 
   // E vê a conta criada no cliente (link da oportunidade para o cliente; a lista de clientes é paginada).
   await page.getByRole('link', { name: customerName, exact: true }).click()

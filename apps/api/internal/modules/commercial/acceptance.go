@@ -126,5 +126,8 @@ func createProject(ctx context.Context, q *dbgen.Queries, a access, prop dbgen.P
 	// Aviso para integrações futuras; não vai para o SSE nesta fase (ADR 0011: filtro só por permissão).
 	_, err = q.InsertOutboxEvent(ctx, dbgen.InsertOutboxEventParams{ID: mustV7(), EventType: "project.created",
 		AggregateType: "project", AggregateID: projectID, Payload: []byte(`{}`)})
-	return projectID, err
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return projectID, notifyPortal(ctx, q, prop.CustomerID)
 }

@@ -223,16 +223,26 @@ func (h *Handlers) setCustomerPublication(w http.ResponseWriter, r *http.Request
 		if err != nil {
 			return err
 		}
+		var n int64
 		if publish {
 			if d.Status != "verified" {
 				return conflictError{"document_not_ready", "O documento ainda não foi verificado"}
 			}
-			_, err = q.DocPublishToCustomer(ctx, dbgen.DocPublishToCustomerParams{ID: id, MembershipID: a.membership})
+			n, err = q.DocPublishToCustomer(ctx, dbgen.DocPublishToCustomerParams{ID: id, MembershipID: a.membership})
 		} else {
-			_, err = q.DocUnpublishFromCustomer(ctx, id)
+			n, err = q.DocUnpublishFromCustomer(ctx, id)
 		}
 		if err != nil {
 			return err
+		}
+		if n > 0 {
+			customer, err := q.PortalCustomerOfOpportunity(ctx, d.OpportunityID)
+			if err != nil {
+				return err
+			}
+			if err := notifyPortal(ctx, q, customer); err != nil {
+				return err
+			}
 		}
 		if d, err = reachDocument(ctx, q, a, id); err != nil {
 			return err
@@ -418,6 +428,51 @@ func portalAccount(ctx context.Context, q *dbgen.Queries, p *authn.Principal) (d
 	return acct, nil
 }
 
+// portalOverview: projetos do cliente, com a situação da instalação e os equipamentos que ele pode apontar.
+func portalOverview(ctx context.Context, q *dbgen.Queries, acct dbgen.PortalAccountCustomerRow) (apitypes.PortalOverview, error) {
+	rows, err := q.PortalProjects(ctx, acct.CustomerID)
+	if err != nil {
+		return apitypes.PortalOverview{}, err
+	}
+	assets, err := q.PortalAssets(ctx, acct.CustomerID)
+	if err != nil {
+		return apitypes.PortalOverview{}, err
+	}
+	out := apitypes.PortalOverview{TenantName: acct.TenantName, CustomerName: acct.CustomerName, Projects: []apitypes.PortalProject{}}
+	for _, x := range rows {
+		pp := apitypes.PortalProject{Id: x.ID, Code: x.Code, Name: x.Name, InstallationCompletedAt: x.CompletedAt,
+			Assets: []apitypes.TicketAsset{}}
+		for _, a := range assets {
+			if a.ProjectID == x.ID {
+				pp.Assets = append(pp.Assets, apitypes.TicketAsset{Id: a.ID, Kind: apitypes.AssetKind(a.Kind),
+					Manufacturer: a.Manufacturer, Serial: a.Serial})
+			}
+		}
+		if x.InstallationStatus != "" { // sem instalação (ou só canceladas): null
+			s := apitypes.PortalProjectInstallationStatus(x.InstallationStatus)
+			pp.InstallationStatus = &s
+		}
+		out.Projects = append(out.Projects, pp)
+	}
+	return out, nil
+}
+
+// portalDocuments: só o que a empresa publicou para o cliente.
+func portalDocuments(ctx context.Context, q *dbgen.Queries, acct dbgen.PortalAccountCustomerRow) ([]apitypes.PortalDocument, error) {
+	out := []apitypes.PortalDocument{}
+	rows, err := q.PortalDocuments(ctx, acct.CustomerID)
+	for _, d := range rows {
+		var size int64
+		if d.Size != nil {
+			size = *d.Size
+		}
+		out = append(out, apitypes.PortalDocument{Id: d.ID, Kind: apitypes.DocumentKind(d.Kind),
+			OriginalName: d.OriginalName, ContentType: apitypes.DocumentContentType(d.ContentType), Size: size,
+			PublishedAt: d.PublishedAt, ProjectName: d.ProjectName})
+	}
+	return out, err
+}
+
 func (h *Handlers) getPortalOverview(w http.ResponseWriter, r *http.Request) {
 	p, ok := requireTenant(w, r)
 	if !ok {
@@ -430,31 +485,8 @@ func (h *Handlers) getPortalOverview(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		rows, err := q.PortalProjects(ctx, acct.CustomerID)
-		if err != nil {
-			return err
-		}
-		assets, err := q.PortalAssets(ctx, acct.CustomerID)
-		if err != nil {
-			return err
-		}
-		out = apitypes.PortalOverview{TenantName: acct.TenantName, CustomerName: acct.CustomerName, Projects: []apitypes.PortalProject{}}
-		for _, x := range rows {
-			pp := apitypes.PortalProject{Id: x.ID, Code: x.Code, Name: x.Name, InstallationCompletedAt: x.CompletedAt,
-				Assets: []apitypes.TicketAsset{}}
-			for _, a := range assets {
-				if a.ProjectID == x.ID {
-					pp.Assets = append(pp.Assets, apitypes.TicketAsset{Id: a.ID, Kind: apitypes.AssetKind(a.Kind),
-						Manufacturer: a.Manufacturer, Serial: a.Serial})
-				}
-			}
-			if x.InstallationStatus != "" { // sem instalação (ou só canceladas): null
-				s := apitypes.PortalProjectInstallationStatus(x.InstallationStatus)
-				pp.InstallationStatus = &s
-			}
-			out.Projects = append(out.Projects, pp)
-		}
-		return nil
+		out, err = portalOverview(ctx, q, acct)
+		return err
 	})
 	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusOK, out) })
 }
@@ -471,16 +503,7 @@ func (h *Handlers) listPortalDocuments(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		rows, err := q.PortalDocuments(ctx, acct.CustomerID)
-		for _, d := range rows {
-			var size int64
-			if d.Size != nil {
-				size = *d.Size
-			}
-			out.Items = append(out.Items, apitypes.PortalDocument{Id: d.ID, Kind: apitypes.DocumentKind(d.Kind),
-				OriginalName: d.OriginalName, ContentType: apitypes.DocumentContentType(d.ContentType), Size: size,
-				PublishedAt: d.PublishedAt, ProjectName: d.ProjectName})
-		}
+		out.Items, err = portalDocuments(ctx, q, acct)
 		return err
 	})
 	h.respond(w, r, p, ev, err, func() { httpserver.WriteJSON(w, http.StatusOK, out) })

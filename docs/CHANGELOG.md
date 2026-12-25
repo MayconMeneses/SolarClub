@@ -1,5 +1,14 @@
 # Histórico de mudanças
 
+## 2026-12-25 — Portal do cliente se atualiza sozinho (ADR 0053)
+- Resposta, foto, visita marcada ou cancelada, chamado resolvido, documento publicado ou retirado, instalação e equipamento
+  aparecem na tela do cliente sem recarregar. Trabalho interno da empresa não gera aviso.
+- Atualização que falha não troca mais a página pelo erro: a mensagem que o cliente está escrevendo continua lá.
+- Contrato 0.35.0 (`GET /api/v1/portal/events`). Sem migration.
+- Evidência: suíte do servidor PASS; Vitest 161, typecheck e lint PASS. E2E do portal 12 de 12 PASS (Chromium, celular, Firefox
+  e WebKit). Oito falhas provocadas: cinco detectadas direto; nas outras três há uma segunda proteção, e a falha só aparece
+  (e é detectada) com as duas desligadas.
+
 ## 2026-12-25 — Baixar arquivo não corta mais os avisos em tempo real (ADR 0050)
 - No Firefox e no WebKit, baixar documento, foto ou exportação encerrava a conexão de avisos sem erro, e a tela parava de se
   atualizar. O defeito valia também para o comercial (ADR 0015). Agora o arquivo é buscado e entregue pela memória da aba.

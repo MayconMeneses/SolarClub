@@ -86,6 +86,9 @@ func (h *Handlers) planInstallation(w http.ResponseWriter, r *http.Request) {
 		if err := q.InstCreate(ctx, dbgen.InstCreateParams{ID: id, ProjectID: projectID, CreatedByMembershipID: a.membership}); err != nil {
 			return err
 		}
+		if err := notifyPortalProject(ctx, q, projectID); err != nil {
+			return err
+		}
 		if out, err = oneInstallation(ctx, q, projectID, id); err != nil {
 			return err
 		}
@@ -161,6 +164,9 @@ func (h *Handlers) updateInstallation(w http.ResponseWriter, r *http.Request) {
 		if err := setInstallationStatus(ctx, q, params); err != nil {
 			return err
 		}
+		if err := notifyPortalProject(ctx, q, projectID); err != nil {
+			return err
+		}
 		if out, err = oneInstallation(ctx, q, projectID, id); err != nil {
 			return err
 		}
@@ -208,6 +214,9 @@ func (h *Handlers) completeInstallationWithException(w http.ResponseWriter, r *h
 		}
 		if err := setInstallationStatus(ctx, q, dbgen.InstSetStatusParams{Status: "completed", Actor: a.membership, ExceptionReason: &reason,
 			ID: id, ExpectedVersion: cur.Version}); err != nil {
+			return err
+		}
+		if err := notifyPortalProject(ctx, q, projectID); err != nil {
 			return err
 		}
 		if out, err = oneInstallation(ctx, q, projectID, id); err != nil {

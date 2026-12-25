@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { LogOut } from '@lucide/vue'
-import { useMutation, useQuery } from '@tanstack/vue-query'
-import { watch } from 'vue'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useLogout } from '@/modules/auth/useTenants'
 import { formatDateTime } from '@/modules/commercial/format'
 import { statusLabel as installationLabel } from '@/modules/installations/labels'
 import { api, ApiError, call } from '@/shared/api/client'
 import type { components } from '@/shared/api/schema'
-import { useSession } from '@/shared/session/session'
+import { portalChannel, useRealtime } from '@/shared/session/realtime'
+import { isPortalSession, sessionKey, useSession } from '@/shared/session/session'
 import { useSessionStore } from '@/shared/session/store'
 import { downloadFile } from '@/shared/download'
 import AppMark from '@/shared/ui/AppMark.vue'
@@ -26,6 +27,7 @@ const router = useRouter()
 const store = useSessionStore()
 const { session, query } = useSession()
 const logout = useLogout()
+const queryClient = useQueryClient()
 
 const overview = useQuery({ queryKey: ['portal', 'overview'], queryFn: () => call(() => api.GET('/api/v1/portal/overview')) })
 const documents = useQuery({ queryKey: ['portal', 'documents'], queryFn: () => call(() => api.GET('/api/v1/portal/documents')) })
@@ -42,6 +44,17 @@ const download = useMutation({
 watch(query.error, (err) => {
   if (err instanceof ApiError && err.status === 401) void router.replace({ name: 'login', query: { motivo: 'sessao' } })
 })
+// Acesso retirado com a sessão ainda válida: nada da empresa continua na tela nem no cache.
+watch(session, (s) => {
+  if (s && !s.active_tenant) {
+    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== sessionKey[0] })
+    void router.replace({ name: 'select-tenant' })
+  }
+})
+
+// A tela se atualiza sozinha (ADR 0053). Se uma atualização falhar, o que já está na tela fica, com o aviso ao lado:
+// trocar a página pelo erro apagaria a mensagem que o cliente está escrevendo.
+useRealtime(computed(() => !!session.value?.active_tenant && isPortalSession(session.value)), portalChannel)
 
 function sizeLabel(bytes: number): string {
   return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
@@ -62,8 +75,8 @@ function sizeLabel(bytes: number): string {
     </header>
     <main class="mx-auto max-w-4xl px-4 py-6 sm:py-8">
       <p v-if="overview.isPending.value" class="text-ink-muted" role="status">Carregando…</p>
-      <UiAlert v-else-if="overview.isError.value" tone="danger">{{ portalErrorMessage(overview.error.value) }}</UiAlert>
-      <template v-else-if="overview.data.value">
+      <UiAlert v-if="overview.isError.value" tone="danger">{{ portalErrorMessage(overview.error.value) }}</UiAlert>
+      <template v-if="overview.data.value">
         <h1 class="text-2xl font-semibold tracking-tight text-ink" data-testid="portal-customer">{{ overview.data.value.customer_name }}</h1>
         <p class="text-[15px] text-ink-muted">
           Olá, {{ session?.user.display_name }}. Aqui você acompanha seus projetos com {{ overview.data.value.tenant_name }}.
@@ -95,10 +108,10 @@ function sizeLabel(bytes: number): string {
       <section class="mt-8" aria-labelledby="portal-documents">
         <h2 id="portal-documents" class="text-lg font-semibold text-ink">Documentos</h2>
         <p v-if="documents.isPending.value" class="mt-2 text-ink-muted" role="status">Carregando documentos…</p>
-        <UiAlert v-else-if="documents.isError.value" tone="danger" class="mt-2">{{ portalErrorMessage(documents.error.value) }}</UiAlert>
-        <p v-else-if="documents.data.value?.items.length === 0" class="mt-2 text-ink-muted">A empresa ainda não compartilhou documentos com você.</p>
-        <ul v-else class="mt-2 divide-y divide-border rounded-lg border border-border bg-surface" data-testid="portal-documents">
-          <li v-for="d in documents.data.value?.items" :key="d.id" class="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
+        <UiAlert v-if="documents.isError.value" tone="danger" class="mt-2">{{ portalErrorMessage(documents.error.value) }}</UiAlert>
+        <p v-if="documents.data.value?.items.length === 0" class="mt-2 text-ink-muted">A empresa ainda não compartilhou documentos com você.</p>
+        <ul v-else-if="documents.data.value" class="mt-2 divide-y divide-border rounded-lg border border-border bg-surface" data-testid="portal-documents">
+          <li v-for="d in documents.data.value.items" :key="d.id" class="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
             <span class="min-w-0 flex-1">
               <span class="block break-all text-ink">{{ d.original_name }}</span>
               <span class="block text-sm text-ink-muted">

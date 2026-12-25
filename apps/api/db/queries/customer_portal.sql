@@ -215,3 +215,10 @@ DO UPDATE SET read_up_to = GREATEST(portal_ticket_reads.read_up_to, EXCLUDED.rea
 INSERT INTO ticket_ratings (tenant_id, ticket_id, author_membership_id, score, comment, resolved_at)
 VALUES (app_current_tenant(), @ticket_id, @author_membership_id, @score, sqlc.narg(comment), now())
 ON CONFLICT (tenant_id, ticket_id) DO NOTHING;
+
+-- Cliente de quem é o que mudou: decide quem recebe o aviso do portal (ADR 0053).
+-- name: PortalCustomerOfProject :one
+SELECT customer_id FROM projects WHERE tenant_id = app_current_tenant() AND id = @id;
+
+-- name: PortalCustomerOfOpportunity :one
+SELECT customer_id FROM opportunities WHERE tenant_id = app_current_tenant() AND id = @id;

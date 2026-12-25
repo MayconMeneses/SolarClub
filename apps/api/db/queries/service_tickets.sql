@@ -161,8 +161,8 @@ ORDER BY rt.created_at DESC, t.id
 LIMIT 100;
 
 -- name: TicketNotifyTarget :one
--- Projeto do chamado e responsável da venda: decidem quem recebe o aviso de tempo real (ADR 0050).
-SELECT t.project_id, o.owner_membership_id
+-- Projeto do chamado, responsável da venda e cliente: decidem quem recebe o aviso de tempo real (ADR 0050 e 0053).
+SELECT t.project_id, o.owner_membership_id, j.customer_id
 FROM service_tickets t
 JOIN projects j ON j.tenant_id = t.tenant_id AND j.id = t.project_id
 JOIN opportunities o ON o.tenant_id = j.tenant_id AND o.id = j.opportunity_id

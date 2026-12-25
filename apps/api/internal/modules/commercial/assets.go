@@ -96,6 +96,9 @@ func (h *Handlers) registerProjectAsset(w http.ResponseWriter, r *http.Request) 
 		if err := q.AssetEvent(ctx, dbgen.AssetEventParams{ID: mustV7(), AssetID: id, Kind: "registered", ActorMembershipID: a.membership}); err != nil {
 			return err
 		}
+		if err := notifyPortalProject(ctx, q, projectID); err != nil {
+			return err
+		}
 		if out, err = oneAsset(ctx, q, projectID, id); err != nil {
 			return err
 		}
@@ -153,6 +156,9 @@ func (h *Handlers) replaceProjectAsset(w http.ResponseWriter, r *http.Request) {
 			Reason: &reason, ActorMembershipID: a.membership}); err != nil {
 			return err
 		}
+		if err := notifyPortalProject(ctx, q, projectID); err != nil {
+			return err
+		}
 		if out, err = oneAsset(ctx, q, projectID, newID); err != nil {
 			return err
 		}
@@ -194,6 +200,9 @@ func (h *Handlers) voidProjectAsset(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := q.AssetEvent(ctx, dbgen.AssetEventParams{ID: mustV7(), AssetID: id, Kind: "voided", Reason: &reason,
 			ActorMembershipID: a.membership}); err != nil {
+			return err
+		}
+		if err := notifyPortalProject(ctx, q, projectID); err != nil {
 			return err
 		}
 		if out, err = oneAsset(ctx, q, projectID, id); err != nil {

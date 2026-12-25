@@ -42,6 +42,8 @@ var visibility = map[string]rule{
 type target struct {
 	Owner   uuid.UUID `json:"owner_membership_id"`
 	Project uuid.UUID `json:"project_id"`
+	// Customer decide o alcance no portal do cliente (ADR 0053).
+	Customer uuid.UUID `json:"customer_id"`
 }
 
 func targetOf(payload []byte) target {
@@ -78,7 +80,8 @@ type Stream struct {
 	Log       *slog.Logger
 }
 
-var errStreamEnd = errors.New("events: encerrar stream")
+// ErrStreamEnd encerra o stream com session.changed: quem está conectado perdeu o acesso.
+var ErrStreamEnd = errors.New("events: encerrar stream")
 
 // sessionChanged é o último bloco antes de encerrar por mudança na sessão (revogada, expirada, outra empresa).
 // Aviso explícito: o fim da conexão sozinho não basta — o WebKit atrás de proxy não acusou o fechamento (E2E) e
@@ -124,6 +127,17 @@ func (s *Stream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	s.run(w, r, p, tenantID, func(rc *http.ResponseController) error {
+		var err error
+		cursor, err = s.deliver(ctx, rc, w, p.UserID, tenantID, cursor)
+		return err
+	})
+}
+
+// run mantém a conexão aberta: confere a sessão, chama deliver a cada aviso ou batida e encerra com a sessão, o
+// cliente ou o servidor. Comum ao stream da equipe e ao do portal.
+func (s *Stream) run(w http.ResponseWriter, r *http.Request, p *authn.Principal, tenantID uuid.UUID, deliver func(*http.ResponseController) error) {
+	ctx := r.Context()
 	wake, unsubscribe := s.Hub.Subscribe()
 	defer unsubscribe()
 	rc := http.NewResponseController(w)
@@ -144,9 +158,8 @@ func (s *Stream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			s.endForSession(ctx, rc, w)
 			return
 		}
-		var err error
-		if cursor, err = s.deliver(ctx, rc, w, p.UserID, tenantID, cursor); err != nil {
-			if errors.Is(err, errStreamEnd) {
+		if err := deliver(rc); err != nil {
+			if errors.Is(err, ErrStreamEnd) {
 				s.endForSession(ctx, rc, w)
 			} else if ctx.Err() == nil {
 				s.Log.WarnContext(ctx, "stream encerrado", "request_id", httpserver.RequestID(ctx), "err", err)
@@ -203,7 +216,7 @@ func (s *Stream) deliver(ctx context.Context, rc *http.ResponseController, w htt
 			return err
 		})
 		if errors.Is(err, authorization.ErrNoActiveMembership) {
-			return cursor, errStreamEnd
+			return cursor, ErrStreamEnd
 		}
 		if err != nil {
 			return cursor, err

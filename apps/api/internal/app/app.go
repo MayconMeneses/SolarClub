@@ -110,10 +110,14 @@ func NewRouter(d Deps, extra ...func(chi.Router)) http.Handler {
 		// das rotas comuns (o limite é o tamanho declarado na intenção).
 		r.Group(func(r chi.Router) { cm.MountStorage(r) })
 		// Stream SSE: conexão longa, sem o prazo das rotas comuns; termina com a sessão, o cliente ou o shutdown.
+		stream := events.Stream{Pool: d.Pool, Hub: d.Hub, Heartbeat: d.Limits.SSEHeartbeat, Stopping: d.Stopping, Log: d.Log}
 		r.Group(func(r chi.Router) {
 			r.Use(authn.RequireSessionNoRenew(d.Pool, csrf, d.Log), authn.StaffOnly)
-			r.Get("/events", (&events.Stream{Pool: d.Pool, Hub: d.Hub, Heartbeat: d.Limits.SSEHeartbeat,
-				Stopping: d.Stopping, Log: d.Log}).ServeHTTP)
+			r.Get("/events", stream.ServeHTTP)
+		})
+		r.Group(func(r chi.Router) { // o do cliente (ADR 0053) é outro canal: a equipe não entra, e vice-versa
+			r.Use(authn.RequireSessionNoRenew(d.Pool, csrf, d.Log), authn.PortalOnly)
+			r.Get("/portal/events", commercial.PortalEvents(stream).ServeHTTP)
 		})
 	})
 	return r

@@ -178,6 +178,29 @@ func (q *Queries) PortalAssets(ctx context.Context, customerID uuid.UUID) ([]Por
 	return items, nil
 }
 
+const portalCustomerOfOpportunity = `-- name: PortalCustomerOfOpportunity :one
+SELECT customer_id FROM opportunities WHERE tenant_id = app_current_tenant() AND id = $1
+`
+
+func (q *Queries) PortalCustomerOfOpportunity(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, portalCustomerOfOpportunity, id)
+	var customer_id uuid.UUID
+	err := row.Scan(&customer_id)
+	return customer_id, err
+}
+
+const portalCustomerOfProject = `-- name: PortalCustomerOfProject :one
+SELECT customer_id FROM projects WHERE tenant_id = app_current_tenant() AND id = $1
+`
+
+// Cliente de quem é o que mudou: decide quem recebe o aviso do portal (ADR 0053).
+func (q *Queries) PortalCustomerOfProject(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, portalCustomerOfProject, id)
+	var customer_id uuid.UUID
+	err := row.Scan(&customer_id)
+	return customer_id, err
+}
+
 const portalDocumentGet = `-- name: PortalDocumentGet :one
 SELECT d.id, d.original_name, d.content_type, d.size, d.storage_key
 FROM documents d

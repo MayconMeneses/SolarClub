@@ -17,14 +17,14 @@ func logTicketEvent(ctx context.Context, q *dbgen.Queries, e dbgen.TicketEventPa
 	return notifyTicket(ctx, q, e.TicketID)
 }
 
-// notifyTicket avisa que o chamado mudou (ADR 0050). O payload interno leva só o projeto e o responsável da venda,
-// para o SSE escolher quem recebe; o navegador recebe apenas tipo e ID.
+// notifyTicket avisa que o chamado mudou (ADR 0050). O payload interno leva só o projeto, o responsável da
+// venda e o cliente (ADR 0053), para o SSE escolher quem recebe; o navegador recebe apenas tipo e ID.
 func notifyTicket(ctx context.Context, q *dbgen.Queries, ticket uuid.UUID) error {
 	t, err := q.TicketNotifyTarget(ctx, ticket)
 	if err != nil {
 		return err
 	}
-	payload, err := json.Marshal(map[string]uuid.UUID{"project_id": t.ProjectID, "owner_membership_id": t.OwnerMembershipID})
+	payload, err := json.Marshal(map[string]uuid.UUID{"project_id": t.ProjectID, "owner_membership_id": t.OwnerMembershipID, "customer_id": t.CustomerID})
 	if err != nil {
 		return err
 	}

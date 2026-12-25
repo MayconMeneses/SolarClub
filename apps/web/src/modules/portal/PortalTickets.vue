@@ -188,10 +188,11 @@ function submitReply(t: Ticket) {
     </form>
 
     <p v-if="tickets.isPending.value" class="mt-2 text-ink-muted" role="status">Carregando chamados…</p>
-    <UiAlert v-else-if="tickets.isError.value" tone="danger" class="mt-2">{{ portalErrorMessage(tickets.error.value) }}</UiAlert>
-    <p v-else-if="tickets.data.value?.items.length === 0" class="mt-2 text-ink-muted">Você ainda não abriu nenhum chamado.</p>
-    <ul v-else class="mt-2 divide-y divide-border rounded-lg border border-border bg-surface" data-testid="portal-ticket-list">
-      <li v-for="t in tickets.data.value?.items" :key="t.id" class="grid gap-2 px-4 py-3">
+    <!-- Falha ao atualizar não tira a lista: a mensagem que o cliente está escrevendo fica nela (ADR 0053). -->
+    <UiAlert v-if="tickets.isError.value" tone="danger" class="mt-2">{{ portalErrorMessage(tickets.error.value) }}</UiAlert>
+    <p v-if="tickets.data.value?.items.length === 0" class="mt-2 text-ink-muted">Você ainda não abriu nenhum chamado.</p>
+    <ul v-else-if="tickets.data.value" class="mt-2 divide-y divide-border rounded-lg border border-border bg-surface" data-testid="portal-ticket-list">
+      <li v-for="t in tickets.data.value.items" :key="t.id" class="grid gap-2 px-4 py-3">
         <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h3 class="min-w-0 break-words font-medium text-ink">{{ t.title }}</h3>
           <p class="text-sm text-ink-muted" data-testid="portal-ticket-status">{{ statusLabel[t.status] }}</p>
