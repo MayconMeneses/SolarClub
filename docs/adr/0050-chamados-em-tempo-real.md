@@ -17,6 +17,12 @@ porque a regra de alcance não tratava o escopo de projeto (ADR 0016).
 - **Edição aberta não é atropelada:** o formulário grava a versão que a pessoa abriu. Se outro mudou o registro, a tela avisa
   e o servidor recusa. Antes, com a lista atualizada sozinha, a gravação apagaria a mudança do outro.
 - Contrato 0.32.0 (descrição do `/events`). Sem migration.
+- **Baixar arquivo não derruba os avisos:** o download por `location.assign` conta como navegação e encerra a conexão no
+  Firefox e no WebKit, sem erro; no WebKit ela ainda aparece como aberta. Documentos, fotos e a exportação agora são buscados e
+  entregues pela memória da aba (`shared/download.ts`), sem navegar, sem cache e com aviso de erro na tela se
+  falhar. Um link comum de download não serviu: o WebKit de teste o ignora em HTTPS com certificado de teste. O comercial (ADR 0015) tinha o mesmo defeito.
+- **Conexão encerrada em silêncio:** a cada 5 segundos, sem ir à rede, a tela confere se o navegador fechou a conexão; se
+  fechou, reconecta e busca de novo o que está aberto. Conexão recusada pelo servidor não é tentada de novo.
 
 ## Limites
 - Só para a equipe. No portal, a tela do cliente não se atualiza sozinha.

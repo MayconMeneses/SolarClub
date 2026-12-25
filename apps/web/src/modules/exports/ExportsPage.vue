@@ -1,14 +1,21 @@
 <script setup lang="ts">
+import { useMutation } from '@tanstack/vue-query'
 import { computed } from 'vue'
+import { downloadFile } from '@/shared/download'
 import { useSession } from '@/shared/session/session'
+import UiAlert from '@/shared/ui/UiAlert.vue'
 
-// Exportação (ADR 0028): o arquivo vem direto da API para o computador da pessoa. Link comum, sem o atributo
-// "download": o servidor manda Content-Disposition: attachment e a página não sai do lugar (o WebKit de teste no
-// Windows ignora o clique em link com "download"). data-download marca o link para a varredura de links do E2E.
-// Nada fica guardado no navegador nem em armazenamento; cada pedido é auditado. O servidor decide a permissão, a tela só esconde o que não cabe.
+// Exportação (ADR 0028): o arquivo vem direto da API para o computador da pessoa, pela memória da aba, para não cortar os
+// avisos em tempo real (ADR 0050). Continua sendo um link; data-download o marca para a varredura de links do E2E.
+// Nada fica guardado no navegador nem em armazenamento; cada pedido é auditado. O servidor decide a permissão, a tela só
+// esconde o que não cabe.
 const { can } = useSession()
 const canData = computed(() => can('tenant.data.export', 'tenant'))
 const canAudit = computed(() => can('tenant.audit.read', 'tenant'))
+const download = useMutation({ mutationFn: downloadFile })
+function start(url: string) {
+  if (!download.isPending.value) download.mutate(url)
+}
 </script>
 
 <template>
@@ -30,7 +37,9 @@ const canAudit = computed(() => can('tenant.audit.read', 'tenant'))
           <a
             href="/api/v1/exports/data"
             data-download
+            :aria-busy="download.isPending.value && download.variables.value === '/api/v1/exports/data'"
             class="inline-flex h-11 items-center rounded-md bg-primary px-4 text-[15px] font-medium text-on-primary hover:bg-primary-hover"
+            @click.prevent="start('/api/v1/exports/data')"
           >Baixar dados essenciais</a>
         </div>
       </li>
@@ -41,11 +50,15 @@ const canAudit = computed(() => can('tenant.audit.read', 'tenant'))
           <a
             href="/api/v1/exports/audit"
             data-download
+            :aria-busy="download.isPending.value && download.variables.value === '/api/v1/exports/audit'"
             class="inline-flex h-11 items-center rounded-md border border-border-strong bg-surface px-4 text-[15px] font-medium text-ink hover:bg-surface-muted"
+            @click.prevent="start('/api/v1/exports/audit')"
           >Baixar auditoria</a>
         </div>
       </li>
       <li v-if="!canData && !canAudit" class="text-[15px] text-ink-muted">Você não tem permissão para exportar dados desta empresa.</li>
     </ul>
+    <p role="status" class="mt-3 text-sm text-ink-muted">{{ download.isPending.value ? 'Preparando o arquivo. Isso pode levar alguns instantes.' : '' }}</p>
+    <UiAlert v-if="download.isError.value" tone="danger">Não foi possível exportar agora. Tente de novo.</UiAlert>
   </section>
 </template>

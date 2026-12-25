@@ -2,7 +2,7 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
-import { useRealtime } from './realtime'
+import { CHECK_MS, useRealtime } from './realtime'
 
 // EventSource falso: o jsdom não tem SSE. Registra instâncias para o teste disparar eventos.
 class FakeEventSource {
@@ -79,6 +79,43 @@ describe('tempo real', () => {
     FakeEventSource.instances[0]!.emit('ticket.changed')
     const keys = spy.mock.calls.map((c) => JSON.stringify((c[0] as { queryKey: unknown }).queryKey))
     expect(keys.sort()).toEqual(['["agenda"]', '["project-tickets"]', '["ticket-ratings"]', '["tickets-active"]'])
+  })
+
+  it('conexão encerrada sem erro (download no Firefox) reabre uma vez e busca o que mudou', () => {
+    vi.useFakeTimers()
+    try {
+      const { spy, wrapper } = setup(true)
+      vi.advanceTimersByTime(CHECK_MS * 3)
+      expect(FakeEventSource.instances).toHaveLength(1)
+      FakeEventSource.instances[0]!.readyState = FakeEventSource.CLOSED
+      vi.advanceTimersByTime(CHECK_MS * 3)
+      expect(FakeEventSource.instances).toHaveLength(2)
+      // Só depois de conectar: antes disso ainda daria para perder um aviso.
+      expect(spy).not.toHaveBeenCalled()
+      FakeEventSource.instances[1]!.emit('open')
+      const keys = spy.mock.calls.map((c) => JSON.stringify((c[0] as { queryKey: unknown }).queryKey))
+      expect(keys).toEqual(expect.arrayContaining(['["project-tickets"]', '["opportunity"]']))
+      expect(keys).not.toContain('["session"]')
+      wrapper.unmount()
+      vi.advanceTimersByTime(CHECK_MS * 3)
+      expect(FakeEventSource.instances).toHaveLength(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('stream recusado (sessão encerrada) não fica tentando de novo', () => {
+    vi.useFakeTimers()
+    try {
+      setup(true)
+      const es = FakeEventSource.instances[0]!
+      es.readyState = FakeEventSource.CLOSED
+      es.onerror?.()
+      vi.advanceTimersByTime(CHECK_MS * 3)
+      expect(FakeEventSource.instances).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('stream fechado de vez recarrega a sessão; erro transitório não', () => {

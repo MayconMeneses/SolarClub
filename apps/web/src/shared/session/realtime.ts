@@ -24,16 +24,21 @@ export const invalidations: Record<string, QueryKey[]> = {
   'ticket.changed': [['project-tickets'], ['tickets-active'], ['ticket-ratings'], ['agenda']],
 }
 
+/** De quanto em quanto tempo a tela confere, sem ir à rede, se o navegador encerrou a conexão calado. */
+export const CHECK_MS = 5000
+
 export function useRealtime(enabled: Ref<boolean>): void {
   const queryClient = useQueryClient()
   let source: EventSource | null = null
+  let timer: ReturnType<typeof setInterval> | undefined
 
   function close(): void {
+    clearInterval(timer)
     source?.close()
     source = null
   }
 
-  function open(): void {
+  function open(missed = false): void {
     close()
     // Mesma origem: o cookie de sessão vai junto; o EventSource reconecta sozinho com Last-Event-ID.
     source = new EventSource('/api/v1/events')
@@ -42,6 +47,16 @@ export function useRealtime(enabled: Ref<boolean>): void {
         for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey })
       })
     }
+    // Conexão nova não traz os avisos perdidos: depois de conectar, busca de novo o que está na tela.
+    if (missed) {
+      source.addEventListener('open', () => {
+        for (const queryKey of Object.values(invalidations).flat()) void queryClient.invalidateQueries({ queryKey })
+      }, { once: true })
+    }
+    // Uma navegação que não troca de página pode fazer o Firefox fechar o EventSource sem emitir erro nem reconectar.
+    timer = setInterval(() => {
+      if (source?.readyState === EventSource.CLOSED) open(true)
+    }, CHECK_MS)
     // A sessão mudou no servidor (revogada, expirada, outra empresa): aviso explícito antes do fim do stream.
     // Não depende de o navegador perceber o fechamento da conexão (o WebKit atrás de proxy não percebeu).
     source.addEventListener('session.changed', () => {

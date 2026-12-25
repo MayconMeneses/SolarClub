@@ -2,6 +2,7 @@
 import { useMutation } from '@tanstack/vue-query'
 import { ref } from 'vue'
 import type { components } from '@/shared/api/schema'
+import { downloadFile } from '@/shared/download'
 import UiAlert from '@/shared/ui/UiAlert.vue'
 import UiButton from '@/shared/ui/UiButton.vue'
 
@@ -14,9 +15,8 @@ const origin = (p: Photo) =>
 
 const statusLabel: Record<Photo['status'], string> = { processing: 'Em verificação', available: 'Disponível', rejected: 'Recusada' }
 const download = useMutation({
-  mutationFn: (p: Photo) => props.link(p.id),
-  // O link vale 1 minuto e baixa como anexo; a página não sai do lugar.
-  onSuccess: (x) => window.location.assign(x.url),
+  // O link vale 1 minuto; a página não sai do lugar.
+  mutationFn: async (p: Photo) => downloadFile((await props.link(p.id)).url),
 })
 
 // Uma foto aberta por vez. O link curto fica só na memória da página e some ao ocultar.

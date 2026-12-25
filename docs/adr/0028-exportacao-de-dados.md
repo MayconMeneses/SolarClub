@@ -59,8 +59,9 @@ O armazenamento de produção (Cloudflare R2) ainda espera as chaves do dono (AD
   - Os links não usam o atributo `download`: o WebKit de teste do Playwright no Windows nem faz o pedido quando o
     atributo está presente. O `Content-Disposition: attachment` do servidor já transforma o clique em download e a
     página fica onde está, nos quatro navegadores de teste.
-  - No WebKit, esse clique cancela a conexão de tempo real (`/api/v1/events`) aberta na página. A reconexão depois
-    do download não foi verificada.
+  - Atualização de 2026-12-25 (ADR 0050): seguir o link cortava os avisos em tempo real no Firefox e no WebKit, sem
+    volta. O clique agora busca o ZIP e o entrega pela memória da aba (`shared/download.ts`), com andamento e erro na
+    tela; se a exportação falhar no meio, a pessoa vê o erro em vez de receber um ZIP inválido.
 
 ## Evidência
 - `TestTenantExports`:

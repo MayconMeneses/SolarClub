@@ -10,6 +10,7 @@ import { api, ApiError, call } from '@/shared/api/client'
 import type { components } from '@/shared/api/schema'
 import { useSession } from '@/shared/session/session'
 import { useSessionStore } from '@/shared/session/store'
+import { downloadFile } from '@/shared/download'
 import AppMark from '@/shared/ui/AppMark.vue'
 import UiAlert from '@/shared/ui/UiAlert.vue'
 import UiButton from '@/shared/ui/UiButton.vue'
@@ -30,10 +31,11 @@ const overview = useQuery({ queryKey: ['portal', 'overview'], queryFn: () => cal
 const documents = useQuery({ queryKey: ['portal', 'documents'], queryFn: () => call(() => api.GET('/api/v1/portal/documents')) })
 
 const download = useMutation({
-  mutationFn: (d: PortalDocument) =>
-    call(() => api.POST('/api/v1/portal/documents/{documentId}/download-url', { params: { path: { documentId: d.id }, header: store.csrfHeader() } })),
-  // O link vale 1 minuto e baixa como anexo; a página não sai do lugar.
-  onSuccess: (link) => window.location.assign(link.url),
+  // O link vale 1 minuto; a página não sai do lugar.
+  mutationFn: async (d: PortalDocument) => {
+    const link = await call(() => api.POST('/api/v1/portal/documents/{documentId}/download-url', { params: { path: { documentId: d.id }, header: store.csrfHeader() } }))
+    await downloadFile(link.url)
+  },
 })
 
 // Sessão que cai com a tela aberta (expirou, acesso revogado) volta para a entrada.

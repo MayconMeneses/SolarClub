@@ -6,6 +6,7 @@ import type { components } from '@/shared/api/schema'
 import { withoutMetadata } from '@/shared/imageMetadata'
 import { useSession } from '@/shared/session/session'
 import { useSessionStore } from '@/shared/session/store'
+import { downloadFile } from '@/shared/download'
 import UiAlert from '@/shared/ui/UiAlert.vue'
 import UiButton from '@/shared/ui/UiButton.vue'
 import UiReveal from '@/shared/ui/UiReveal.vue'
@@ -140,10 +141,11 @@ async function submit() {
 }
 
 const download = useMutation({
-  mutationFn: (d: Doc) =>
-    call(() => api.POST('/api/v1/documents/{documentId}/download-url', { params: { path: { documentId: d.id }, header: store.csrfHeader() } })),
-  // O link vale 1 minuto e baixa como anexo; a página não sai do lugar.
-  onSuccess: (link) => window.location.assign(link.url),
+  // O link vale 1 minuto; a página não sai do lugar.
+  mutationFn: async (d: Doc) => {
+    const link = await call(() => api.POST('/api/v1/documents/{documentId}/download-url', { params: { path: { documentId: d.id }, header: store.csrfHeader() } }))
+    await downloadFile(link.url)
+  },
 })
 const uploadError = computed(() => {
   const e = upload.error.value
