@@ -198,7 +198,7 @@ describe('salvar e continuar sem esperar a releitura', () => {
   })
 
   it('chamado e ordem de serviço: o formulário só fecha com os dados novos na lista', async () => {
-    const wo = { id: 'w1', status: 'scheduled', version: 1, description: 'Trocar disjuntor', technician_membership_id: 'm1', technician_name: 'Ana', scheduled_date: '2030-01-10', period: 'morning', outcome: null }
+    const wo = { id: 'w1', status: 'scheduled', version: 1, description: 'Trocar disjuntor', technician_membership_id: 'm1', technician_name: 'Ana', scheduled_date: '2030-01-10', period: 'morning', outcome: null, parts: [] }
     const t = { id: 't1', title: 'Inversor parado', description: 'Sem gerar', status: 'open', priority: 'normal', opened_via: 'phone', asset: null, assignee_membership_id: null, assignee_name: null, next_action: 'Ligar', next_action_due: '2030-01-10', overdue: false, resolution: null, customer_rating: null, version: 1, events: [], messages: [], photos: [], work_orders: [wo] }
     const base = '/api/v1/projects/p1'
     await mountPage(() => import('@/modules/tickets/TicketsPanel.vue'), { projectId: 'p1' }, ['ticket.record.read', 'ticket.record.write', 'ticket.record.assign'], {
@@ -226,7 +226,7 @@ describe('salvar e continuar sem esperar a releitura', () => {
   })
 
   it('chamado e ordem: mudança de outra pessoa que chega sozinha não é apagada por quem estava editando', async () => {
-    const wo = { id: 'w1', status: 'scheduled', version: 1, description: 'Trocar disjuntor', technician_membership_id: 'm1', technician_name: 'Ana', scheduled_date: '2030-01-10', period: 'morning', outcome: null }
+    const wo = { id: 'w1', status: 'scheduled', version: 1, description: 'Trocar disjuntor', technician_membership_id: 'm1', technician_name: 'Ana', scheduled_date: '2030-01-10', period: 'morning', outcome: null, parts: [] }
     const t = { id: 't1', title: 'Inversor parado', description: 'Sem gerar', status: 'open', priority: 'normal', opened_via: 'phone', asset: null, assignee_membership_id: null, assignee_name: null, next_action: 'Ligar', next_action_due: '2030-01-10', overdue: false, resolution: null, customer_rating: null, version: 1, events: [], messages: [], photos: [], work_orders: [wo] }
     const base = '/api/v1/projects/p1'
     const sent: number[] = []
@@ -254,6 +254,56 @@ describe('salvar e continuar sem esperar a releitura', () => {
     await press('Salvar')
     await press('Salvar ordem')
     await vi.waitFor(() => expect(sent).toEqual([1, 1]))
+  })
+
+  it('peça usada: vai com a quantidade no formato do contrato, aparece na lista e só muda com a ordem em execução', async () => {
+    const part = { id: 'pc1', description: 'Cabo 6 mm²', quantity: '2.500', unit: 'm', added_by_name: 'Ana', created_at: '2030-01-10T10:00:00Z' }
+    const wo = { id: 'w1', status: 'in_progress', version: 1, description: 'Trocar disjuntor', technician_membership_id: 'm1', technician_name: 'Ana', scheduled_date: '2030-01-10', period: 'morning', outcome: null as string | null, parts: [] as (typeof part)[] }
+    const t = { id: 't1', title: 'Inversor parado', description: 'Sem gerar', status: 'open', priority: 'normal', opened_via: 'phone', asset: null, assignee_membership_id: null, assignee_name: null, next_action: 'Ligar', next_action_due: '2030-01-10', overdue: false, resolution: null, customer_rating: null, version: 1, events: [], messages: [], photos: [], work_orders: [wo] }
+    const base = '/api/v1/projects/p1'
+    const sent: unknown[] = []
+    await mountPage(() => import('@/modules/tickets/TicketsPanel.vue'), { projectId: 'p1' }, ['ticket.record.read', 'ticket.record.write'], {
+      [`GET ${base}/tickets`]: () => json(200, { items: [structuredClone(t)] }),
+      [`GET ${base}/assets`]: () => json(200, { items: [] }),
+      [`GET ${base}/members`]: () => json(200, { items: [] }),
+      [`POST ${base}/tickets/t1/work-orders/w1/parts`]: async (req: Request) => {
+        sent.push(await req.json())
+        wo.parts.push(part)
+        return json(201, structuredClone(t))
+      },
+      [`DELETE ${base}/tickets/t1/work-orders/w1/parts/pc1`]: () => {
+        wo.parts.length = 0
+        return json(200, structuredClone(t))
+      },
+    })
+    const box = () => document.querySelector('[data-testid="parts-Trocar disjuntor"]')
+    expect(box()?.textContent).toContain('Nenhuma peça registrada.')
+    await press('Registrar peça')
+    const inputs = [...(box()?.querySelectorAll('input') ?? [])]
+    const fill = (i: number, v: string) => {
+      const el = inputs[i]
+      if (!el) throw new Error(`sem campo ${i}`)
+      el.value = v
+      el.dispatchEvent(new Event('input'))
+    }
+    fill(0, 'Cabo 6 mm²')
+    fill(1, '0')
+    fill(2, 'm')
+    await press('Adicionar peça')
+    expect(document.body.textContent).toContain('uma quantidade maior que zero')
+    expect(sent).toEqual([])
+    fill(1, '2,5')
+    await press('Adicionar peça')
+    await vi.waitFor(() => expect(box()?.textContent).toContain('2,5 m · Cabo 6 mm²'))
+    expect(sent).toEqual([{ description: 'Cabo 6 mm²', quantity: '2.5', unit: 'm' }])
+    await press('Tirar')
+    await vi.waitFor(() => expect(box()?.textContent).toContain('Nenhuma peça registrada.'))
+    // Concluída com peça: a lista fica, sem botões.
+    wo.parts.push(part)
+    Object.assign(wo, { status: 'completed', outcome: 'Feito' })
+    await reload('project-tickets')
+    await vi.waitFor(() => expect(box()?.textContent).toContain('2,5 m · Cabo 6 mm²'))
+    expect(box()?.querySelectorAll('button').length).toBe(0)
   })
 
   it('equipamento: depois da troca, o antigo não reaparece com "Substituir" ativo', async () => {

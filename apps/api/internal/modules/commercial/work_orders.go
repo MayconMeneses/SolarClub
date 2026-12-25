@@ -209,12 +209,22 @@ func loadWorkOrders(ctx context.Context, q *dbgen.Queries, ticketID uuid.UUID) (
 	if err != nil {
 		return nil, err
 	}
+	parts := map[uuid.UUID][]apitypes.WorkOrderPart{}
+	if len(rows) > 0 {
+		if parts, err = loadWorkOrderParts(ctx, q, ticketID); err != nil {
+			return nil, err
+		}
+	}
 	out := make([]apitypes.WorkOrder, 0, len(rows))
 	for _, o := range rows {
+		used := parts[o.ID]
+		if used == nil {
+			used = []apitypes.WorkOrderPart{}
+		}
 		out = append(out, apitypes.WorkOrder{Id: o.ID, TechnicianMembershipId: o.TechnicianMembershipID,
 			TechnicianName: o.TechnicianName, ScheduledDate: *apiDate(o.ScheduledDate), Period: apitypes.VisitPeriod(o.Period),
 			Description: o.Description, Status: apitypes.WorkOrderStatus(o.Status), Outcome: o.Outcome,
-			FinishedAt: o.FinishedAt, Version: int(o.Version), CreatedAt: o.CreatedAt, UpdatedAt: o.UpdatedAt})
+			FinishedAt: o.FinishedAt, Version: int(o.Version), CreatedAt: o.CreatedAt, UpdatedAt: o.UpdatedAt, Parts: used})
 	}
 	return out, nil
 }

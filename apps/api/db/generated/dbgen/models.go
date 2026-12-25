@@ -648,3 +648,16 @@ type WorkOrder struct {
 	CreatedAt              time.Time
 	UpdatedAt              time.Time
 }
+
+type WorkOrderPart struct {
+	ID                    uuid.UUID
+	TenantID              uuid.UUID
+	WorkOrderID           uuid.UUID
+	Description           string
+	Quantity              pgtype.Numeric
+	Unit                  string
+	AddedByMembershipID   uuid.UUID
+	CreatedAt             time.Time
+	RemovedByMembershipID *uuid.UUID
+	RemovedAt             *time.Time
+}

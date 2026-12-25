@@ -132,6 +132,14 @@ func TestPortalTicketNews(t *testing.T) {
 	seeAll(ana)
 	visit = change(visit, map[string]any{"status": "in_progress"})
 	want("visita começou", ana)
+	// Peça usada é assunto da equipe (ADR 0052): não avisa nem aparece.
+	res, body = pc.owner.do(http.MethodPost, base+"/work-orders/"+visit.Id.String()+"/parts", map[string]any{
+		"description": "SEGREDO-PECA disjuntor", "quantity": "1", "unit": "un"})
+	expectStatus(t, "peça usada", res, body, http.StatusCreated)
+	want("peça usada", ana)
+	if strings.Contains(raw, "SEGREDO") {
+		t.Fatalf("o portal mostra a peça: %s", raw)
+	}
 	// Responder não apaga o aviso de visita: a cancelada sai da lista, e o aviso é o único lugar que conta.
 	visit = change(visit, map[string]any{"status": "cancelled", "outcome": "SEGREDO-MOTIVO técnico doente"})
 	reply := func(text string) {

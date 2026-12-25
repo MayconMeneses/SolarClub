@@ -10,6 +10,7 @@ import UiTextArea from '@/shared/ui/UiTextArea.vue'
 import UiTextField from '@/shared/ui/UiTextField.vue'
 import { formatDate } from '@/modules/commercial/format'
 import { periodLabel } from '@/modules/installations/labels'
+import WorkOrderParts from './WorkOrderParts.vue'
 import { isClosed, isFinalWorkOrder, ticketError, workOrderNext, workOrderStatusLabel } from './labels'
 
 // Ordens de serviço do chamado (ADR 0027). Agendar e trocar o técnico: ticket.record.assign. Mudar estado, remarcar
@@ -109,6 +110,14 @@ const update = useMutation({
         </div>
         <p class="text-sm text-ink-muted">{{ formatDate(o.scheduled_date) }} · {{ periodLabel[o.period] }} · técnico: {{ o.technician_name }}</p>
         <p v-if="o.outcome" class="text-sm text-ink">{{ o.status === 'cancelled' ? 'Motivo' : 'Resultado' }}: {{ o.outcome }}</p>
+        <WorkOrderParts
+          :project-id="projectId"
+          :ticket-id="ticket.id"
+          :order="o"
+          :can-write="canWrite && active"
+          @changed="onChanged"
+          @failed="(m) => emit('failed', m)"
+        />
         <div v-if="canWrite && active && !isFinalWorkOrder(o.status) && editing?.id !== o.id">
           <UiButton size="sm" variant="secondary" :aria-label="`Atualizar ordem de serviço ${o.description}`" @click="startEdit(o)">Atualizar ordem</UiButton>
         </div>

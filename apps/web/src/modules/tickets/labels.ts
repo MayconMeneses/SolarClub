@@ -70,6 +70,10 @@ export const eventText = (e: Ticket['events'][number]): string => {
       return `Ordem de serviço alterada (técnico: ${e.assignee_name ?? '—'})`
     case 'work_order_status_changed':
       return `Ordem de serviço: ${e.work_order_from ? workOrderStatusLabel[e.work_order_from] : ''} → ${e.work_order_to ? workOrderStatusLabel[e.work_order_to] : ''}`
+    case 'work_order_part_added':
+      return 'Peça usada na visita'
+    case 'work_order_part_removed':
+      return 'Peça retirada da visita'
     default:
       return 'Atualizado'
   }
@@ -80,6 +84,7 @@ const byCode: Record<string, string> = {
   ticket_not_active: 'Este chamado já foi resolvido ou fechado e não aceita ordens de serviço nem mensagens.',
   ticket_not_portal: 'Só chamado aberto pelo portal tem conversa com o cliente.',
   work_orders_open: 'Conclua ou cancele as ordens de serviço antes de resolver o chamado.',
+  work_order_not_in_progress: 'As peças só podem mudar com a ordem de serviço em execução.',
   work_order_final: 'Esta ordem de serviço já foi concluída ou cancelada.',
 }
 const byField: Record<string, string> = {
@@ -97,6 +102,8 @@ const byField: Record<string, string> = {
   scheduled_date: 'Informe a data da visita.',
   period: 'Escolha o período da visita.',
   outcome: 'Descreva o resultado ou o motivo.',
+  quantity: 'Informe uma quantidade maior que zero, com até 3 casas decimais.',
+  unit: 'Informe a unidade.',
 }
 
 export function ticketError(err: unknown, fallback?: string): string {

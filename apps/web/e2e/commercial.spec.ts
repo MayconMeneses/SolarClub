@@ -825,12 +825,31 @@ test('chamado de pós-venda: abertura com equipamento, triagem, responsável, re
   }
   await saveWO('Em execução')
   await expect(wos.getByTestId('work-order-status')).toHaveText('Em execução')
+  // Peças usadas (ADR 0052): registrar, tirar a errada e concluir com a lista guardada.
+  const parts = owner.getByTestId('parts-Medir tensão das strings')
+  await reveal(owner, 'Registrar peça: Medir tensão das strings')
+  const addPart = async (name: string, qty: string, unit: string) => {
+    await parts.getByLabel('Peça', { exact: true }).fill(name)
+    await parts.getByLabel('Quantidade').fill(qty)
+    await parts.getByLabel('Unidade').fill(unit)
+    await parts.getByRole('button', { name: 'Adicionar peça' }).click()
+  }
+  await addPart('Conector MC4', '2', 'un')
+  await expect(parts).toContainText('2 un · Conector MC4')
+  await addPart('Cabo 6 mm²', '2,5', 'm')
+  await expect(parts).toContainText('2,5 m · Cabo 6 mm²')
+  await axe(owner, 'peças da ordem de serviço', testInfo.project.name)
+  await widths(owner, 'peças da ordem de serviço', testInfo.project.name)
+  await parts.getByRole('button', { name: 'Tirar peça Cabo 6 mm²' }).click()
+  await expect(parts).not.toContainText('Cabo 6 mm²')
   await saveWO('Concluída')
   await expect(owner.getByText('Descreva o resultado ou o motivo.')).toBeVisible()
   await wos.getByLabel('Resultado do serviço').fill('Conector MC4 refeito')
   await wos.getByRole('button', { name: 'Salvar ordem' }).click()
   await expect(wos.getByTestId('work-order-status')).toHaveText('Concluída')
   await expect(wos).toContainText('Resultado: Conector MC4 refeito')
+  await expect(parts).toContainText('2 un · Conector MC4')
+  await expect(parts.getByRole('button')).toHaveCount(0)
   await axe(owner, 'ordem de serviço concluída', testInfo.project.name)
   await widths(owner, 'ordem de serviço concluída', testInfo.project.name)
 
@@ -847,6 +866,7 @@ test('chamado de pós-venda: abertura com equipamento, triagem, responsável, re
   await list.getByText(/Histórico/).click()
   await expect(list).toContainText('Resolvido → Fechado')
   await expect(list).toContainText('Ordem de serviço: Em execução → Concluída')
+  await expect(list).toContainText('2,5 m · Cabo 6 mm²')
   await expect(list).toContainText('Triado por telefone')
 
   // Fechado sai da lista geral.

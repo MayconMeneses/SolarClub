@@ -1045,6 +1045,8 @@ const (
 	TicketEventKindStatusChanged          TicketEventKind = "status_changed"
 	TicketEventKindUpdated                TicketEventKind = "updated"
 	TicketEventKindWorkOrderCreated       TicketEventKind = "work_order_created"
+	TicketEventKindWorkOrderPartAdded     TicketEventKind = "work_order_part_added"
+	TicketEventKindWorkOrderPartRemoved   TicketEventKind = "work_order_part_removed"
 	TicketEventKindWorkOrderStatusChanged TicketEventKind = "work_order_status_changed"
 	TicketEventKindWorkOrderUpdated       TicketEventKind = "work_order_updated"
 )
@@ -1061,6 +1063,10 @@ func (e TicketEventKind) Valid() bool {
 	case TicketEventKindUpdated:
 		return true
 	case TicketEventKindWorkOrderCreated:
+		return true
+	case TicketEventKindWorkOrderPartAdded:
+		return true
+	case TicketEventKindWorkOrderPartRemoved:
 		return true
 	case TicketEventKindWorkOrderStatusChanged:
 		return true
@@ -2803,6 +2809,7 @@ type WorkOrder struct {
 	FinishedAt             *time.Time         `json:"finished_at"`
 	Id                     openapi_types.UUID `json:"id"`
 	Outcome                *string            `json:"outcome"`
+	Parts                  []WorkOrderPart    `json:"parts"`
 	Period                 VisitPeriod        `json:"period"`
 	ScheduledDate          openapi_types.Date `json:"scheduled_date"`
 	Status                 WorkOrderStatus    `json:"status"`
@@ -2818,6 +2825,27 @@ type WorkOrderCreate struct {
 	Period                 VisitPeriod        `json:"period"`
 	ScheduledDate          openapi_types.Date `json:"scheduled_date"`
 	TechnicianMembershipId openapi_types.UUID `json:"technician_membership_id"`
+}
+
+// WorkOrderPart defines model for WorkOrderPart.
+type WorkOrderPart struct {
+	AddedByName string             `json:"added_by_name"`
+	CreatedAt   time.Time          `json:"created_at"`
+	Description string             `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// Quantity Decimal com 3 casas, ponto como separador.
+	Quantity string `json:"quantity"`
+	Unit     string `json:"unit"`
+}
+
+// WorkOrderPartCreate defines model for WorkOrderPartCreate.
+type WorkOrderPartCreate struct {
+	Description string `json:"description"`
+
+	// Quantity Maior que zero.
+	Quantity string `json:"quantity"`
+	Unit     string `json:"unit"`
 }
 
 // WorkOrderStatus defines model for WorkOrderStatus.
@@ -3300,6 +3328,18 @@ type UpdateTicketWorkOrderParams struct {
 	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
 }
 
+// AddWorkOrderPartParams defines parameters for AddWorkOrderPart.
+type AddWorkOrderPartParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
+// RemoveWorkOrderPartParams defines parameters for RemoveWorkOrderPart.
+type RemoveWorkOrderPartParams struct {
+	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
+	XCSRFToken CsrfToken `json:"X-CSRF-Token"`
+}
+
 // CreateProposalVersionParams defines parameters for CreateProposalVersion.
 type CreateProposalVersionParams struct {
 	// XCSRFToken Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token.
@@ -3484,6 +3524,9 @@ type CreateTicketWorkOrderJSONRequestBody = WorkOrderCreate
 
 // UpdateTicketWorkOrderJSONRequestBody defines body for UpdateTicketWorkOrder for application/json ContentType.
 type UpdateTicketWorkOrderJSONRequestBody = WorkOrderUpdate
+
+// AddWorkOrderPartJSONRequestBody defines body for AddWorkOrderPart for application/json ContentType.
+type AddWorkOrderPartJSONRequestBody = WorkOrderPartCreate
 
 // SaveProposalDraftJSONRequestBody defines body for SaveProposalDraft for application/json ContentType.
 type SaveProposalDraftJSONRequestBody = ProposalDraftUpdate

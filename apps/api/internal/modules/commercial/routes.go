@@ -98,6 +98,8 @@ func (h *Handlers) Mount(r chi.Router, requireSession func(http.Handler) http.Ha
 		r.Post("/projects/{projectId}/tickets/{ticketId}/photos/{photoId}/download-url", h.createTicketPhotoDownloadURL)
 		r.Post("/projects/{projectId}/tickets/{ticketId}/work-orders", h.createTicketWorkOrder)
 		r.Patch("/projects/{projectId}/tickets/{ticketId}/work-orders/{workOrderId}", h.updateTicketWorkOrder)
+		r.Post("/projects/{projectId}/tickets/{ticketId}/work-orders/{workOrderId}/parts", h.addWorkOrderPart)
+		r.Delete("/projects/{projectId}/tickets/{ticketId}/work-orders/{workOrderId}/parts/{partId}", h.removeWorkOrderPart)
 		r.Get("/checklist-templates", h.listChecklistTemplates)
 		r.Post("/checklist-templates", h.createChecklistTemplate)
 		r.Get("/checklist-templates/{templateId}", h.getChecklistTemplate)

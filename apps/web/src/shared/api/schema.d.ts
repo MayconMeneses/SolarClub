@@ -1873,6 +1873,56 @@ export interface paths {
         patch: operations["updateTicketWorkOrder"];
         trace?: never;
     };
+    "/api/v1/projects/{projectId}/tickets/{ticketId}/work-orders/{workOrderId}/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                ticketId: string;
+                workOrderId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registrar peça usada na visita
+         * @description PROVISÓRIO (ADR 0052). Exige `ticket.record.write`. Só com a ordem em execução (409 `work_order_not_in_progress`).
+         *     Não muda a versão da ordem. Sem preço nem estoque; o cliente não vê.
+         */
+        post: operations["addWorkOrderPart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/tickets/{ticketId}/work-orders/{workOrderId}/parts/{partId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                ticketId: string;
+                workOrderId: string;
+                partId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Tirar peça registrada por engano
+         * @description PROVISÓRIO (ADR 0052). Mesmas regras do registro. A peça sai da lista e continua no histórico do chamado.
+         */
+        delete: operations["removeWorkOrderPart"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/exports/data": {
         parameters: {
             query?: never;
@@ -3418,10 +3468,28 @@ export interface components {
         /** @enum {string} */
         TicketChannel: "phone" | "whatsapp" | "email" | "in_person" | "internal" | "other" | "portal";
         /** @enum {string} */
-        TicketEventKind: "opened" | "updated" | "status_changed" | "assigned" | "work_order_created" | "work_order_updated" | "work_order_status_changed";
+        TicketEventKind: "opened" | "updated" | "status_changed" | "assigned" | "work_order_created" | "work_order_updated" | "work_order_status_changed" | "work_order_part_added" | "work_order_part_removed";
         /** @enum {string} */
         WorkOrderStatus: "scheduled" | "in_progress" | "completed" | "cancelled";
+        WorkOrderPart: {
+            /** Format: uuid */
+            id: string;
+            description: string;
+            /** @description Decimal com 3 casas, ponto como separador. */
+            quantity: string;
+            unit: string;
+            added_by_name: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        WorkOrderPartCreate: {
+            description: string;
+            /** @description Maior que zero. */
+            quantity: string;
+            unit: string;
+        };
         WorkOrder: {
+            parts: components["schemas"]["WorkOrderPart"][];
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -7042,6 +7110,78 @@ export interface operations {
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    addWorkOrderPart: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                ticketId: string;
+                workOrderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkOrderPartCreate"];
+            };
+        };
+        responses: {
+            /** @description Peça registrada; devolve o chamado. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ticket"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    removeWorkOrderPart: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Token CSRF ligado à sessão, obtido em SessionInfo.csrf_token. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                projectId: components["parameters"]["ProjectIdPath"];
+                ticketId: string;
+                workOrderId: string;
+                partId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Peça retirada; devolve o chamado. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ticket"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             default: components["responses"]["Problem"];
         };
     };
