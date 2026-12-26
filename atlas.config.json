@@ -1,0 +1,30 @@
+{
+  "titulo": { "pt-BR": "Arquitetura: SolarClub", "en": "Architecture: SolarClub" },
+  "grupos": {
+    "telas": { "nome": { "pt-BR": "Telas", "en": "Screens" }, "cor": "#78b8f0" },
+    "servidor": { "nome": { "pt-BR": "Servidor", "en": "Server" }, "cor": "#6fe3b4" },
+    "regras": { "nome": { "pt-BR": "Regras de negócio", "en": "Business rules" }, "cor": "#a48ee8" },
+    "dados": { "nome": { "pt-BR": "Dados", "en": "Data" }, "cor": "#f2ab4b" },
+    "testes": { "nome": { "pt-BR": "Testes", "en": "Tests" }, "cor": "#e58aa5" },
+    "apoio": { "nome": { "pt-BR": "Ferramentas", "en": "Tools" }, "cor": "#9fb0c4" }
+  },
+  "modulos": [
+    { "nome": { "pt-BR": "Base da tela", "en": "Client base" }, "grupo": "telas", "caminhos": ["apps/web/src", "apps/web/src/app", "apps/web"] },
+    { "nome": { "pt-BR": "Compartilhado", "en": "Shared" }, "grupo": "telas", "caminhos": ["apps/web/src/shared"] },
+    { "nome": { "pt-BR": "Funcionalidades", "en": "Features" }, "grupo": "telas", "caminhos": ["apps/web/src/modules"] },
+    { "nome": { "pt-BR": "Comercial", "en": "Sales screens" }, "grupo": "telas", "caminhos": ["apps/web/src/modules/commercial"] },
+    { "nome": { "pt-BR": "Portal e chamados", "en": "Portal and tickets" }, "grupo": "telas", "caminhos": ["apps/web/src/modules/portal", "apps/web/src/modules/tickets"] },
+    { "nome": { "pt-BR": "Aplicação", "en": "Application" }, "grupo": "servidor", "caminhos": ["apps/api/internal/app", "apps/api/cmd"] },
+    { "nome": "API", "grupo": "servidor", "caminhos": ["apps/api/internal/httpapi"] },
+    { "nome": { "pt-BR": "Plataforma", "en": "Platform" }, "grupo": "servidor", "caminhos": ["apps/api/internal/platform"] },
+    { "nome": { "pt-BR": "Módulos", "en": "Modules" }, "grupo": "regras", "caminhos": ["apps/api/internal/modules"] },
+    { "nome": { "pt-BR": "Comercial", "en": "Sales" }, "grupo": "regras", "caminhos": ["apps/api/internal/modules/commercial"] },
+    { "nome": { "pt-BR": "Identidade", "en": "Identity" }, "grupo": "regras", "caminhos": ["apps/api/internal/modules/identity"] },
+    { "nome": { "pt-BR": "Exportações", "en": "Exports" }, "grupo": "regras", "caminhos": ["apps/api/internal/modules/exports"] },
+    { "nome": { "pt-BR": "Consultas", "en": "Queries" }, "grupo": "dados", "caminhos": ["apps/api/db/queries"] },
+    { "nome": { "pt-BR": "Código gerado do banco", "en": "Generated database code" }, "grupo": "dados", "caminhos": ["apps/api/db/generated"] },
+    { "nome": { "pt-BR": "Migrações", "en": "Migrations" }, "grupo": "dados", "caminhos": ["apps/api/db/migrations"] },
+    { "nome": { "pt-BR": "Testes", "en": "Tests" }, "grupo": "testes", "caminhos": ["apps/web/e2e", "apps/web/src/test"] },
+    { "nome": { "pt-BR": "Ferramentas", "en": "Tools" }, "grupo": "apoio", "caminhos": ["scripts", "apps/web/scripts"] }
+  ]
+}
